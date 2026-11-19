@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "3bc9ffd49576e505fec7",
+  "version": "ea584dd455af9d8577c5",
   "indexSha256": "cb0116fcfc93adfb054f9a346c1159bc3903020ce8e3a306c02a4f75257440d1",
   "scripts": [
     {
@@ -261,7 +261,7 @@
     {
       "tag": "<script src=\"app/main/three-arm-study.js?v=20261031\"></script>",
       "file": "app/main/three-arm-study.js",
-      "sha256": "b58154222aefc69885f3182cd6ce8484610fba57a115c289d463a69ff157546c"
+      "sha256": "b6947952789232c25a424783c28f7f7b0ffc9589873a49e7853356328b6499d1"
     },
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r11\"></script>",

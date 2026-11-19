@@ -60,6 +60,10 @@
       const point=p.points[0],offset=index*12;
       const rounds=[{id:'example-'+index+'-1',at:at(offset+2),scope:point,sceneType:'game',source:'courseware',initiator:'agent_ask',seen:true,offerSeenAt:at(offset+2),responseAt:at(offset+2.5),response:'accepted',helpSeenAt:at(offset+3),triggerText:'刚才的任务尝试中，有两次结果未达到任务要求。',helpExcerpt:index?'先沿着左右两侧的线段靠近这个位置，再看看实心点落在哪里。':'先选一个旧记录之外的输入，把它分别代入两条规则，再比较得到的输出。',depth:'L2',followups:0,check:'correct',checkAt:at(offset+5)},
         {id:'example-'+index+'-2',at:at(offset+7),scope:p.points[1]||point,sceneType:'interactive',source:'courseware',initiator:'agent_ask',seen:true,offerSeenAt:at(offset+7),responseAt:at(offset+7.5),response:'declined',helpSeenAt:null,followups:0,check:'none'}];
+      rounds[0].dialogue=[
+        {role:'user',at:at(offset+3.4),text:index?'到这里时的值，要看实心点吗？':'两条规则之前算出的结果一样，我还能怎样比较？'},
+        {role:'assistant',at:at(offset+3.5),text:index?'对。先找实心点的高度，再沿两侧线段看看附近的输出往哪里靠近。':'试一个之前没有测过的输入。比较两条规则在这个输入下算出的结果。'}
+      ];
       const results=p.points.flatMap((id,i)=>[true,i!==1].map((correct,j)=>({id:`example-result-${index}-${i}-${j}`,unitId:id+'-formative',questionId:(typeof getUnit==='function'&&getUnit(id+'-formative')?.scene?.content?.questions?.[j]?.id)||`example-${i}-${j}`,correct,at:at(offset+6+i*2)})));
       sample.results.push(...results);return {...p,started:true,configuration,rounds,results,decision:'keep'};
     });
