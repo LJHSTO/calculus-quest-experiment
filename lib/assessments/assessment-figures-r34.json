@@ -1,0 +1,90 @@
+{
+  "X05": {
+    "id": "x05",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/x05.png",
+    "alt": "在输入1处，左边线段的端点高度为3，右边线段的端点高度为5，端点画空圈，实心点高度为4。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "20d215c80a3d81dd07ffae04c1f306c88b2c30fa1e02f6c956dd393022fe80cf"
+  },
+  "Y05": {
+    "id": "y05",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/y05.png",
+    "alt": "在输入2处，左边线段的端点高度为6，右边线段的端点高度为3，端点画空圈，实心点高度为5。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "147ceb421133f95faf17e88841fb594018c86f80abcdd1802ea2f94d8a3fb259"
+  },
+  "支架41": {
+    "id": "check-41",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/check-41.png",
+    "alt": "在输入5处，左边线段的端点高度为6，右边线段的端点高度为6，端点画空圈，实心点高度为8。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "5a8fcbc069e5b0b47d38b6d3a1cf27d652b5a09363c2a29189791b5d4c7b6011"
+  },
+  "支架42": {
+    "id": "check-42",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/check-42.png",
+    "alt": "在输入5处，左边线段的端点高度为7，右边线段的端点高度为7，端点画空圈，实心点高度为9。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "858481465a2af5258898ec2947903a0a25a6927f4e2e0e8a12c7855dff0c093b"
+  },
+  "支架43": {
+    "id": "check-43",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/check-43.png",
+    "alt": "在输入5处，左边线段的端点高度为8，右边线段的端点高度为8，端点画空圈，实心点高度为10。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "45d056b632145b1d596459193203c396208a611f9eea75cf04b4a15185235f71"
+  },
+  "支架48": {
+    "id": "check-48",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/check-48.png",
+    "alt": "在输入5处，左边线段的端点高度为13，右边线段的端点高度为13，端点画空圈，实心点高度为15。",
+    "caption": "空心圈标出线段的端点，实心点标出该输入的实际输出。",
+    "width": 880,
+    "height": 310,
+    "representation": "complete_rule",
+    "sha256": "5a36dbcfd8b69a185fcdf14eab452ffe0b1a4ec32e65e4ad17650b2b5925cf9a"
+  },
+  "x04": {
+    "id": "x04",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/x04.svg",
+    "width": 600,
+    "height": 102,
+    "alt": "输入、2.9、2.99、3、3.01、3.1；输出、6.8、6.98、1、7.02、7.2",
+    "caption": "",
+    "representation": "sampled_values",
+    "sha256": "021c3f3520244cea99d6f9d084f9176ed571ed6bc6f8a9cda0d7bb838bc07b06"
+  },
+  "y04": {
+    "id": "y04",
+    "version": "functions-limits-figures-r34",
+    "src": "assets/assessment/functions-limits-r34/y04.svg",
+    "width": 600,
+    "height": 102,
+    "alt": "输入、3.9、3.99、4、4.01、4.1；输出、8.8、8.98、2、9.02、9.2",
+    "caption": "",
+    "representation": "sampled_values",
+    "sha256": "749b82339be0c69990c3426df09643647526b4dcc9a7baabc7f463757f0b4657"
+  }
+}

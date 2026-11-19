@@ -1557,8 +1557,12 @@ const proactiveJustificationDrafts = new Map();
       || session.stageId !== stage?.id
       || stage?.status !== "active"
       || !Array.isArray(stage.items)
-      || stage.items.some((item) => !proactiveOutcomeResponses[item.id])
+      || stage.items.some((item) => !item.allowBlankOnSubmit && !proactiveOutcomeResponses[item.id])
     ) return false;
+    const submittedResponses = {...proactiveOutcomeResponses};
+    const blanks = stage.items.filter(item=>item.allowBlankOnSubmit&&!submittedResponses[item.id]);
+    if(blanks.length&&!window.confirm('还有 '+blanks.length+' 题留空。确定提交本阶段吗？'))return false;
+    for(const item of blanks)submittedResponses[item.id]='__unanswered__';
     proactiveOutcomesSubmitting = true;
     proactiveOutcomeStatus = "正在提交本阶段记录。";
     renderProactiveOutcomes();
@@ -1573,7 +1577,7 @@ const proactiveJustificationDrafts = new Map();
           chapterId: meta.chapterId,
           stageId: stage.id,
           sessionId: session.id,
-          responses: proactiveOutcomeResponses
+          responses: submittedResponses
         })
       });
       const payload = await response.json().catch(() => ({}));
@@ -1809,7 +1813,7 @@ const proactiveJustificationDrafts = new Map();
   }
 
   function proactiveOutcomeFigureNode(figure) {
-    if(/^assets\/assessment\/functions-limits-r(?:11|13)\//.test(figure?.src||'') && typeof renderAssessmentFigure==='function'){
+    if(/^assets\/assessment\/functions-limits-r(?:11|13|34)\//.test(figure?.src||'') && typeof renderAssessmentFigure==='function'){
       const host=document.createElement('div');host.innerHTML=renderAssessmentFigure(figure);return host.firstElementChild;
     }
     if (!figure || !/^resources\/assessment\/v14-c3-r3\/[^/\\]+-r3\.svg$/u.test(figure.src || "")) {
@@ -1985,7 +1989,7 @@ const proactiveJustificationDrafts = new Map();
       || proactiveOutcomeDraftSaving
       || proactiveOutcomeWithdrawing
       || proactiveOutcomeSkipConfirming
-      || stage.items.some((item) => !proactiveOutcomeResponses[item.id]);
+      || stage.items.some((item) => !item.allowBlankOnSubmit && !proactiveOutcomeResponses[item.id]);
     submit.addEventListener("click", submitProactiveOutcomeStage);
     section.appendChild(submit);
     return section;

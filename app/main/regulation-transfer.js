@@ -36,8 +36,8 @@
   function changed(key,value){draft[key]=value;clearTimeout(saveTimer);status.textContent='尚有内容待保存';saveTimer=setTimeout(()=>{persist().catch(e=>{if(status)status.textContent=e.message;});},1200);}
   function choices(parent,label,key,options){const f=el('fieldset'),legend=el('legend',label);f.append(legend);for(const o of options){const row=el('label',undefined,'reg-choice'),input=el('input');input.type='radio';input.name='reg-'+key;input.value=o.value;input.checked=draft[key]===o.value;input.onchange=()=>changed(key,o.value);row.append(input,el('span',o.label));f.append(row);}parent.append(f);}
   function textarea(parent,label,key,placeholder){const l=el('label',undefined,'reg-text-label');l.append(el('span',label));const input=el('textarea');input.rows=2;input.maxLength=600;input.value=draft[key]||'';input.placeholder=placeholder||'一句话即可；暂时说不清也可以如实写下。';input.oninput=()=>changed(key,input.value);l.append(input);parent.append(l);}
-  function figure(parent,q){if(!q?.figure)return;const f=q.figure;if(!/^assets\/assessment\/functions-limits-r11\/[a-z0-9-]+\.svg$/.test(f.src))return;const wrap=el('figure',undefined,'reg-figure'),img=el('img');img.src=f.src;img.alt=f.alt;img.width=f.width;img.height=f.height;const fallback=el('p',f.alt,'reg-figure-fallback');fallback.hidden=true;img.onerror=()=>{img.hidden=true;fallback.hidden=false;};wrap.append(img,fallback,el('figcaption',f.caption));parent.append(wrap);}
-  function math(parent,q,key){if(q.table){const table=el('table');table.className='reg-evidence-table';q.table.forEach((row,i)=>{const tr=el('tr');row.forEach(cell=>tr.append(el(i?'td':'th',cell)));table.append(tr);});parent.append(table);}const section=el('section',undefined,'reg-question');section.append(el('h3',q.prompt));figure(section,q);choices(section,'请选择你的回答',key,q.options.filter(o=>o.value!=='__skip__'));const skip=el('button','这道数学题暂不作答','reg-text-button');skip.type='button';skip.onclick=()=>{changed(key,'__skip__');for(const radio of section.querySelectorAll('input'))radio.checked=false;skip.textContent='已选择：这道数学题暂不作答';};if(draft[key]==='__skip__')skip.textContent='已选择：这道数学题暂不作答';section.append(skip);parent.append(section);}
+  function figure(parent,q){if(!q?.figure)return;const f=q.figure;if(!/^assets\/assessment\/functions-limits-(?:r11\/[a-z0-9-]+\.svg|r34\/sensor\.png)$/.test(f.src))return;const wrap=el('figure',undefined,'reg-figure'),img=el('img');img.src=f.src;img.alt=f.alt;img.width=f.width;img.height=f.height;const fallback=el('p',f.alt,'reg-figure-fallback');fallback.hidden=true;img.onerror=()=>{img.hidden=true;fallback.hidden=false;};wrap.append(img,fallback,el('figcaption',f.caption));parent.append(wrap);}
+  function math(parent,q,key){if(q.table){const table=el('table');table.className='reg-evidence-table';q.table.forEach((row,i)=>{const tr=el('tr');row.forEach(cell=>tr.append(el(i?'td':'th',cell)));table.append(tr);});parent.append(table);}const section=el('section',undefined,'reg-question');section.append(el('h3',q.prompt));figure(section,q);choices(section,'请选择你的回答',key,q.options.filter(o=>o.value!=='__skip__'));const skip=el('button','这道数学题暂不作答','reg-text-button');skip.type='button';skip.onclick=()=>{changed(key,'__skip__');for(const radio of section.querySelectorAll('input'))radio.checked=false;skip.textContent='已选择：这道数学题暂不作答';};if(draft[key]==='__skip__')skip.textContent='已选择：这道数学题暂不作答';if(!model.instrument?.compactEvidence)section.append(skip);parent.append(section);}
   function previous(parent,q,key){const details=el('details',undefined,'reg-previous');details.open=true;details.append(el('summary','查看刚才的题目和自己的回答'),el('p',q.prompt));figure(details,q);if(q.table){const table=el('table',undefined,'reg-evidence-table');q.table.forEach((row,i)=>{const tr=el('tr');row.forEach(v=>tr.append(el(i?'td':'th',v)));table.append(tr);});details.append(table);}details.append(el('p','你的选择：'+(q.options.find(o=>o.value===draft[key])?.label||'尚未作答')));parent.append(details);}
   function visibility(target){clearTimeout(visibleTimer);observer?.disconnect();const receipt=model.receipt;if(!receipt||receipt.visible)return;const captured={run:model.runId,task:model.taskId,phase:model.phase,id:receipt.id};let inView=false;
     const arm=()=>{clearTimeout(visibleTimer);if(!inView||document.hidden)return;visibleTimer=setTimeout(async()=>{if(document.hidden||!dialog?.open||model?.runId!==captured.run||model.taskId!==captured.task||model.phase!==captured.phase)return;try{await post('visible',null,{receiptId:captured.id});}catch(e){if(status&&e.status!==409)status.textContent='可见状态暂未记录；你的作答仍可继续保存。';}},1200);};
@@ -88,6 +88,33 @@
             for(const o of d.options){if(separate&&o[0]===t.currentSettings[d.id])continue;const option=el('option',o[1]);option.value=o[0];select.append(option);}select.value=draft.configPlan?.[d.id]||'';select.onchange=()=>{const plan={...draft.configPlan};if(select.value)plan[d.id]=select.value;else delete plan[d.id];if(Object.keys(plan).length>2){select.value='';status.textContent='请最多选择两项最相关的设置。';return;}changed('configPlan',plan);};box.append(select);settings.append(box);}body.append(settings);}
           if(!separate)choices(body,'你的安排','choice',t.options);textarea(body,'哪些具体情况支持你的安排？','reason','可以写短语：看到了什么；为什么这样安排。');textarea(body,'下一次观察什么？出现什么情况时重新考虑？','verification','先了解更多时，请写要查看什么，以及不同结果会怎样影响你的决定。');}
 
+        else if(model.instrument.compactEvidence){
+          const observe=async key=>{clearTimeout(saveTimer);await post('inspect',{inspection:key});render();};
+          if(model.phase==='attempt'){
+            math(body,t.question,'initialAnswer');choices(body,t.id==='sensor'?'你主要看了哪里？':'你最想核对哪一行？','initialReason',t.evidence);
+          }else if(model.phase==='support'){
+            previous(body,t.reviewQuestion,'initialAnswer');body.append(el('h3','现在想怎样核对？'));
+            const controls=el('section',undefined,'reg-help');
+            if(t.id==='sensor'){
+              const label=el('label','把读数线移向 5 的左侧或右侧'),slider=el('input');slider.type='range';slider.min='-1';slider.max='1';slider.step='1';slider.value='0';
+              slider.onchange=()=>{if(Number(slider.value))perform(()=>observe(Number(slider.value)<0?'left':'right'));};label.append(slider);controls.append(label);
+            }else {
+              for(const [key,text] of [['three','实测编号 3'],['four','实测编号 4']])controls.append(button(text,()=>observe(key),'reg-secondary'));
+            }
+            controls.append(button(t.actions.find(x=>x.value==='hint').label,()=>observe('hint'),'reg-secondary'));
+            for(const observation of model.observations||[])controls.append(el('p',observation,'reg-hint'));
+            body.append(controls);if(model.observations?.length)requestAnimationFrame(()=>visibility(controls.lastElementChild));
+          }else if(model.phase==='check'){
+            body.append(el('p',t.notice,'reg-notice'));math(body,t.question,'checkAnswer');
+          }else if(model.phase==='reflect'){
+            body.append(el('p',t.checkFeedback.label,'reg-notice'),el('h3',t.newEvidence));
+            if(!model.updateResult){
+              for(const o of t.decisions)body.append(button(o.label,async()=>{await post('update',{reflectionDecision:o.value});render();},'reg-secondary'));
+            }else{
+              body.append(el('p',model.updateResult,'reg-hint'));textarea(body,'刚才哪条信息让你这样处理？','reflectionReason','一句话即可。');
+            }
+          }
+        }
         else if(model.phase==='attempt'){math(body,t.question,'initialAnswer');textarea(body,'你这样判断的依据','initialReason');choices(body,'现在的把握','confidence',t.confidenceOptions);}
         else if(model.phase==='support'&&!/^regulation-transfer-r(?:28|29|31|32)-/.test(model.instrument.version)){
           previous(body,t.reviewQuestion,'initialAnswer');choices(body,'准备怎样做','helpChoice',t.choices);if(t.help)body.append(el('p',t.help.text,'reg-hint'));if((t.help?.level||0)<2)body.append(button('查看线索',async()=>{await post('help',fields());render();}));choices(body,'下一步行动','actionChoice',t.actions);textarea(body,'说明你的行动','actionNote');
@@ -118,7 +145,7 @@
           body.append(card);requestAnimationFrame(()=>visibility(t.help?card.querySelector('.reg-hint'):card));
         }else if(model.phase==='check'){body.append(el('p',t.notice,'reg-notice'));math(body,t.question,'checkAnswer');textarea(body,'这道新题的判断依据','checkReason');}
         else if(model.phase==='reflect'){if(t.checkFeedback)body.append(el('p',t.checkFeedback.label,'reg-notice'));previous(body,t.reviewQuestion,'checkAnswer');body.append(el('h3',t.prompt));choices(body,'接下来怎样处理帮助','reflectionDecision',t.decisions);textarea(body,'新题里哪一点已想清楚，或还不确定？这怎样影响下一步？','reflectionReason','写出题目中的具体条件即可，也可以结合刚才的把握；短语或数式都可以。');}
-        if(model.phase!=='support'||model.executedAction||!/^regulation-transfer-r(?:28|29|31|32)-/.test(model.instrument.version))footer.append(button(model.phase==='reflect'||t.kind==='scenario'?'保存，进入下一任务':model.phase==='support'?'收起当前材料，进入新题检查':'保存，继续下一步',async()=>{clearTimeout(saveTimer);await post('next',fields());render();},'reg-primary'));
+        if((!model.instrument.compactEvidence||model.phase!=='reflect'||model.updateResult)&&(model.phase!=='support'||model.executedAction||!/^regulation-transfer-r(?:28|29|31|32)-/.test(model.instrument.version)))footer.append(button(model.phase==='reflect'||t.kind==='scenario'?'保存，进入下一任务':model.phase==='support'?(model.instrument.compactEvidence?'继续做一道新题':'收起当前材料，进入新题检查'):'保存，继续下一步',async()=>{clearTimeout(saveTimer);await post('next',fields());render();},'reg-primary'));
         footer.append(button('本任务暂不作答',async()=>{clearTimeout(saveTimer);await persist();await post('skip');render();},'reg-text-button'));
       }
       footer.append(button('保存并关闭',async()=>{await persist();close();}));body.append(el('p',model.phase==='orientation'?'按页面顺序完成即可。':'需要处理技术问题时请联系主试；关闭后仍可从后续任务回来。','reg-footnote'));updateClock();timer=setInterval(updateClock,1000);

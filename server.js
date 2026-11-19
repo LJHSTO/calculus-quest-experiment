@@ -51,7 +51,7 @@ const representationChoice = require("./lib/proactive-policy/representation-choi
 const proactivity = require("./lib/proactive-policy/proactivity");
 const outcomeRegistry = process.env.PROACTIVE_EXPERIMENT_CHAPTER_ID === "V14-C3"
   ? require("./lib/proactive-outcomes/v14-c3")
-  : require("./lib/proactive-outcomes/functions-limits-r31");
+  : require("./lib/proactive-outcomes/functions-limits-r34");
 const proactiveOutcomes = outcomeRegistry.forVersion(
   process.env.PROACTIVE_OUTCOME_INSTRUMENT_VERSION || outcomeRegistry.version
 );
@@ -80,7 +80,7 @@ const threeArmStudy = require('./lib/three-arm-study').createStore({db,preferenc
   if(!threeArmRuntimeManifest){
     const route=JSON.parse(fs.readFileSync(path.join(root,'data/multi-scene-learning-route.json'),'utf8'));
     const content=route.chapters.find(c=>c.id==='V14-C1').modules.flatMap(m=>m.knowledgePoints).flatMap(p=>p.resourceCandidates).map(r=>r.root&&r.file?'resources/'+r.root+'/'+r.file:r.path||r.src).filter(Boolean);
-    const files=['lib/proactive-outcomes/functions-limits-r31.js','lib/assessments/functions-limits-r31.js','lib/assessments/functions-limits-delayed-r31.js','lib/assessments/functions-limits-r32.js','lib/assessments/three-arm-measures-r32.js','lib/assessments/three-arm-measures-r33.js','lib/assessments/regulation-transfer-r32.js','lib/assessments/three-arm-measures-r31.js','lib/assessments/regulation-transfer-r31.js','lib/assessments/regulation-transfer-r31-content.json','app/shared/review-evidence.js','lib/assessments/functions-limits-r29.js','lib/assessments/functions-limits-delayed-r29.js','lib/proactive-outcomes/functions-limits-r29.js','lib/assessments/three-arm-measures-r29.js','lib/assessments/regulation-transfer-r29.js','lib/assessments/regulation-transfer-r29-content.json','data/multi-scene-learning-route.json','assets/learning-runtime.json','assets/learning-runtime.js','assets/learning-runtime.css','app/shared/study-stages.js','app/shared/learner-preferences.js','lib/learner-preferences.js','lib/three-arm-study.js','lib/study-consent.js','lib/assessments/functions-limits-r14.js','lib/assessments/functions-limits-r28.js','lib/assessments/functions-limits-delayed-r28.js','lib/proactive-outcomes/functions-limits-r28.js','lib/assessments/three-arm-design-v1.js','lib/assessments/three-arm-measures-registry.js','lib/assessments/three-arm-measures-r26.js','lib/assessments/three-arm-measures-r28.js','lib/assessments/regulation-transfer-r28.js','lib/assessments/regulation-transfer-r28-content.json','lib/first-session-budget.js','lib/support-history.js','lib/support-spec.js','lib/assessments/functions-limits-registry.js','lib/assessments/functions-limits-r11.js','lib/assessments/functions-limits-delayed-r11.js','lib/assessments/functions-limits-r12.js','lib/assessments/functions-limits-delayed-r12.js','lib/assessments/functions-limits-probes-r12.js','lib/assessments/functions-limits-r13.js','lib/assessments/functions-limits-probes-r13.js','lib/assessments/assessment-figures-r13.js','lib/proactive-outcomes/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r13.js','lib/assessments/regulation-transfer-r11.js',...mathInstruments.figurePaths,...content];
+    const files=['lib/assessments/regulation-transfer-r34.js','assets/assessment/functions-limits-r34/sensor.png','lib/proactive-policy/adapters/functions-limits-r34.js','lib/assessments/functions-limits-checks-r34.js','lib/proactive-outcomes/functions-limits-r34.js','lib/proactive-outcomes/compact-outcome-adapter.js','lib/assessments/functions-limits-delayed-r34.js','lib/assessments/functions-limits-r34.js','lib/assessments/functions-limits-r34-edits.json','lib/assessments/assessment-figures-r34.json','lib/assessments/three-arm-measures-r34.js','lib/proactive-outcomes/functions-limits-r31.js','lib/assessments/functions-limits-r31.js','lib/assessments/functions-limits-delayed-r31.js','lib/assessments/functions-limits-r32.js','lib/assessments/three-arm-measures-r32.js','lib/assessments/three-arm-measures-r33.js','lib/assessments/regulation-transfer-r32.js','lib/assessments/three-arm-measures-r31.js','lib/assessments/regulation-transfer-r31.js','lib/assessments/regulation-transfer-r31-content.json','app/shared/review-evidence.js','lib/assessments/functions-limits-r29.js','lib/assessments/functions-limits-delayed-r29.js','lib/proactive-outcomes/functions-limits-r29.js','lib/assessments/three-arm-measures-r29.js','lib/assessments/regulation-transfer-r29.js','lib/assessments/regulation-transfer-r29-content.json','data/multi-scene-learning-route.json','assets/learning-runtime.json','assets/learning-runtime.js','assets/learning-runtime.css','app/shared/study-stages.js','app/shared/learner-preferences.js','lib/learner-preferences.js','lib/three-arm-study.js','lib/study-consent.js','lib/assessments/functions-limits-r14.js','lib/assessments/functions-limits-r28.js','lib/assessments/functions-limits-delayed-r28.js','lib/proactive-outcomes/functions-limits-r28.js','lib/assessments/three-arm-design-v1.js','lib/assessments/three-arm-measures-registry.js','lib/assessments/three-arm-measures-r26.js','lib/assessments/three-arm-measures-r28.js','lib/assessments/regulation-transfer-r28.js','lib/assessments/regulation-transfer-r28-content.json','lib/first-session-budget.js','lib/support-history.js','lib/support-spec.js','lib/assessments/functions-limits-registry.js','lib/assessments/functions-limits-r11.js','lib/assessments/functions-limits-delayed-r11.js','lib/assessments/functions-limits-r12.js','lib/assessments/functions-limits-delayed-r12.js','lib/assessments/functions-limits-probes-r12.js','lib/assessments/functions-limits-r13.js','lib/assessments/functions-limits-probes-r13.js','lib/assessments/assessment-figures-r13.js','lib/proactive-outcomes/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r13.js','lib/assessments/regulation-transfer-r11.js',...mathInstruments.figurePaths,...content];
     files.push(proSupplementAssets.manifestPath,...Object.keys(proSupplementAssets.files));
     files.push('lib/study-math-rating.js','lib/study-scenario-rating.js','lib/three-arm-analysis.js');
     threeArmRuntimeManifest={appVersion:process.env.APP_VERSION||'development',proactiveFingerprint:proactiveProtocolFingerprint,proactiveDefinition:proactiveProtocolDefinition,files:Object.fromEntries([...new Set(files)].map(f=>[f,protocolSourceDigest(f)]))};
@@ -6011,7 +6011,8 @@ async function handleApi(req, res, url) {
       if(!checkAdmin(req)){sendJson(res,403,{ok:false,message:'需要管理员身份'});return;}
       res.setHeader('Cache-Control','no-store');
       try{let data;
-        if(req.method==='GET'&&url.pathname==='/api/admin/three-arm/consents')data=threeArmStudy.consentRecords();
+        if(req.method==='POST'&&url.pathname==='/api/admin/three-arm/wjx-code')data=threeArmStudy.issueConsentCode(await readJsonBody(req));
+        else if(req.method==='GET'&&url.pathname==='/api/admin/three-arm/consents')data=threeArmStudy.consentRecords();
         else if(req.method==='GET'&&url.pathname.endsWith('/catalog'))data=require('./lib/admin-study-catalog').build(db.getDbSync(),threeArmStudy.protocol());
         else if(req.method==='GET'&&url.pathname.endsWith('/regulation-export'))data=regulationTransfer.exportRecords();
         else if(req.method==='GET'&&url.pathname.endsWith('/data-summary')){const bundle=threeArmStudy.exportData();data={...require('./lib/admin-study-catalog').build(db.getDbSync(),bundle.protocol),manifest:bundle.manifest};}
@@ -9592,13 +9593,14 @@ async function handleApi(req, res, url) {
           sendJson(res, 400, { ok: false, message: "“我不会”不能与其他选项同时选择。" });
           return;
         }
-        if (!unknown && response!=="__skip__" && question.type !== "short_answer"
+        const unanswered=question.allowBlankOnSubmit===true&&response==="__unanswered__";
+        if (!unanswered && !unknown && response!=="__skip__" && question.type !== "short_answer"
           && (Array.isArray(response) ? response : [response]).some(value => !(question.options || []).some(option => option.value === value))) {
           sendJson(res, 400, { ok: false, message: "选择了无效选项。" });
           return;
         }
         const skipped=response==='__skip__';
-        const scored = skipped ? {isCorrect:null,score:null,maxScore,status:'skipped'} : unknown
+        const scored = skipped ? {isCorrect:null,score:null,maxScore,status:'skipped'} : (unknown||unanswered)
           ? { isCorrect: false, score: 0, maxScore, status: "incorrect" }
           : question.type === "short_answer"
           ? { isCorrect: null, score: 0, maxScore, status: "pending_review" }

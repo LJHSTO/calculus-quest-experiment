@@ -10,3 +10,6 @@
 .edit-form .review-name{max-width:280px}.history-record button{font-size:14px;margin:5px 0}.review-shortcuts a:focus-visible,.history-record summary:focus-visible{outline:2px solid #614da4;outline-offset:3px}
 
 .item-coverage{display:block;font-weight:500;font-size:.87rem;color:#4d5c79;margin:.3em 0 0}
+.review-item summary .item-number{display:inline-block;min-width:3em;color:#245b87;font-weight:750;margin-right:.55em;font-variant-numeric:tabular-nums}
+.review-item .question-text{font-size:1.04rem;line-height:1.7;font-weight:600;color:#1a2e40}
+.review-item .answer-box{white-space:pre-line;background:#edf7f1;color:#174f3e;border-left:3px solid #579882;padding:.6em .9em;border-radius:.3rem}

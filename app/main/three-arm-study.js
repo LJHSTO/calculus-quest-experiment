@@ -42,7 +42,7 @@
       await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
     }
   }
-  function modal(title){if(!dialog){dialog=el('dialog');dialog.id='three-arm-dialog';document.body.append(dialog);}dialog.oncancel=null;dialog.onclose=null;dialog.classList.remove('study-review-dialog');delete dialog.dataset.consentForm;dialog.replaceChildren(el('h2',title));dialog.setAttribute('aria-label',title);return dialog;}
+  function modal(title){dismissDetail();if(!dialog){dialog=el('dialog');dialog.id='three-arm-dialog';document.body.append(dialog);}dialog.oncancel=null;dialog.onclose=null;dialog.classList.remove('study-review-dialog');delete dialog.dataset.consentForm;dialog.replaceChildren(el('h2',title));dialog.setAttribute('aria-label',title);return dialog;}
   async function show(){const host=document.fullscreenElement||document.body;if(dialog.parentElement!==host)host.append(dialog);if(!dialog.open)dialog.showModal();dialog.scrollTop=0;}
   function syncReview(){const b=document.getElementById('three-arm-review');if(!b)return;const w=global.StudyStages.reviewWindow(run,state.submittedQuizzes,typeof currentUnitId==='string'?currentUnitId:''),checking=global.KnowledgeAssistant?.pendingIndependentCheck?.();b.disabled=!w.allowed&&!checking;b.title=checking?'有一道检查尚未完成，点击返回检查或暂不检查。':w.message;}
   function setRun(value){run=value;global.dispatchEvent(new CustomEvent('cq:three-arm-state',{detail:{runId:value?.id||''}}));global.FirstSessionBudget?.update(value);judgmentActive=Boolean(value?.activeJudgment);document.getElementById('three-arm-entry-label')?.remove();syncReview();}
@@ -107,7 +107,7 @@
     const body=el('tbody');
     for(const p of pointRows){const row=el('tr');row.dataset.knowledgePoint=p.id;const unit=typeof getUnit==='function'?getUnit(p.id):null;row.append(el('th',unit?.label||p.id));
       const cells=el('td'),marks=el('span');marks.className='study-result-marks';
-      const slots=p.slots.length?p.slots:[null,null];for(let i=0;i<slots.length;i++){const record=slots[i],label=!record?'未答':record.correct===true?'答对':record.correct===false?'答错':'待评分',mark=el('span',`${i+1} ${label}`);mark.className='study-result-mark';mark.dataset.result=record?.correct===true?'correct':record?.correct===false?'incorrect':'pending';marks.append(mark);}
+      const slots=p.slots.length?p.slots:[null,null];for(let i=0;i<slots.length;i++){const record=slots[i],label=!record?'未答':record.correct===true?'答对':record.correct===false?'答错':'待评分',mark=el('span',`${i+1} ${label}`);mark.className='study-result-mark';mark.dataset.result=record?.correct===true?'correct':record?.correct===false?'incorrect':'pending';if(record&&data.reviewFactsPolicy==='timeline-self-review')reviewDetail(mark,(unit?.label||p.id)+' · 第 '+(i+1)+' 题',attemptDetails(p.id,record,i));marks.append(mark);}
       cells.append(marks);row.append(cells,el('td',p.checks?`${p.correctChecks} / ${p.checks} 题答对`:'尚未检查'));body.append(row);
     }table.append(body);summary.append(table);d.append(summary);
     const matchedFacts=data.reviewFactsPolicy==='matched-facts-r26';
@@ -260,10 +260,61 @@
     }
     section.append(list);return section;
   }
+  // One inspector per open review. Hover, focus and touch expose the same record.
+  let detailOwner=null,detailBox=null,detailDelay;
+  function dismissDetail(){
+    clearTimeout(detailDelay);
+    detailOwner?.removeAttribute('aria-describedby');
+    detailOwner?.closest('.study-vertical-timeline')?.querySelectorAll('.same-help-round').forEach(n=>n.classList.remove('same-help-round'));
+    detailBox?.remove();detailBox=null;detailOwner=null;
+  }
+  function positionDetail(){
+    const box=detailBox;
+    if(!box?.isConnected||!detailOwner?.isConnected)return;
+      const anchor=detailOwner.getBoundingClientRect(),rect=box.getBoundingClientRect();
+      box.style.left=Math.max(8,Math.min(anchor.left,innerWidth-rect.width-8))+'px';
+      box.style.top=Math.max(8,Math.min(innerHeight-rect.height-8,anchor.bottom+rect.height+10<innerHeight?anchor.bottom+6:anchor.top-rect.height-6))+'px';
+  }
+  function reviewDetail(target,title,lines,roundId){
+    const content=lines.filter(Boolean);if(!content.length)return;
+    target.setAttribute('tabindex','0');target.setAttribute('aria-label',title+'，查看详情');
+    target.classList.add('review-detail-target');
+    const show=()=>{
+      clearTimeout(detailDelay);
+      if(detailOwner===target)return;
+      dismissDetail();detailOwner=target;
+      const box=el('aside');detailBox=box;box.id='study-review-detail';box.setAttribute('role','tooltip');
+      box.append(el('strong',title),...content.map(line=>el('p',line)));
+      dialog.append(box);target.setAttribute('aria-describedby',box.id);
+      if(roundId)for(const row of target.closest('ol')?.children||[])row.classList.toggle('same-help-round',row.dataset.round===roundId);
+      positionDetail();
+      box.onpointerenter=()=>clearTimeout(detailDelay);box.onpointerleave=()=>dismissDetail();
+    };
+    target.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')show();});
+    target.addEventListener('pointerleave',()=>{detailDelay=setTimeout(()=>{if(detailOwner===target)dismissDetail();},220);});
+    target.addEventListener('focus',show);
+    target.addEventListener('blur',()=>{if(detailOwner===target)dismissDetail();});
+    target.addEventListener('click',show);
+    target.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}});
+  }
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detailBox?.isConnected){e.preventDefault();e.stopImmediatePropagation();dismissDetail();}},true);
+  document.addEventListener('pointerdown',e=>{if(detailBox&&!detailOwner?.contains(e.target)&&!detailBox.contains(e.target))dismissDetail();},true);
+  document.addEventListener('scroll',e=>{if(detailBox&&!detailBox.contains(e.target))positionDetail();},true);
+  global.addEventListener('resize',dismissDetail);
+  function attemptDetails(point,record,index){
+    const quiz=typeof getUnit==='function'&&getUnit(point+'-formative');
+    const q=quiz?.scene?.content?.questions?.find(q=>q.id===record.questionId);
+    const response=record.response??state.quizResults?.find(r=>r.id===record.id&&r.questionId===record.questionId)?.response;
+    const answer=Array.isArray(response)?response:[response];
+    const formatted=answer.filter(v=>v!==undefined&&v!==null&&v!=='').map(v=>q?optionText(q,String(v)):String(v)).join('、');
+    return [q?displayQuestionText(q):'这道题的题干未随记录保存。',
+      formatted?'你的回答：'+formatted:'这条记录只保存了作答结果。',
+      '第 '+(index+1)+' 题 · '+reviewTime(record.at)+' · '+(record.correct===true?'首次答对':record.correct===false?'首次答错':'等待评分')];
+  }
   function configurationRadar(configuration){
     const figure=el('figure');figure.className='study-config-radar';
     const svgNode=(tag,attrs)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);return node;};
-    const svg=svgNode('svg',{viewBox:'0 0 240 200','aria-hidden':'true'});
+    const svg=svgNode('svg',{viewBox:'0 0 240 200',role:'group','aria-label':'当时使用的六项设置'});
     const list=el('dl'),points=[];
     global.LearnerPreferences.dimensions.forEach((dim,index)=>{
       const selected=dim.options.findIndex(o=>o[0]===configuration.answers?.[dim.id]?.value);
@@ -276,16 +327,30 @@
         svg.append(svgNode('circle',{cx:pos[0],cy:pos[1],r:active?5:2.5,fill:active?'#414fa5':'#a3adc1'}));if(active)points.push(pos.join(','));
       });
       const [tx,ty]=xy(89),label=svgNode('text',{x:tx,y:ty+4,'text-anchor':'middle','font-size':13,fill:'#384770'});label.textContent=dim.id;svg.append(label);
-      list.append(el('dt',dim.id+' '+dim.short),el('dd',dim.options[selected]?.[1]||'未记录'));
+      const term=el('dt',dim.id+' '+dim.short),value=el('dd',dim.options[selected]?.[1]||'未记录');
+      const chosen=dim.options[selected],lines=chosen?[chosen[1],global.LearnerPreferences.previewFor(dim.id,chosen[0])]:['当时没有记录这项选择。'];
+      const hit=svgNode('line',{x1:xy(23)[0],y1:xy(23)[1],x2:tx,y2:ty,'stroke-width':20,stroke:'transparent'});
+      svg.append(hit);reviewDetail(hit,dim.short,lines);reviewDetail(value,dim.short,lines);list.append(term,value);
     });
     if(points.length===6)svg.prepend(svgNode('polygon',{points:points.join(' '),fill:'#8991d6','fill-opacity':'.13',stroke:'#505ea8','stroke-width':2}));
     figure.append(svg,list,el('figcaption','每条轴代表一项设置。圆点按菜单顺序排列，深色点是当时选中的选项。'));return figure;
   }
+  function reviewDialogue(messages){
+    const list=el('ol');list.className='review-chat';list.setAttribute('aria-label','这一轮的对话');
+    for(const message of messages){
+      const line=el('li');line.dataset.speaker=message.role;
+      const speaker=message.role==='assistant'?'知点':message.action?'我 · 点选':'我';
+      const stamp=el('time',reviewTime(message.at));stamp.dateTime=message.at;
+      const meta=el('div');meta.append(el('span',speaker),stamp);
+      line.append(meta,el('p',message.text));list.append(line);
+    }
+    return list;
+  }
   function studyTimeline(data,pointRows){
     const section=el('section');section.dataset.linkedFeedback='timeline';
-    section.append(el('h3','我的学习时间轴'),el('p','从上往下看。每次帮助旁都标出了知识点和同一轮经历的编号。'));
+    section.append(el('h3','我的学习时间轴'),el('p','从上往下读。指向时间可看操作详情，同一轮帮助会一起亮起。手机点按，键盘用 Tab 查看。'));
     const events=[],history=data.configurationHistory||[];
-    const add=(at,actor,title,detail,extra)=>{if(Number.isFinite(Date.parse(at)))events.push({at,actor,title,detail,extra});};
+    const add=(at,actor,title,detail,extra,details=[],roundId='')=>{if(Number.isFinite(Date.parse(at)))events.push({at,actor,title,detail,extra,details,roundId});};
     history.forEach(c=>add(c.at,c.windowKind==='common_baseline'?'系统':'我',c.windowKind==='common_baseline'?'启用共同默认设置':'保存六项帮助设置','',()=>configurationRadar(c)));
     const rounds=global.ReviewEvidence.rounds(data).filter(r=>r.initiator==='learner'||r.seen||r.helpSeenAt||r.responseAt||r.checkAt);
     rounds.forEach((r,i)=>{
@@ -293,16 +358,23 @@
       const prefix=point+' · 第 '+(i+1)+' 轮';
       const config=global.ReviewEvidence.configurationAt(r,history);
       const badge=config?'当时使用 '+reviewTime(config.at)+' 保存的设置。':'';
-      if(r.initiator==='learner')add(r.at,'我',prefix+' · 主动提问',badge);
-      else if(r.seen)add(r.offerSeenAt||r.at,'知点',prefix+' · 发出邀请',[r.triggerText,badge,!r.responseAt&&['accepted','declined','postponed'].includes(r.response)?roundText.response[r.response]:''].filter(Boolean).join(' '));
-      if(r.initiator!=='learner'&&r.responseAt&&['accepted','declined','postponed'].includes(r.response))add(r.responseAt,'我',prefix+' · '+roundText.response[r.response],'');
-      if(r.helpSeenAt)add(r.helpSeenAt,'知点',prefix+' · 显示提示',r.helpExcerpt||roundText.depth[r.depth]||'');
-      if(r.checkAt&&r.check!=='none')add(r.checkAt,'我',prefix+' · '+roundText.check[r.check],'');
+      const notes=[sceneNames[r.sceneType]?'所在页面：'+sceneNames[r.sceneType]:'',badge];
+      const event=(at,actor,action,description,extra=[])=>add(at,actor,prefix+' · '+action,description,null,[...extra,...notes],r.id);
+      if(r.initiator==='learner')event(r.at,'我','主动提问','', ['这轮讨论由你发起。']);
+      else if(r.seen)event(r.offerSeenAt||r.at,'知点','发出邀请',r.triggerText||'',[
+        '这次邀请出现在你的学习页上。',!r.responseAt&&roundText.response[r.response]]);
+      if(r.initiator!=='learner'&&r.responseAt&&['accepted','declined','postponed'].includes(r.response))event(r.responseAt,'我',roundText.response[r.response],'',[{accepted:'打开了这轮帮助。',declined:'收起邀请，继续自己做。',postponed:'选择了稍后再看。'}[r.response]]);
+      if(r.helpSeenAt)event(r.helpSeenAt,'知点','显示提示',r.helpExcerpt||'',[roundText.depth[r.depth]]);
+      if(r.dialogue?.length)add(r.dialogue[0].at,'对话',prefix+' · 我和知点的对话','',()=>reviewDialogue(r.dialogue),notes,r.id);
+      if(r.checkAt&&r.check!=='none')event(r.checkAt,'我',roundText.check[r.check],'',['帮助后的独立检查，与本知识点的两道检测分开记录。']);
     });
-    for(const p of pointRows)p.slots.forEach((r,index)=>{if(r)add(r.at,'我',((typeof getUnit==='function'&&getUnit(p.id)?.label)||p.id)+' · 提交第 '+(index+1)+' 道检测',r.correct===true?'首次作答答对':r.correct===false?'首次作答答错':'等待评分');});
+    for(const p of pointRows)p.slots.forEach((r,index)=>{if(r)add(r.at,'我',((typeof getUnit==='function'&&getUnit(p.id)?.label)||p.id)+' · 提交第 '+(index+1)+' 道检测',r.correct===true?'首次作答答对':r.correct===false?'首次作答答错':'等待评分',null,attemptDetails(p.id,r,index));});
     const rail=el('ol');rail.className='study-vertical-timeline';
     for(const event of events.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))){
-      const item=el('li');item.dataset.actor=event.actor;const stamp=el('time',reviewTime(event.at));stamp.dateTime=event.at;
+      const item=el('li');item.dataset.actor=event.actor;const stamp=el('time',reviewTime(event.at));stamp.dateTime=event.at;item.dataset.round=event.roundId;
+      const started=Date.parse(events[0].at),mins=Math.floor((Date.parse(event.at)-started)/60000);
+      reviewDetail(stamp,event.title,[event.actor+' · '+reviewTime(event.at)+' · 距本段首条记录 '+mins+' 分钟',event.detail,...event.details],event.roundId);
+
       item.append(stamp,el('b',event.actor),el('strong',event.title));if(event.detail)item.append(el('p',event.detail));if(event.extra)item.append(event.extra());rail.append(item);
     }
     if(rail.children.length)section.append(rail);else section.append(el('p','完成学习后，这里会按时间列出你的设置、帮助和检测记录。'));
@@ -419,8 +491,8 @@
       view.append(button('返回本轮任务',openTasks));await show();
     }));
     const p=data.preparation;
-    if(run.consentReceiptHash)d.append(button('查看已签署的知情同意书',()=>openEnrollment()));
-    d.append(el('p',p.stage==='ready'?'这里查看体验问卷的完成情况，以及三天后独立任务的开放时间。':'准备流程：学习前问卷 → 独立前测 → 功能介绍与操作确认 → 操作指引 → 准备帮助方式 → 开始学习。'));
+    if(run.consentReceiptHash)d.append(button('查看参与确认',()=>openEnrollment()));
+    d.append(el('p',p.stage==='ready'?'这里查看体验问卷的完成情况，以及三天后独立任务的开放时间。':'准备流程：学习前问卷 → 独立前测 → 操作指引与功能核对 → 准备帮助方式 → 开始学习。'));
     if(p.stage!=='ready')d.append(button('继续准备',async()=>{dialog.close();await global.LearnerSetup.resumePreparation();}));
     if(!run.finalSurveyAt&&data.posttestComplete)d.append(button(run.finalReviewAt?'填写学习体验问卷':'先回顾两阶段，再填写问卷',()=>run.finalReviewAt?openSurvey('final'):openReview()));else if(run.finalSurveyAt)d.append(el('p','学习体验已保存。'));
     if(data.posttestComplete)d.append(button(run.linkedFeedback?'比较两阶段的配置与学习经历':'回顾两阶段学习结果',openReview));
@@ -487,6 +559,8 @@
     d.oncancel=e=>{e.preventDefault();leave().catch(err=>status.textContent=err.message);};show();
   }
   function renderConsent(parent,doc,receipt){
+    if(receipt?.signatureMethod==='verified_wjx'){parent.append(el('p','已在问卷星完成签署。主试核验时间：'+new Date(receipt.verifiedAt).toLocaleString('zh-CN')+'。'),el('p','同意书版本：'+doc.version));return;}
+    if(receipt?.signatureMethod==='rehearsal_only'){parent.append(el('p','当前为审核体验。'));return;}
     for(const [heading,text] of doc.sections){const section=el('section');section.append(el('h3',heading),el('p',text));parent.append(section);}
     parent.append(el('small','同意书版本：'+doc.version));
     if(receipt){
@@ -497,27 +571,23 @@
   async function openEnrollment(){
     const existing=Boolean(run),data=await request(existing?'consent':'enrollment-document'),receipt=data.receipt,doc=receipt?.document||data.document;
     const d=modal(receipt?'已签署的知情同意书':'参与确认与学习前问卷');d.dataset.consentForm='';
-    if(run?.mode==='preview')d.append(el('p','当前是体验入口，可用测试姓名检查签署流程；不会作为正式入组。'));
-    if(!receipt)d.append(el('p','请先阅读并签署知情同意书，随后在本页填写学习前问卷。签署前不会填写或保存问卷答案。'),el('h3','1. 阅读并签署知情同意书'));
-    renderConsent(d,doc,receipt);
-    if(receipt){d.append(button('返回学习',()=>d.close()));await show();return;}
-    const form=el('form');form.className='study-consent-signature';
-    const nameLabel=el('label','参与者完整姓名'),name=el('input');name.name='participant-name';name.autocomplete='name';name.required=true;name.minLength=2;name.maxLength=80;nameLabel.append(name);
-    const signLabel=el('label','电子签名（再次输入完整姓名）'),signature=el('input');signature.name='participant-signature';signature.required=true;signature.maxLength=80;signLabel.append(signature);
-    const ageLabel=el('label'),adult=el('input');adult.type='checkbox';adult.required=true;ageLabel.append(adult,document.createTextNode('我已年满18周岁'));
-    const consentLabel=el('label'),agreed=el('input');agreed.type='checkbox';agreed.required=true;consentLabel.append(agreed,document.createTextNode('我已阅读并理解以上说明，疑问已得到解答，自愿参加，并确认上述姓名作为我的电子签名'));
-    const submit=button('签署并填写学习前问卷',async()=>{
+    if(receipt){renderConsent(d,doc,receipt);d.append(button('返回',()=>d.close()));await show();return;}
+    const preview=run?.mode==='preview',form=el('form'),label=el('label','主试发放的 CQ 编号'),code=el('input');
+    d.querySelector('h2').textContent=preview?'体验学习前问卷':'凭 CQ 编号进入实验';
+    d.append(el('p',preview?'使用体验账号熟悉这段流程。':'已在问卷星签署并收到编号的同学，请输入主试发给你的编号。'));
+    if(!preview){code.name='cqCode';code.autocomplete='off';code.maxLength=32;code.required=true;label.append(code);form.append(label);}
+    const enter=button(preview?'进入体验':'核对编号并继续',async()=>{
       if(!form.reportValidity())return;
-      const payload={participantName:name.value,signature:signature.value,adult:adult.checked,consent:agreed.checked,consentVersion:doc.version,consentHash:doc.hash};
-      const result=await request(existing?'consent':'enroll',payload);setRun(existing?result.run:result);
+      const result=await request(preview?'consent':'enroll',preview?{preview:true}:{code:code.value.trim()});
+      setRun(preview?result.run:result);
       if(!existing){
-        // Enrollment binds a new learning owner and may assign the other test form.
-        multiSceneLearningRoute=null;courseIndex=null;await loadMultiSceneLearningRoute();buildCurriculum();
+        multiSceneLearningRoute=null;courseIndex=null;
+        await loadMultiSceneLearningRoute();buildCurriculum();
         await hydrateLearningState({replace:true});renderAll();
       }
       await openSurvey('baseline');
     });
-    form.append(nameLabel,signLabel,ageLabel,consentLabel,submit);form.onsubmit=e=>{e.preventDefault();submit.click();};d.append(form,button('暂不参加',()=>{d.close();if(typeof switchView==='function')switchView('home');}));await show();
+    form.className='study-consent-signature';form.append(enter);form.onsubmit=e=>{e.preventDefault();if(!enter.disabled)enter.click();};d.append(form,button('暂不参加',()=>{d.close();if(typeof switchView==='function')switchView('home');}));await show();
   }
   function probeIcon(){
     const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg');

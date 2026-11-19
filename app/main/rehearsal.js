@@ -1,7 +1,7 @@
 (function(global){
   'use strict';
   if(!global.LOCAL_REVIEW)return;
-  const labels={A:'A · 固定配置',B:'B · 自主配置＋关联回顾',C:'C · 自主配置＋常规回顾'};
+  const labels={A:'A · 固定配置',B:'B · 自主配置＋关联回顾',C:'C · 自主配置＋自行回顾'};
   const destinations=[['GH-01-K01','课程学习'],['baseline','学习前问卷'],['V14-C1-pre','数学前测'],['guide','操作指引'],['settings','帮助设置'],['review-mid','中段回顾'],['GH-02-K01','第二阶段学习'],['V14-C1-post','数学后测'],['review-final','最终回顾'],['final','当天体验问卷'],['retention','三天后 · 保持测验'],['transfer','三天后 · 近迁移测验'],['regulation','三天后 · 调节任务'],['followup','三天后 · 随访问卷'],['answers','统一答案反馈']];
   const element=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   async function enter(){

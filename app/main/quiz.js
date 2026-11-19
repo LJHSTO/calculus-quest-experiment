@@ -1,6 +1,6 @@
 // Quiz answer handling, review, scoring, and quiz navigation.
 function renderAssessmentFigure(figure = {}) {
-  if (!figure || !/^assets\/assessment\/functions-limits-r(?:11|13)\/[a-z0-9-]+\.svg$/.test(String(figure.src || ''))) return '';
+  if (!figure || !/^assets\/assessment\/functions-limits-(?:r(?:11|13)\/[a-z0-9-]+\.svg|r34\/[a-z0-9-]+\.(?:png|svg))$/.test(String(figure.src || ''))) return '';
   const width = Math.max(100, Math.min(1600, Number(figure.width) || 640));
   const height = Math.max(80, Math.min(1200, Number(figure.height) || 360));
   const alt = String(figure.alt || '题目图示').slice(0, 2400);
@@ -12,6 +12,7 @@ function quizResponseIsOmitted(response) {
 }
 
 function renderQuizOmissionAction(unit, question, submitted, draft) {
+  if (question.allowBlankOnSubmit) return '';
   if (question.type !== 'short_answer' && !(question.options || []).some(option => option.value === '__skip__')) return '';
   const omitted = quizResponseIsOmitted(draft);
   return `<div class="quiz-omission-actions"><button type="button" data-quiz-omission data-unit-id="${escapeHtml(unit.id)}" data-question-id="${escapeHtml(question.id)}" aria-pressed="${omitted}" ${submitted ? 'disabled' : ''}>${omitted ? '返回作答' : '暂不作答'}</button><span data-quiz-omission-status role="status" ${omitted ? '' : 'hidden'}>${submitted ? '本题未作答，已单独记录。' : '本题暂不作答，可在提交前返回。'}</span></div>`;
@@ -56,6 +57,7 @@ function selectedChoiceValues(unitId, questionId) {
 
 function optionText(question, value) {
   if (value === "__unknown__") return "我不会";
+  if (value === "__unanswered__") return "交卷时留空";
   if (value === "__skip__") return "暂不作答";
   const options = (question.options || []).filter(item => !['__unknown__','__skip__'].includes(item.value));
   const index = options.findIndex(item => item.value === value),option=options[index];
@@ -548,6 +550,11 @@ async function submitQuiz(unitId) {
     });
   });
 
+  if (missing.length && questions.every(q=>q.allowBlankOnSubmit)) {
+    if (!window.confirm('还有 '+missing.length+' 题留空。确定交卷吗？选择取消可以返回继续作答。')) return;
+    for (const number of missing) submissions.push({index:number-1,question:allQuestions[number-1],response:'__unanswered__'});
+    missing.length=0;
+  }
   if (missing.length) {
     analyticsTrack("quiz_submit_blocked", {
       source: "quiz",
