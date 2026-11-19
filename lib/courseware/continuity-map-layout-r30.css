@@ -1,0 +1,6 @@
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #svgContainer{display:flex!important;align-items:center;justify-content:center;overflow:auto!important}
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #diagramSvg{width:100%!important;height:100%!important;min-height:280px;max-width:none!important;flex:1 0 auto}
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sidebar{display:block!important;overflow-y:auto!important}
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sidebar.collapsed{display:none!important}
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sidebar .r8-guidance{font-size:14px}
+html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] .funnel-bg{display:none}

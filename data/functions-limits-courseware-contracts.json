@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "chapterId": "V14-C1",
+  "courseVersion": "functions-limits-integrated-r10-20261106",
+  "purpose": "函数与极限实验任务；界面操作不等于概念掌握，独立验证由平台题库完成。",
+  "knowledgePoints": {
+    "GH-01-K01": {
+      "learningTask": "说明允许输入与实际输出，核对同一输入的输出唯一性，并区分已知规则与有限样本猜测。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "函数允许不同输入得到相同输出；限制的是同一个输入。检查当前对应关系中有没有重复输入对应不同结果。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    },
+    "GH-01-K02": {
+      "learningTask": "按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "有序对先横后纵；图像上的点还必须满足 y=f(x)，不能只看点在哪里。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    },
+    "GH-01-K03": {
+      "learningTask": "按输入顺序比较输出，区分样本判断与全区间判断，构造有效反例。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "上升下降是函数值随输入增大的变化方向；函数值为负也能上升。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    },
+    "GH-02-K01": {
+      "learningTask": "区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "极限关心该点附近的趋势，不取决于该点本身的值；仅凭有限观测不能排除其他趋势。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    },
+    "GH-02-K02": {
+      "learningTask": "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "左右说的是输入从哪侧靠近；比较的是两侧输出趋近的值。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    },
+    "GH-02-K03": {
+      "learningTask": "依次核对点值、共同有限极限与相等关系，在给定修改权限下决定能否修复。",
+      "successEvidence": [
+        "产生与知识点相关的操作",
+        "独立解释概念或完成平台验证题"
+      ],
+      "misconceptionSignals": [
+        "连续要求函数值有定义、双侧极限存在，且二者相等，三个条件缺一不可。"
+      ],
+      "supports": [
+        "ask_reflection",
+        "highlight_target",
+        "show_comparison",
+        "open_hint"
+      ]
+    }
+  }
+}

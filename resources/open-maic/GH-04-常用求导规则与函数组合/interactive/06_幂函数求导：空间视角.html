@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script data-openmaic-storage-shim-v2>
+(function () {
+  function createMemoryStorage() {
+    var data = Object.create(null);
+    return {
+      getItem: function (key) { key = String(key); return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null; },
+      setItem: function (key, value) { data[String(key)] = String(value); },
+      removeItem: function (key) { delete data[String(key)]; },
+      clear: function () { data = Object.create(null); },
+      key: function (index) { var keys = Object.keys(data); return index < keys.length ? keys[index] : null; },
+      get length() { return Object.keys(data).length; }
+    };
+  }
+  function available(name) {
+    try {
+      window[name].getItem("__openmaic_probe__");
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  window.__openMaicLocalStorage = available("localStorage") ? window.localStorage : createMemoryStorage();
+  window.__openMaicSessionStorage = available("sessionStorage") ? window.sessionStorage : createMemoryStorage();
+})();
+let localStorage = window.__openMaicLocalStorage;
+let sessionStorage = window.__openMaicSessionStorage;
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幂函数求导：系数、幂次与斜率空间</title>
+<style>
+:root{font-family:"Segoe UI Variable Text","Microsoft YaHei",sans-serif;color:#10211d;background:#f4f8f7}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{display:grid;grid-template-rows:auto 1fr;background:linear-gradient(135deg,#f8fbfb,#e8f3f0)}
+header{padding:14px 18px;border-bottom:1px solid #cddbd7;background:rgba(255,255,255,.92)}h1{margin:0 0 4px;font-size:clamp(18px,3vw,30px);line-height:1.2}header p{margin:0;color:#526762;font-size:13px;line-height:1.45}
+.app{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;padding:14px}.stage,.panel{min-width:0;min-height:0;border:1px solid #cddbd7;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(28,65,56,.08)}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}.toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid #d8e3e0}.toolbar button,.panel button{min-height:32px;padding:6px 10px;border:1px solid #b8cbc5;border-radius:6px;background:#fff;color:#1c5148;cursor:pointer;font-weight:650}.toolbar button:hover,.panel button:hover{border-color:#168978;background:#eff9f6}.toolbar button.active{background:#dff2ed;border-color:#168978}.toolbar button.primary{background:#14786f;color:#fff;border-color:#14786f}.canvas-wrap{position:relative;min-height:0;overflow:hidden;background:#f7fbfa}.canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none}.fallback{position:absolute;inset:0;padding:18px;overflow:auto;background:#fff;color:#1c3832}.fallback[hidden]{display:none}.fallback h2{margin:0 0 8px;font-size:18px}.fallback p{margin:7px 0;line-height:1.5}.fallback .formula{padding:12px;border-left:3px solid #168978;background:#eaf7f3;font-family:Consolas,"Microsoft YaHei",monospace;font-size:16px}.status{padding:8px 12px;border-top:1px solid #d8e3e0;color:#315a51;font-size:12px;line-height:1.4}.panel{padding:12px;overflow:auto}.panel h2{margin:0 0 8px;font-size:16px}.panel .hint{margin:0 0 12px;color:#526762;font-size:12px;line-height:1.5}.controls{display:grid;gap:10px}.controls label{display:grid;grid-template-columns:1fr auto;gap:5px;align-items:center;color:#2c4d45;font-size:12px;font-weight:650}.controls input,.controls select{grid-column:1 / -1;width:100%;accent-color:#14786f}.controls output{font:12px Consolas,monospace;color:#14786f}.evidence{margin-top:14px;padding:10px;border-left:3px solid #d9822b;background:#fff6e5;font-size:12px;line-height:1.55}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.legend{display:grid;gap:5px;margin-top:12px;color:#526762;font-size:11px}.legend span{display:flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}.teal{background:#14786f}.orange{background:#d9822b}.blue{background:#476bd6}.red{background:#c64d4d}
+@media(max-width:760px){body{overflow:auto;grid-template-rows:auto auto}.app{grid-template-columns:1fr;grid-template-rows:minmax(420px,62vh) auto}.panel{max-height:none}.stage{min-height:420px}}
+</style>
+<style id="openmaic-courseware-layout-v52">
+[data-openmaic-responsive-panel="true"] {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+[data-openmaic-responsive-panel="true"] button,
+[data-openmaic-responsive-panel="true"] select,
+[data-openmaic-responsive-panel="true"] input:not([type="range"]),
+[data-openmaic-responsive-panel="true"] [role="button"] {
+  min-height: 40px;
+}
+[data-openmaic-responsive-panel="true"] input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+}
+body:has(#diagram-container):has(#sidebar):has(#nav-controls) #nav-controls {
+  bottom: 12px !important;
+  min-height: 44px !important;
+  padding-bottom: 0 !important;
+  z-index: 2147483004 !important;
+}
+body:has(#diagram-container):has(#sidebar):has(#nav-controls) #nav-controls button {
+  min-height: 40px !important;
+}
+body:has(#diagram-container):has(#sidebar) #controls:has(#btn-next),
+body:has(#diagram-container):has(#sidebar) #controls:has(#btnNext),
+body:has(#diagram-container):has(#sidebar) #controls:has(#next-btn) {
+  bottom: 14px !important;
+  min-height: 44px !important;
+  padding-bottom: 0 !important;
+  z-index: 2147483004 !important;
+}
+body:has(#diagram-container):has(#sidebar) #controls:has(#btn-next) button,
+body:has(#diagram-container):has(#sidebar) #controls:has(#btnNext) button,
+body:has(#diagram-container):has(#sidebar) #controls:has(#next-btn) button {
+  min-height: 40px !important;
+}
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#btn-next),
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#btnNext),
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#next-btn) {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 16px !important;
+  min-height: 40px !important;
+  transform: translateX(-50%) !important;
+  z-index: 2147483004 !important;
+}
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#btn-next) button,
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#btnNext) button,
+body:has(#diagram-wrap):has(#sidebar) #controls:has(#next-btn) button {
+  min-height: 40px !important;
+}
+body:has(#canvasWrapper):has(#directionPad) #gameContainer {
+  display: grid !important;
+  grid-template-rows: auto minmax(240px, 1fr) auto !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+body:has(#canvasWrapper):has(#directionPad) #canvasWrapper {
+  width: 100% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+body:has(#canvasWrapper):has(#directionPad) #gameCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  object-fit: contain !important;
+}
+body:has(#canvasWrapper):has(#directionPad) #controls {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 184px !important;
+  max-height: 210px !important;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+}
+body:has(#canvasWrapper):has(#directionPad) #directionPad {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, 48px) !important;
+  grid-template-rows: repeat(3, 48px) !important;
+  gap: 4px !important;
+  width: 152px !important;
+  height: 152px !important;
+  flex: 0 0 152px !important;
+}
+body:has(#canvasWrapper):has(#directionPad) .dir-btn {
+  position: static !important;
+  inset: auto !important;
+  width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  padding: 0 !important;
+}
+body:has(#effect-canvas):has(#rule-builder-area),
+body:has(#particle-canvas):has(#action-area) {
+  height: 100vh !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
+}
+body:has(#effect-canvas):has(#rule-builder-area) #game-container,
+body:has(#particle-canvas):has(#action-area) #game-container {
+  position: fixed !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  padding-bottom: 68px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+body:has(#effect-canvas):has(#rule-builder-area) .action-bar,
+body:has(#particle-canvas):has(#action-area) #action-area {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 8px !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  max-width: calc(100vw - 20px) !important;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  background: rgba(36, 36, 62, 0.96) !important;
+  z-index: 2147483400 !important;
+}
+body:has(#lossChart):has(#controls-panel):has(#gameCanvas) #game-container {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
+}
+body:has(#lossChart):has(#controls-panel):has(#gameCanvas) #main-area {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  margin-top: 6px !important;
+  overflow: hidden !important;
+}
+body:has(#lossChart):has(#controls-panel):has(#gameCanvas) #loss-chart-wrapper {
+  flex: 0 0 96px !important;
+  min-height: 96px !important;
+  height: 96px !important;
+  max-height: 96px !important;
+  margin-top: 6px !important;
+  padding: 4px 8px !important;
+  overflow: hidden !important;
+}
+body:has(#lossChart):has(#controls-panel):has(#gameCanvas) #lossChart {
+  width: 100% !important;
+  height: 68px !important;
+  max-height: 68px !important;
+}
+@media (max-width: 899px) {
+  [data-openmaic-responsive-panel="true"] {
+    scrollbar-gutter: auto;
+  }
+  body:has(#canvasWrapper):has(#directionPad) #gameContainer {
+    grid-template-rows: auto minmax(210px, 1fr) auto !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  body:has(#canvasWrapper):has(#directionPad) #controls {
+    min-height: 166px !important;
+    max-height: 184px !important;
+  }
+  body:has(#canvasWrapper):has(#directionPad) #directionPad {
+    grid-template-columns: repeat(3, 44px) !important;
+    grid-template-rows: repeat(3, 44px) !important;
+    width: 140px !important;
+    height: 140px !important;
+    flex-basis: 140px !important;
+  }
+  body:has(#canvasWrapper):has(#directionPad) .dir-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  body:has(#effect-canvas):has(#rule-builder-area),
+  body:has(#effect-canvas):has(#rule-builder-area) #game-container,
+  body:has(#particle-canvas):has(#action-area),
+  body:has(#particle-canvas):has(#action-area) #game-container {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+}
+</style>
+
+</head>
+<body>
+<header><h1>幂函数求导：系数、幂次与斜率空间</h1><p>在参数曲面上同时改变系数 c 和幂次 n，观察 f(x)=cxⁿ 与 f′(x)=cnxⁿ⁻¹ 的斜率如何联动。</p></header>
+<main class="app">
+  <section class="stage" aria-label="空间视角画布">
+    <div class="toolbar" role="toolbar" aria-label="空间视角工具">
+      <button id="view-space" class="active" type="button">空间</button><button id="view-top" type="button">俯视</button><button id="view-side" type="button">侧视</button><button id="view-fallback" type="button">2D fallback</button><button id="reset" type="button">重置</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="space-canvas" aria-label="可旋转的数学空间图"></canvas><div id="fallback" class="fallback" hidden></div></div>
+    <div id="status" class="status" aria-live="polite">拖动滑块或直接拖动画布，观察变量变化如何改变导数证据。</div>
+  </section>
+  <aside class="panel">
+    <h2>观察任务</h2><p class="hint">先改变一个变量，再说出哪个量发生了变化，最后用 2D fallback 核对公式。</p>
+    <div class="controls"><label>系数 c<input id="coefficient" type="range" min="0.5" max="2" step="0.1" value="1"><output id="coefficient-value">1</output></label><label>幂次 n<input id="power" type="range" min="1" max="5" step="0.1" value="2"><output id="power-value">2</output></label><label>观察点 x<input id="point" type="range" min="-1" max="1" step="0.05" value="0.6"><output id="point-value">0.6</output></label></div>
+    <div class="actions"><button id="animate" class="primary" type="button">播放变化</button><button id="stop" type="button">暂停</button></div>
+    <div class="evidence"><strong>可观察证据</strong><br>2D fallback：上方显示函数曲线，下方显示导函数曲线，并同步标出当前 x 的斜率。</div>
+    <div class="legend"><span><i class="dot teal"></i>函数或输入</span><span><i class="dot orange"></i>导数贡献</span><span><i class="dot blue"></i>合成结果</span><span><i class="dot red"></i>当前观察点</span></div>
+  </aside>
+</main>
+<script>
+(() => {
+  'use strict';
+  const CONFIG = {"file":"06_幂函数求导：空间视角.html","title":"幂函数求导：系数、幂次与斜率空间","concept":"幂函数与线性组合","kind":"power","description":"在参数曲面上同时改变系数 c 和幂次 n，观察 f(x)=cxⁿ 与 f′(x)=cnxⁿ⁻¹ 的斜率如何联动。","fallback":"2D fallback：上方显示函数曲线，下方显示导函数曲线，并同步标出当前 x 的斜率。","controls":[["系数 c","coefficient","range","0.5","2","0.1","1"],["幂次 n","power","range","1","5","0.1","2"],["观察点 x","point","range","-1","1","0.05","0.6"]]};
+  const canvas = document.getElementById('space-canvas');
+  const context = canvas.getContext('2d');
+  const wrap = document.querySelector('.canvas-wrap');
+  const fallback = document.getElementById('fallback');
+  const status = document.getElementById('status');
+  const state = { view: 'space', azimuth: -0.72, elevation: 0.58, zoom: 1, playing: false, frame: 0 };
+  const defaults = {};
+  CONFIG.controls.forEach((item) => { defaults[item[1]] = item[6]; });
+  const controls = Object.fromEntries(CONFIG.controls.map((item) => [item[1], document.getElementById(item[1])]));
+  const values = Object.fromEntries(CONFIG.controls.map((item) => [item[1], document.getElementById(item[1] + '-value')]));
+  const familyNames = ['xⁿ', 'eˣ', 'ln x', 'sin x'];
+  const familyFns = [
+    (x) => Math.sign(x) * Math.pow(Math.abs(x), 2),
+    (x) => Math.exp(x) / Math.E,
+    (x) => Math.log(Math.max(0.08, x + 1.08)) / 2,
+    (x) => Math.sin(x * Math.PI / 2),
+  ];
+  const derivativeFns = [
+    (x) => 2 * x,
+    (x) => Math.exp(x) / Math.E,
+    (x) => 1 / Math.max(0.18, x + 1.08) / 2,
+    (x) => Math.cos(x * Math.PI / 2) * Math.PI / 2,
+  ];
+
+  function value(id) { return Number(controls[id]?.value || defaults[id] || 0); }
+  function format(id) { const n = value(id); return Number.isInteger(n) ? String(n) : n.toFixed(2); }
+  function notify(kind, detail = {}) {
+    window.parent?.postMessage({ __maicInteractive: true, kind, scene: CONFIG.kind, detail }, '*');
+  }
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  function size() { const rect = wrap.getBoundingClientRect(); return [Math.max(280, rect.width), Math.max(260, rect.height)]; }
+  function project(point) {
+    const [w, h] = size(); const [x, y, z] = point; const ca = Math.cos(state.azimuth); const sa = Math.sin(state.azimuth); const ce = Math.cos(state.elevation); const se = Math.sin(state.elevation);
+    const xr = x * ca - y * sa; const yr = x * sa + y * ca; const yr2 = yr * ce - z * se; const depth = yr * se + z * ce; const perspective = 1 / (1 + depth * 0.08);
+    const scale = Math.min(w, h) * 0.32 * state.zoom; return [w / 2 + xr * scale * perspective, h * 0.54 - yr2 * scale * perspective, depth];
+  }
+  function line(points, color, width = 1, dashed = false) {
+    if (!points.length) return; context.save(); context.strokeStyle = color; context.lineWidth = width; context.setLineDash(dashed ? [5, 4] : []); context.beginPath(); points.forEach((p, i) => { const q = project(p); if (!i) context.moveTo(q[0], q[1]); else context.lineTo(q[0], q[1]); }); context.stroke(); context.restore();
+  }
+  function label(text, point, color = '#264b43') { const q = project(point); context.save(); context.fillStyle = color; context.font = '12px Microsoft YaHei, sans-serif'; context.fillText(text, q[0] + 6, q[1] - 6); context.restore(); }
+  function axes() {
+    line([[-1.3, 0, 0], [1.3, 0, 0]], '#14786f', 2); line([[0, -1.3, 0], [0, 1.3, 0]], '#d9822b', 2); line([[0, 0, -1.15], [0, 0, 1.15]], '#476bd6', 2);
+    label(CONFIG.kind === 'chain' ? 'x / 输入' : '输入 x', [1.3, 0, 0], '#14786f'); label(CONFIG.kind === 'product' ? '输入 g' : '结构参数', [0, 1.3, 0], '#d9822b'); label('导数 / 变化率', [0, 0, 1.15], '#476bd6');
+  }
+  function grid() { for (let i = -1; i <= 1.001; i += .25) { line([[i, -1, -0.02], [i, 1, -0.02]], 'rgba(20,120,111,.14)'); line([[-1, i, -0.02], [1, i, -0.02]], 'rgba(20,120,111,.14)'); } }
+  function surface(fn, color) {
+    for (let ix = 0; ix < 10; ix += 1) for (let iy = 0; iy < 10; iy += 1) {
+      const x0 = -1 + ix * .2; const y0 = -1 + iy * .2; const x1 = x0 + .2; const y1 = y0 + .2; const p = [[x0, y0, fn(x0, y0)], [x1, y0, fn(x1, y0)], [x1, y1, fn(x1, y1)], [x0, y1, fn(x0, y1)]];
+      const projected = p.map(project); context.save(); context.fillStyle = color; context.globalAlpha = .38; context.beginPath(); projected.forEach((q, i) => { if (!i) context.moveTo(q[0], q[1]); else context.lineTo(q[0], q[1]); }); context.closePath(); context.fill(); context.restore();
+    }
+    for (let i = -1; i <= 1.001; i += .2) line(Array.from({ length: 11 }, (_, j) => { const t = -1 + j * .2; return [i, t, fn(i, t)]; }), color, 1);
+  }
+  function point(point, color, radius = 6) { const q = project(point); context.save(); context.fillStyle = color; context.beginPath(); context.arc(q[0], q[1], radius, 0, Math.PI * 2); context.fill(); context.restore(); }
+  function drawPower() {
+    const n = value('power'); const c = value('coefficient'); const x = value('point'); surface((u, v) => Math.max(-1, Math.min(1, c * Math.sign(u) * Math.pow(Math.abs(u), n) * (.75 + .1 * v))), 'rgba(20,120,111,.65)');
+    line(Array.from({ length: 41 }, (_, i) => { const t = -1 + i / 20; return [t, .0, Math.max(-1, Math.min(1, c * Math.sign(t) * Math.pow(Math.abs(t), n)))]; }), '#14786f', 3); point([x, 0, Math.max(-1, Math.min(1, c * n * Math.sign(x) * Math.pow(Math.abs(x), Math.max(0, n - 1))))], '#c64d4d', 7); label('f′(x)=cnxⁿ⁻¹', [x, 0, .8], '#c64d4d');
+  }
+  function drawProduct() {
+    const f = value('fixedF'); const g = value('fixedG'); const h = value('step'); surface((u, v) => u * v * .8, 'rgba(71,107,214,.7)'); line([[-1, g, -0.8], [1, g, .8]], '#14786f', 3); line([[f, -1, -0.8], [f, 1, .8]], '#d9822b', 3); point([f, g, f * g * .8], '#c64d4d', 7); label('f′g + fg′', [f, g, .9], '#c64d4d'); label('h=' + h.toFixed(2) + ' 的两个交叉贡献', [-.9, -.9, .9], '#d9822b');
+  }
+  function drawChain() {
+    const a = value('innerSlope'); const n = value('outerPower'); const x = value('input'); const u = a * x; const y = Math.sign(u) * Math.pow(Math.abs(u), n); const total = n * Math.pow(Math.max(.1, Math.abs(u)), Math.max(0, n - 1)) * a;
+    line([[-1, 0, 0], [1, 0, 0]], '#14786f', 3); line([[x, 0, 0], [x, .85, u * .55]], '#d9822b', 3); line([[x, .85, u * .55], [x, 1.2, y]], '#476bd6', 3); point([x, 0, 0], '#14786f'); point([x, .85, u * .55], '#d9822b'); point([x, 1.2, y], '#c64d4d', 7); label('x', [x, 0, 0]); label('u=f(x)', [x, .85, u * .55], '#d9822b'); label('y=g(u)', [x, 1.2, y], '#476bd6'); label('总导数=' + total.toFixed(2), [.15, .2, .9], '#c64d4d');
+  }
+  function drawSpeed() {
+    const family = Math.round(value('family')); const x = value('input'); const range = value('range'); surface((u, v) => { const idx = Math.max(0, Math.min(3, Math.round((v + 1) * 1.5))); return Math.max(-1, Math.min(1, derivativeFns[idx](u * range))); }, 'rgba(71,107,214,.62)'); line(Array.from({ length: 41 }, (_, i) => { const t = -1 + i / 20; return [t, (family / 1.5) - 1, Math.max(-1, Math.min(1, derivativeFns[family](t * range) / 2))]; }), '#14786f', 3); point([x, family / 1.5 - 1, Math.max(-1, Math.min(1, derivativeFns[family](x * range) / 2))], '#c64d4d', 7); label(familyNames[family] + ' 的导数值', [x, family / 1.5 - 1, .85], '#c64d4d');
+  }
+  function drawFallback() {
+    const [w, h] = size(); context.fillStyle = '#fff'; context.fillRect(0, 0, w, h); const left = 54; const top = 44; const width = w - 90; const height = h - 100; context.strokeStyle = '#bbd0c9'; context.lineWidth = 1; context.beginPath(); context.moveTo(left, top); context.lineTo(left, top + height); context.lineTo(left + width, top + height); context.stroke();
+    context.fillStyle = '#264b43'; context.font = '14px Microsoft YaHei, sans-serif'; context.fillText('2D fallback · ' + CONFIG.concept, left, 22);
+    if (CONFIG.kind === 'chain') { const boxes = [['x', '输入'], ['u=f(x)', '内层'], ['y=g(u)', '外层']]; boxes.forEach((b, i) => { const x = left + 30 + i * (width - 80) / 2; context.fillStyle = ['#eaf7f3', '#fff6e5', '#edf1ff'][i]; context.fillRect(x, top + height / 2 - 34, 100, 68); context.strokeStyle = '#9bbcb3'; context.strokeRect(x, top + height / 2 - 34, 100, 68); context.fillStyle = '#264b43'; context.fillText(b[0], x + 30, top + height / 2 - 4); context.font = '11px Microsoft YaHei, sans-serif'; context.fillText(b[1], x + 26, top + height / 2 + 18); context.font = '14px Microsoft YaHei, sans-serif'; if (i < 2) context.fillText('→', x + 112, top + height / 2 + 6); }); context.fillText('总导数 = 外层导数 × 内层导数', left, top + height - 12); return; }
+    const family = CONFIG.kind === 'speed' ? Math.round(value('family')) : 0; const fn = CONFIG.kind === 'power' ? (x) => value('coefficient') * Math.sign(x) * Math.pow(Math.abs(x), value('power')) : CONFIG.kind === 'product' ? (x) => x * value('fixedG') : (x) => familyFns[family](x); const derivative = CONFIG.kind === 'power' ? (x) => value('coefficient') * value('power') * Math.sign(x) * Math.pow(Math.abs(x), Math.max(0, value('power') - 1)) : CONFIG.kind === 'product' ? () => value('fixedG') : (x) => derivativeFns[family](x * (CONFIG.kind === 'speed' ? value('range') : 1));
+    function curve(fn2, color, dash) { context.save(); context.strokeStyle = color; context.lineWidth = 3; context.setLineDash(dash ? [6, 4] : []); context.beginPath(); for (let i = 0; i <= 100; i += 1) { const x = -1 + i / 50; const px = left + (x + 1) * width / 2; const py = top + height / 2 - Math.max(-1.2, Math.min(1.2, fn2(x))) * height / 2.4; if (!i) context.moveTo(px, py); else context.lineTo(px, py); } context.stroke(); context.restore(); }
+    curve(fn, '#14786f', false); curve(derivative, '#d9822b', true); context.fillStyle = '#315a51'; context.font = '12px Microsoft YaHei, sans-serif'; context.fillText('函数', left + width - 42, top + 18); context.fillText('导函数', left + width - 58, top + 38); context.fillText('红色点：当前输入位置', left, top + height + 28);
+  }
+  function draw() { const [w, h] = size(); context.clearRect(0, 0, w, h); if (state.view === 'fallback') { drawFallback(); return; } context.fillStyle = '#f7fbfa'; context.fillRect(0, 0, w, h); grid(); axes(); if (CONFIG.kind === 'power') drawPower(); if (CONFIG.kind === 'product') drawProduct(); if (CONFIG.kind === 'chain') drawChain(); if (CONFIG.kind === 'speed') drawSpeed(); }
+  function updateStatus() { let text = ''; if (CONFIG.kind === 'power') text = 'c=' + format('coefficient') + '，n=' + format('power') + '，x=' + format('point') + '：红点高度对应 f′(x)=cnxⁿ⁻¹。'; if (CONFIG.kind === 'product') text = 'f=' + format('fixedF') + '，g=' + format('fixedG') + '：曲面上的变化由 f′g 与 fg′ 两个交叉贡献组成。'; if (CONFIG.kind === 'chain') text = 'x=' + format('input') + '：先得到 u=f(x)，再乘上外层导数，总变化率沿 x→u→y 路径传递。'; if (CONFIG.kind === 'speed') text = familyNames[Math.round(value('family'))] + '：当前位置的导数读数为 ' + derivativeFns[Math.round(value('family'))](value('input') * value('range')).toFixed(2) + '。'; status.textContent = text; }
+  function sync() { Object.entries(values).forEach(([id, output]) => { if (output) output.textContent = format(id); }); updateStatus(); draw(); notify('interaction', { view: state.view }); }
+  function setView(view) { state.view = view; document.querySelectorAll('.toolbar button').forEach((button) => button.classList.toggle('active', button.id === 'view-' + view)); fallback.hidden = view !== 'fallback'; sync(); }
+  Object.entries(controls).forEach(([id, control]) => control?.addEventListener('input', sync));
+  document.getElementById('view-space').addEventListener('click', () => setView('space')); document.getElementById('view-top').addEventListener('click', () => { state.elevation = 1.45; setView('top'); }); document.getElementById('view-side').addEventListener('click', () => { state.elevation = .04; setView('side'); }); document.getElementById('view-fallback').addEventListener('click', () => setView('fallback'));
+  document.getElementById('reset').addEventListener('click', () => { state.azimuth = -.72; state.elevation = .58; state.zoom = 1; Object.entries(defaults).forEach(([id, v]) => { if (controls[id]) controls[id].value = v; }); setView('space'); });
+  document.getElementById('animate').addEventListener('click', () => { state.playing = true; notify('interaction', { action: 'play' }); }); document.getElementById('stop').addEventListener('click', () => { state.playing = false; notify('interaction', { action: 'pause' }); });
+  let dragging = false; let lastX = 0; let lastY = 0; canvas.addEventListener('pointerdown', (event) => { dragging = true; lastX = event.clientX; lastY = event.clientY; canvas.setPointerCapture(event.pointerId); }); canvas.addEventListener('pointermove', (event) => { if (!dragging || state.view === 'fallback') return; state.azimuth += (event.clientX - lastX) * .01; state.elevation = Math.max(-.9, Math.min(1.5, state.elevation + (event.clientY - lastY) * .01)); lastX = event.clientX; lastY = event.clientY; draw(); }); canvas.addEventListener('pointerup', () => { dragging = false; }); canvas.addEventListener('wheel', (event) => { event.preventDefault(); state.zoom = Math.max(.6, Math.min(1.8, state.zoom - event.deltaY * .001)); draw(); }, { passive: false });
+  function animate() { if (state.playing) { state.frame += 1; const id = CONFIG.kind === 'power' ? 'point' : CONFIG.kind === 'chain' || CONFIG.kind === 'speed' ? 'input' : 'step'; if (controls[id]) { const item = CONFIG.controls.find((control) => control[1] === id); const min = Number(item[3]); const max = Number(item[4]); const t = (Math.sin(state.frame / 30) + 1) / 2; controls[id].value = min + (max - min) * t; sync(); } } requestAnimationFrame(animate); }
+  window.addEventListener('resize', resize); resize(); sync(); animate();
+})();
+</script>
+<script id="openmaic-courseware-layout-runtime-v52">
+(function () {
+  var desktopMinWidth = 900;
+  var panelSelector = [
+    ".controls-panel",
+    "#controls-panel",
+    ".control-panel",
+    "#control-panel",
+    ".controls",
+    ".sidebar",
+    "#sidebar",
+    "#sidePanel"
+  ].join(",");
+  var controlSelector = "button,input:not([type=hidden]),select,textarea,[role=button]";
+  var saved = new Map();
+  var active = null;
+  var scheduled = false;
+  var internalResize = false;
+  var forceRefresh = false;
+  var transientElements = new Set();
+  var dockedGroups = new Set();
+
+  function directChild(parent, node) {
+    var current = node;
+    while (current && current.parentElement !== parent) current = current.parentElement;
+    return current && current.parentElement === parent ? current : null;
+  }
+
+  function visible(element) {
+    if (!element) return false;
+    var style = getComputedStyle(element);
+    return style.display !== "none" && style.visibility !== "hidden";
+  }
+
+  function saveProperty(element, property) {
+    if (!saved.has(element)) saved.set(element, new Map());
+    var values = saved.get(element);
+    if (!values.has(property)) {
+      values.set(property, {
+        value: element.style.getPropertyValue(property),
+        priority: element.style.getPropertyPriority(property)
+      });
+    }
+  }
+
+  function setImportant(element, property, value) {
+    if (!element) return;
+    saveProperty(element, property);
+    element.style.setProperty(property, value, "important");
+  }
+
+  function restoreElement(element) {
+    var values = saved.get(element);
+    if (!values) return;
+    values.forEach(function (entry, property) {
+      if (entry.value) element.style.setProperty(property, entry.value, entry.priority);
+      else element.style.removeProperty(property);
+    });
+    saved.delete(element);
+  }
+
+  function setTransient(element, property, value) {
+    if (!element) return;
+    transientElements.add(element);
+    setImportant(element, property, value);
+  }
+
+  function restoreTransient() {
+    transientElements.forEach(restoreElement);
+    transientElements.clear();
+  }
+
+  function restoreActive() {
+    if (!active) return;
+    active.elements.forEach(restoreElement);
+    active.panel.removeAttribute("data-openmaic-responsive-panel");
+    active.parent.removeAttribute("data-openmaic-responsive-layout");
+    active.pane.removeAttribute("data-openmaic-responsive-canvas");
+    active.panel.removeAttribute("data-openmaic-overlay-panel");
+    active = null;
+  }
+
+  function findLayout() {
+    var canvases = Array.from(document.querySelectorAll("canvas")).filter(visible);
+    if (!canvases.length) return null;
+    var candidates = [];
+    document.querySelectorAll(panelSelector).forEach(function (panel) {
+      if (!visible(panel) || panel.querySelector("canvas")) return;
+      var controls = panel.querySelectorAll(controlSelector).length;
+      if (controls < 2) return;
+      var position = getComputedStyle(panel).position;
+      if (position === "absolute" || position === "fixed") return;
+      var parent = panel.parentElement;
+      if (!parent || parent.clientWidth < 320) return;
+      var panelRect = panel.getBoundingClientRect();
+      var parentRect = parent.getBoundingClientRect();
+      var structuralChildren = Array.from(parent.children).filter(function (child) {
+        if (!visible(child)) return false;
+        var childStyle = getComputedStyle(child);
+        if (childStyle.position === "absolute" || childStyle.position === "fixed") return false;
+        var childRect = child.getBoundingClientRect();
+        return childRect.width > 1 && childRect.height > 1;
+      });
+      if (structuralChildren.length > 3) return;
+      if (
+        panelRect.right <= 0 ||
+        panelRect.left >= window.innerWidth ||
+        panelRect.bottom <= 0 ||
+        panelRect.top >= window.innerHeight
+      ) return;
+      if (
+        parentRect.width > window.innerWidth + 4 ||
+        parentRect.left < -2 ||
+        parentRect.right > window.innerWidth + 2
+      ) return;
+      canvases.forEach(function (canvas) {
+        var pane = directChild(parent, canvas);
+        if (!pane || pane === panel || panel.contains(pane)) return;
+        var paneRect = pane.getBoundingClientRect();
+        if (
+          paneRect.width < Math.min(180, parentRect.width * 0.25) ||
+          paneRect.height < 180 ||
+          paneRect.right <= 0 ||
+          paneRect.left >= window.innerWidth
+        ) return;
+        var rect = canvas.getBoundingClientRect();
+        var score = controls * 1000 + Math.max(1, rect.width * rect.height);
+        candidates.push({ panel: panel, parent: parent, pane: pane, canvas: canvas, score: score });
+      });
+    });
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    return candidates[0] || null;
+  }
+
+  function findOverlayLayout() {
+    if (document.querySelector("#gameContainer,#game-container,#gameCanvas")) return null;
+    var canvases = Array.from(document.querySelectorAll("canvas")).filter(visible);
+    if (!canvases.length) return null;
+    var candidates = [];
+    document.querySelectorAll(panelSelector).forEach(function (panel) {
+      if (!visible(panel) || panel.querySelector("canvas")) return;
+      var position = getComputedStyle(panel).position;
+      if (position !== "absolute" && position !== "fixed") return;
+      var controls = panel.querySelectorAll(controlSelector).length;
+      if (controls < 3) return;
+      var panelRect = panel.getBoundingClientRect();
+      if (
+        panelRect.right <= 0 ||
+        panelRect.left >= window.innerWidth ||
+        panelRect.bottom <= 0 ||
+        panelRect.top >= window.innerHeight
+      ) return;
+      canvases.forEach(function (canvas) {
+        var rect = canvas.getBoundingClientRect();
+        if (
+          rect.width < window.innerWidth * 0.48 ||
+          rect.height < window.innerHeight * 0.42
+        ) return;
+        var parent = document.body;
+        var pane = directChild(parent, canvas) || canvas;
+        if (!pane || pane === panel || panel.contains(pane) || pane.contains(panel)) return;
+        var score = controls * 1000 + rect.width * rect.height;
+        candidates.push({
+          panel: panel,
+          parent: parent,
+          pane: pane,
+          canvas: canvas,
+          score: score,
+          overlay: true
+        });
+      });
+    });
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    return candidates[0] || null;
+  }
+
+  function canvasChain(layout) {
+    var chain = [];
+    var node = layout.canvas.parentElement;
+    while (node && node !== layout.parent && node !== layout.panel) {
+      chain.push(node);
+      if (node === layout.pane) break;
+      node = node.parentElement;
+    }
+    return chain;
+  }
+
+  function panelDimensions() {
+    if (window.innerWidth >= 1600) {
+      return {
+        width: "clamp(480px, 28vw, 560px)",
+        minWidth: "480px",
+        maxWidth: "560px"
+      };
+    }
+    return {
+      width: "clamp(420px, 34vw, 480px)",
+      minWidth: "420px",
+      maxWidth: "480px"
+    };
+  }
+
+  function applyLayout(layout) {
+    restoreActive();
+    var top = Math.max(0, Math.round(layout.parent.getBoundingClientRect().top));
+    var availableHeight = Math.max(420, window.innerHeight - top);
+    var mobile = window.innerWidth < desktopMinWidth;
+    var dimensions = panelDimensions();
+    var elements = [layout.parent, layout.panel, layout.pane, layout.canvas];
+
+    setImportant(layout.parent, "display", "flex");
+    setImportant(layout.parent, "flex-direction", mobile ? "column" : "row");
+    setImportant(layout.parent, "flex-wrap", "nowrap");
+    setImportant(layout.parent, "align-items", "stretch");
+    setImportant(layout.parent, "width", "100%");
+    setImportant(layout.parent, "max-width", "none");
+    setImportant(layout.parent, "min-width", "0");
+    setImportant(layout.parent, "min-height", "0");
+    setImportant(layout.parent, "height", availableHeight + "px");
+    setImportant(layout.parent, "max-height", availableHeight + "px");
+    setImportant(layout.parent, "overflow", "hidden");
+
+    setImportant(layout.panel, "flex", mobile ? "0 1 auto" : "0 0 " + dimensions.width);
+    setImportant(layout.panel, "width", mobile ? "100%" : dimensions.width);
+    setImportant(layout.panel, "min-width", mobile ? "0" : dimensions.minWidth);
+    setImportant(layout.panel, "max-width", mobile ? "none" : dimensions.maxWidth);
+    setImportant(layout.panel, "height", "auto");
+    setImportant(layout.panel, "min-height", "0");
+    setImportant(layout.panel, "max-height", mobile ? "44dvh" : "none");
+    setImportant(layout.panel, "align-self", "stretch");
+    setImportant(layout.panel, "order", "1");
+    setImportant(layout.panel, "margin", "0");
+    setImportant(layout.panel, "overflow-x", "hidden");
+    setImportant(layout.panel, "overflow-y", "auto");
+
+    setImportant(layout.pane, "flex", "1 1 auto");
+    setImportant(layout.pane, "width", mobile ? "100%" : "auto");
+    setImportant(layout.pane, "min-width", "0");
+    setImportant(layout.pane, "min-height", mobile ? "240px" : "0");
+    setImportant(layout.pane, "height", "auto");
+    setImportant(layout.pane, "max-height", "100%");
+    setImportant(layout.pane, "align-self", "stretch");
+    setImportant(layout.pane, "order", "0");
+    setImportant(layout.pane, "margin", "0");
+    setImportant(layout.pane, "overflow", "hidden");
+
+    canvasChain(layout).forEach(function (node) {
+      if (!elements.includes(node)) elements.push(node);
+      setImportant(node, "min-width", "0");
+      setImportant(node, "min-height", "0");
+      setImportant(node, "height", "auto");
+      setImportant(node, "max-height", "100%");
+      setImportant(node, "align-self", "stretch");
+    });
+    setImportant(layout.canvas, "display", "block");
+    setImportant(layout.canvas, "width", "100%");
+    setImportant(layout.canvas, "height", "100%");
+    setImportant(layout.canvas, "max-width", "100%");
+    setImportant(layout.canvas, "max-height", "none");
+
+    layout.parent.setAttribute("data-openmaic-responsive-layout", "true");
+    layout.panel.setAttribute("data-openmaic-responsive-panel", "true");
+    layout.pane.setAttribute("data-openmaic-responsive-canvas", "true");
+    active = {
+      parent: layout.parent,
+      panel: layout.panel,
+      pane: layout.pane,
+      canvas: layout.canvas,
+      elements: elements,
+      overlay: false
+    };
+  }
+
+  function applyOverlayLayout(layout) {
+    restoreActive();
+    var mobile = window.innerWidth < desktopMinWidth;
+    var dimensions = panelDimensions();
+    var elements = [layout.parent, layout.panel, layout.pane, layout.canvas];
+
+    setImportant(layout.parent, "width", "100vw");
+    setImportant(layout.parent, "height", "100vh");
+    setImportant(layout.parent, "max-width", "100vw");
+    setImportant(layout.parent, "max-height", "100vh");
+    setImportant(layout.parent, "overflow", "hidden");
+
+    setImportant(layout.panel, "position", "fixed");
+    setImportant(layout.panel, "z-index", "2147483200");
+    setImportant(layout.panel, "box-sizing", "border-box");
+    setImportant(layout.panel, "overflow-x", "hidden");
+    setImportant(layout.panel, "overflow-y", "auto");
+    if (mobile) {
+      setImportant(layout.panel, "left", "0");
+      setImportant(layout.panel, "right", "0");
+      setImportant(layout.panel, "top", "auto");
+      setImportant(layout.panel, "bottom", "0");
+      setImportant(layout.panel, "width", "100%");
+      setImportant(layout.panel, "min-width", "0");
+      setImportant(layout.panel, "max-width", "none");
+      setImportant(layout.panel, "height", "auto");
+      setImportant(layout.panel, "max-height", "44dvh");
+    } else {
+      setImportant(layout.panel, "left", "auto");
+      setImportant(layout.panel, "right", "0");
+      setImportant(layout.panel, "top", "0");
+      setImportant(layout.panel, "bottom", "0");
+      setImportant(layout.panel, "width", dimensions.width);
+      setImportant(layout.panel, "min-width", dimensions.minWidth);
+      setImportant(layout.panel, "max-width", dimensions.maxWidth);
+      setImportant(layout.panel, "height", "auto");
+      setImportant(layout.panel, "max-height", "none");
+    }
+
+    setImportant(layout.pane, "position", "relative");
+    setImportant(layout.pane, "left", "0");
+    setImportant(layout.pane, "top", "0");
+    setImportant(layout.pane, "margin", "0");
+    setImportant(layout.pane, "min-width", "0");
+    setImportant(layout.pane, "min-height", "0");
+    setImportant(layout.pane, "overflow", "hidden");
+    if (mobile) {
+      setImportant(layout.pane, "width", "100vw");
+      setImportant(layout.pane, "max-width", "100vw");
+      setImportant(layout.pane, "height", "56dvh");
+      setImportant(layout.pane, "max-height", "56dvh");
+    } else {
+      setImportant(layout.pane, "width", "calc(100vw - " + dimensions.width + ")");
+      setImportant(layout.pane, "max-width", "calc(100vw - " + dimensions.width + ")");
+      setImportant(layout.pane, "height", "100vh");
+      setImportant(layout.pane, "max-height", "100vh");
+    }
+    canvasChain(layout).forEach(function (node) {
+      if (!elements.includes(node)) elements.push(node);
+      setImportant(node, "width", "100%");
+      setImportant(node, "height", "100%");
+      setImportant(node, "min-width", "0");
+      setImportant(node, "min-height", "0");
+      setImportant(node, "max-width", "100%");
+      setImportant(node, "max-height", "100%");
+      setImportant(node, "overflow", "hidden");
+    });
+    setImportant(layout.canvas, "display", "block");
+    setImportant(layout.canvas, "width", "100%");
+    setImportant(layout.canvas, "height", "100%");
+    setImportant(layout.canvas, "max-width", "100%");
+    setImportant(layout.canvas, "max-height", "100%");
+    setImportant(layout.canvas, "object-fit", "contain");
+
+    layout.parent.setAttribute("data-openmaic-responsive-layout", "true");
+    layout.panel.setAttribute("data-openmaic-responsive-panel", "true");
+    layout.panel.setAttribute("data-openmaic-overlay-panel", "true");
+    layout.pane.setAttribute("data-openmaic-responsive-canvas", "true");
+    active = {
+      parent: layout.parent,
+      panel: layout.panel,
+      pane: layout.pane,
+      canvas: layout.canvas,
+      elements: elements,
+      overlay: true
+    };
+  }
+
+  function outsideViewport(element) {
+    var rect = element.getBoundingClientRect();
+    return rect.left < -2 || rect.right > innerWidth + 2 || rect.top < -2 || rect.bottom > innerHeight + 2;
+  }
+
+  function fullyOffscreen(element) {
+    var rect = element.getBoundingClientRect();
+    return rect.right <= 0 || rect.left >= innerWidth || rect.bottom <= 0 || rect.top >= innerHeight;
+  }
+
+  function repairFloatingControls() {
+    restoreTransient();
+
+    var navSelector = "#btn-prev,#btn-next,#prev-btn,#next-btn,#btnPrev,#btnNext";
+    var navButtons = Array.from(document.querySelectorAll(navSelector)).filter(visible);
+    var groups = new Map();
+    navButtons.forEach(function (button) {
+      var group = button.closest("#nav-controls,#step-nav,.nav-controls,.step-nav,#controls,.controls") || button.parentElement;
+      if (!group || group === document.body || group === document.documentElement) return;
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(button);
+    });
+    groups.forEach(function (buttons, group) {
+      if (!buttons.some(outsideViewport) && !dockedGroups.has(group)) return;
+      if (!dockedGroups.has(group)) {
+        document.body.appendChild(group);
+        dockedGroups.add(group);
+      }
+      setTransient(group, "position", "fixed");
+      setTransient(group, "left", "50%");
+      setTransient(group, "right", "auto");
+      setTransient(group, "top", "auto");
+      setTransient(group, "bottom", "12px");
+      setTransient(group, "transform", "translateX(-50%)");
+      setTransient(group, "display", "flex");
+      setTransient(group, "flex-wrap", "wrap");
+      setTransient(group, "justify-content", "center");
+      setTransient(group, "gap", "8px");
+      setTransient(group, "width", "auto");
+      setTransient(group, "max-width", "calc(100vw - 24px)");
+      setTransient(group, "min-height", "44px");
+      setTransient(group, "overflow", "visible");
+      setTransient(group, "z-index", "2147483500");
+      buttons.forEach(function (button) {
+        setTransient(button, "position", "relative");
+        setTransient(button, "inset", "auto");
+        setTransient(button, "transform", "none");
+        setTransient(button, "min-height", "40px");
+        setTransient(button, "pointer-events", "auto");
+      });
+    });
+
+    document.querySelectorAll("#close-sidebar,#closeSidebar,#sidebar-close,.sidebar-close").forEach(function (button) {
+      var sidebar = button.closest("#sidebar,.sidebar,#sidePanel");
+      var open = sidebar && (
+        sidebar.classList.contains("open") ||
+        sidebar.classList.contains("show") ||
+        sidebar.classList.contains("active") ||
+        sidebar.classList.contains("expanded")
+      );
+      if (!open && fullyOffscreen(button)) {
+        setTransient(button, "visibility", "hidden");
+        setTransient(button, "pointer-events", "none");
+      }
+    });
+
+    var sidebarToggle = document.querySelector("#sidebarToggle");
+    if (sidebarToggle && visible(sidebarToggle) && fullyOffscreen(sidebarToggle)) {
+      setTransient(sidebarToggle, "position", "fixed");
+      setTransient(sidebarToggle, "left", "12px");
+      setTransient(sidebarToggle, "right", "auto");
+      setTransient(sidebarToggle, "top", "12px");
+      setTransient(sidebarToggle, "bottom", "auto");
+      setTransient(sidebarToggle, "transform", "none");
+      setTransient(sidebarToggle, "z-index", "2147483500");
+    }
+
+    document.querySelectorAll("#pause-btn,.btn-pause").forEach(function (button) {
+      if (!visible(button) || !outsideViewport(button)) return;
+      setTransient(button, "position", "fixed");
+      setTransient(button, "left", "12px");
+      setTransient(button, "right", "auto");
+      setTransient(button, "top", "12px");
+      setTransient(button, "bottom", "auto");
+      setTransient(button, "transform", "none");
+      setTransient(button, "z-index", "2147483500");
+    });
+  }
+
+  function notifyCanvasResize() {
+    requestAnimationFrame(function () {
+      internalResize = true;
+      window.dispatchEvent(new Event("resize"));
+      internalResize = false;
+      requestAnimationFrame(function () {
+        if (
+          active &&
+          active.parent.isConnected &&
+          active.panel.isConnected &&
+          active.pane.isConnected &&
+          active.canvas.isConnected
+        ) {
+          var layout = {
+            parent: active.parent,
+            panel: active.panel,
+            pane: active.pane,
+            canvas: active.canvas,
+            overlay: active.overlay
+          };
+          if (layout.overlay) applyOverlayLayout(layout);
+          else applyLayout(layout);
+        }
+        window.dispatchEvent(new CustomEvent("openmaic:courseware-layout"));
+      });
+    });
+  }
+
+  function refresh() {
+    scheduled = false;
+    var forced = forceRefresh;
+    forceRefresh = false;
+    var layout = findLayout() || findOverlayLayout();
+    if (!layout) {
+      if (active) {
+        restoreActive();
+        notifyCanvasResize();
+      }
+      repairFloatingControls();
+      return;
+    }
+    if (
+      active &&
+      !forced &&
+      active.parent === layout.parent &&
+      active.panel === layout.panel &&
+      active.pane === layout.pane
+    ) return;
+    if (layout.overlay) applyOverlayLayout(layout);
+    else applyLayout(layout);
+    repairFloatingControls();
+    notifyCanvasResize();
+  }
+
+  function schedule(force) {
+    if (internalResize || scheduled) return;
+    if (force === true) forceRefresh = true;
+    scheduled = true;
+    requestAnimationFrame(refresh);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { schedule(true); }, { once: true });
+  } else {
+    schedule(true);
+  }
+  window.addEventListener("resize", function () { schedule(true); });
+  document.addEventListener("fullscreenchange", function () { schedule(true); });
+  document.addEventListener("click", function () {
+    setTimeout(function () { schedule(true); }, 0);
+    setTimeout(function () { schedule(true); }, 320);
+  }, true);
+})();
+</script>
+
+</body>
+</html>

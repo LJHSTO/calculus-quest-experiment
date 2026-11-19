@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');
+const legacy=require('../lib/assessments/three-arm-design-v1');
+const registry=require('../lib/assessments/three-arm-measures-registry');
+const latest=registry.current();
+assert.equal(legacy.version,'three-arm-measures-functions-r19-20261114');
+assert.equal(legacy.surveys.filter(q=>q.id.startsWith('scenario_')).length,2);
+assert.equal(legacy.surveys.find(q=>q.id==='pa_verify_habit').allowNotApplicable,undefined);
+assert.equal(latest.version,'three-arm-measures-functions-r26-20261116');
+assert.equal(latest.surveys.length,50);assert.equal(latest.pilotOnlySurveys.length,2);
+assert.equal(latest.surveys.filter(q=>q.time==='前测前').length,18);
+for(const [arm,count]of [['A',24],['B',27],['C',27]])assert.equal(latest.surveys.filter(q=>q.time==='即时后测后'&&q.appliesTo.includes(arm)).length,count);
+assert.ok(latest.surveys.every(q=>q.stageLabel&&q.purpose&&q.appliesTo&&q.measurementRole));
+assert.ok(latest.surveys.every(q=>!q.id.startsWith('scenario_')));
+assert.ok(latest.pilotOnlySurveys.every(q=>q.researchUse==='pilot_only'));
+assert.equal(latest.surveys.find(q=>q.id==='pa_verify_habit').allowNotApplicable,true);
+for(const old of legacy.surveys.filter(q=>/^(autonomy|competence|baseline_efficacy|efficacy_)/.test(q.id)))assert.equal(latest.surveys.find(q=>q.id===old.id).text,old.text);
+assert.deepEqual(latest.understanding,[]);assert.equal(latest.teacherOnlyUnderstanding.length,6);
+assert.equal(latest.onboardingChecks.length,2);assert.equal(latest.commonFeatureIntroduction.length,6);
+for(const q of latest.onboardingChecks){assert.equal(q.scoredAsOutcome,false);assert.ok(q.options.some(o=>o.value===q.correctValue));}
+assert.equal(latest.surveys.filter(q=>q.measurementRole==='manipulation_check').length,2);
+assert.equal(registry.forVersion('unavailable'),null);assert.equal(registry.forProtocol({measuresVersion:latest.version,instruments:legacy}),null);
+const frozen={...legacy,origin:'frozen historical wording'};assert.equal(registry.forProtocol({measuresVersion:legacy.version,instruments:frozen}).origin,'frozen historical wording');
+latest.surveys[0].text='changed local copy';assert.notEqual(registry.current().surveys[0].text,'changed local copy');
+console.log('r26 measurement contract passed: legacy preserved, core scales unchanged, pilot-only separation, applicability/NA, common operations, manipulation checks and frozen protocol resolution.');

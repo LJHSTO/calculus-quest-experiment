@@ -1,0 +1,5 @@
+#rehearsal-toolbar{position:relative;z-index:80;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:#eaf5f1;border-bottom:1px solid #adcfc2;color:#194c3a;font-size:14px}
+#rehearsal-toolbar select,#rehearsal-toolbar button{min-height:38px;border:1px solid #93b5a7;border-radius:7px;background:white;padding:7px 10px;color:#163f32;font:inherit}
+#rehearsal-toolbar button{background:#245b48;color:white;cursor:pointer}#rehearsal-toolbar a{color:#194c3a}
+#rehearsal-toolbar [role=status]{flex-basis:100%;color:#8b321e}#rehearsal-toolbar [role=status]:empty{display:none}
+.local-rehearsal .topbar{position:relative}

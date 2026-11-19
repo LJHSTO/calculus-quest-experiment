@@ -1,0 +1,15 @@
+.pilot-probe{max-height:340px;overflow:auto;overscroll-behavior:contain;padding:12px 16px!important;border:1px solid #bfcddf!important;background:#f6f8fc!important;color:#28394d!important;border-radius:10px}.pilot-probe>p{margin:5px 0}.pilot-probe fieldset{padding:4px 8px;margin:6px 0;border:1px solid #d6dfeb;border-radius:7px;min-width:0}.pilot-probe legend{font-size:13px}.pilot-probe button{padding:6px 10px!important;min-height:36px}.pilot-probe [role=status]:empty{display:none}.pilot-probe details{margin:6px 0}#pilot-dialog label{display:block;margin:12px 0}#pilot-dialog input:not([type=checkbox]),#pilot-dialog textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:9px;border:1px solid #abb8cf;border-radius:6px}#pilot-dialog input[type=checkbox]{width:auto;margin-right:8px}#pilot-dialog button{margin:6px 6px 6px 0}#pilot-dialog fieldset{border:1px solid #d6dfeb;margin:12px 0;border-radius:7px;min-width:0}@media(max-width:650px){.pilot-probe{max-height:300px;padding:10px!important}.pilot-probe button{font-size:12px!important}}
+#pilot-dialog{font:16px/1.65 "Microsoft YaHei","PingFang SC",sans-serif!important;width:min(720px,calc(100vw - 24px))!important;padding:24px!important;box-sizing:border-box;overscroll-behavior:contain}
+#pilot-dialog::backdrop{background:#15243f66;backdrop-filter:blur(3px)}
+#pilot-dialog h2{font-size:24px;line-height:1.4;margin:0 0 12px}#pilot-dialog h3{font-size:20px;line-height:1.5}
+#pilot-dialog h4{font-size:16px;margin:0 0 6px}#pilot-dialog p{margin:0 0 14px;overflow-wrap:anywhere}
+.pilot-consent-section{padding:14px 0;border-bottom:1px solid #e5eaf1}.pilot-consent-section p{color:#42546a}
+.pilot-consent-notice{background:#fff5df;color:#6b4e12;border-radius:10px;padding:12px}
+.pilot-consent-details{margin:16px 0;padding:12px;background:#f5f7fb;border-radius:10px}.pilot-consent-details summary{cursor:pointer}.pilot-consent-details h4{margin-top:12px!important}
+.pilot-consent-footer{margin-top:18px;padding:16px;border-radius:12px;background:#f1f5fc}.pilot-consent-footer button{background:#5746bd!important;color:white!important;min-height:44px}
+#pilot-dialog [role=alert]{color:#a52b3e;font-weight:600}#pilot-dialog [role=alert]:empty{display:none}
+#pilot-dialog button{min-height:44px;max-width:100%;white-space:normal}#pilot-dialog :focus-visible{outline:3px solid #8d83e8;outline-offset:2px}
+@media(max-width:600px){#pilot-dialog{padding:18px!important;max-height:calc(100dvh - 20px)!important}#pilot-dialog h2{font-size:21px}}
+#pilot-probe-dialog{width:min(620px,calc(100vw - 28px));max-height:86dvh;border:1px solid #c9d1e4;border-radius:14px;padding:16px;overflow:auto;box-sizing:border-box;font:16px/1.7 "Microsoft YaHei",sans-serif;}
+#pilot-probe-dialog::backdrop{background:#1c284466;}
+#pilot-probe-dialog .pilot-probe{max-height:none;overflow:visible;}

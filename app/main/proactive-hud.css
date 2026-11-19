@@ -1,0 +1,115 @@
+/* Six-dimension observer and learner-controlled support surfaces. */
+.support-cycle{min-width:0;overflow-wrap:anywhere}.support-cycle:empty{display:none}.support-cycle summary{cursor:pointer;padding:8px 0;color:#5143b4;font-weight:600;min-height:36px}.support-cycle details{margin:8px 0}.support-cycle form{margin-top:10px}.support-cycle label{display:block;margin:10px 0;font-size:14px}.support-cycle textarea{display:block;width:100%;box-sizing:border-box;padding:10px;min-height:80px;resize:vertical;font:inherit;border:1px solid #d8d3eb;border-radius:6px}.support-cycle input[type=number]{display:block;max-width:110px;min-height:38px;padding:6px;font:inherit;border:1px solid #d8d3eb;border-radius:5px}.support-cycle button{font:inherit;min-height:38px;max-width:100%;white-space:normal;padding:8px 12px;margin:4px 6px 4px 0;border:1px solid #d8d3eb;border-radius:6px;background:#fff;color:#5143b4;cursor:pointer}.support-cycle button[aria-pressed=true]{background:#eeebff;border-color:#7565d6}.support-cycle [role=status]:empty{display:none}.support-goal-message{max-width:100%;box-sizing:border-box;padding:14px;border-left:3px solid #7565d6;background:#faf9ff;border-radius:6px}.support-cycle footer{position:static;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;padding:8px 0;width:auto;min-width:0;max-width:100%;box-sizing:border-box}.support-cycle footer button{min-width:0;margin:0}.support-cycle :is(button,input,textarea,summary):focus-visible{outline:3px solid #8b79d4;outline-offset:3px}.support-cycle button:disabled{opacity:.65;cursor:wait}.support-cycle small{display:block;color:#697386;line-height:1.7}
+.observatory-runtime-controls{border-top:1px solid #e4e8ee;margin-top:12px;padding-top:10px}.observatory-runtime-controls h4{margin:0 0 6px;font-size:13px}.observatory-runtime-controls p{margin:6px 0;line-height:1.7}.observatory-runtime-controls button{max-width:100%;white-space:normal;text-align:left}.observatory-runtime-controls [data-runtime-status]:empty{display:none}.observatory-review{margin-top:10px;padding:9px;background:#f7f8fc;border-radius:6px}
+.observatory-scroll{min-height:0;overflow-y:auto;flex:1}.observatory-scroll .proactive-hud-body{overflow:visible}.research-controls{margin:8px 16px 16px;font-size:13px;line-height:1.7}.research-controls summary{cursor:pointer;padding:12px;background:#e9f1ec;border:1px solid #c5d8cb;border-radius:8px;font-weight:600}.research-controls fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid #d8dfe6;border-radius:8px;background:#fff}.research-controls legend{font-weight:600}.research-controls label{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0}.research-controls input:not([type=checkbox]),.research-controls select{width:100%;box-sizing:border-box;font:inherit;min-height:38px;padding:6px;border:1px solid #b9c9c2;border-radius:5px;background:#fff}.research-controls .research-control-check{display:flex;align-items:flex-start;gap:7px}.research-controls small{display:block;color:#65726b}.research-controls button{font:inherit;padding:9px 12px;min-height:40px;border:1px solid #acbfb3;border-radius:6px;background:white;color:#285d44;cursor:pointer;margin:4px 6px 4px 0}.research-controls :disabled{opacity:.6;cursor:not-allowed}.research-controls [role=status]{color:#385f4b;overflow-wrap:anywhere}.research-controls :is(input,select,button,summary):focus-visible{outline:3px solid #9a8cdc;outline-offset:2px}
+.proactive-hud-toggle-btn,.proactive-hud-panel,.learning-support-surface,.support-display-settings{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;box-sizing:border-box;color:#293345;letter-spacing:0}
+.proactive-hud-toggle-btn{position:fixed;left:16px;bottom:16px;z-index:160;padding:10px 16px;border:1px solid #d4dce6;border-radius:9px;background:#fff;color:#5143b4;font-size:13px;box-shadow:0 3px 16px #29334512;cursor:pointer}
+.proactive-hud-panel{position:fixed;left:16px;bottom:16px;width:min(650px,calc(100vw - 32px));max-height:calc(100dvh - 32px);z-index:170;display:flex;flex-direction:column;border:1px solid #d8dce8;border-radius:14px;background:#f7f8fc;box-shadow:0 12px 44px #29334524;overflow:hidden}
+.proactive-hud-panel[hidden],.proactive-hud-toggle-btn[hidden],.learning-support-surface[hidden],.support-display-settings[hidden]{display:none!important}
+.proactive-hud-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #e1e5ed;background:#fff;cursor:move;touch-action:none}
+.proactive-hud-header strong{font-size:17px}.proactive-hud-header small{display:block;margin-top:5px;color:#677183;font-size:12px}
+.proactive-hud-header button{border:0;background:#f0edff;border-radius:6px;min-width:32px;height:32px;font-size:23px;color:#5143b4;cursor:pointer}
+.observatory-provenance{font-size:12px;margin:12px 20px;color:#647084}
+.proactive-hud-body{display:grid;grid-template-columns:1fr 1fr;gap:10px;overflow:auto;padding:0 16px 14px;min-height:0}
+.observatory-dimension{background:#fff;border:1px solid #e0e5ed;border-radius:9px;padding:14px;min-width:0}
+.observatory-dimension h3{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 0 14px}.observatory-dimension h3>span{font:600 12px Consolas,monospace;color:#6757d9;border-radius:5px;background:#f0edff;padding:5px}
+.observatory-row{display:flex;gap:12px;justify-content:space-between;font-size:12px;line-height:1.65;margin:6px 0}.observatory-row>span{color:#6a7484;flex-shrink:0}.observatory-row strong{text-align:right;font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.observatory-dimension p{font-size:12px;line-height:1.8;color:#465269;margin:9px 0}.observatory-dimension small{font-size:11px;line-height:1.7;display:block;color:#727b8b}
+.observatory-estimates{padding-top:7px;border-top:1px dashed #e0e5ed;margin-top:9px}.observatory-lifecycle{padding-left:18px;font-size:12px;line-height:1.8;color:#536281}
+.observatory-history{padding:9px 20px;background:#fff;border-top:1px solid #e1e5ed;font-size:12px}.observatory-history summary{cursor:pointer}.observatory-history ol{list-style:none;padding:0;max-height:120px;overflow:auto}.observatory-history li{display:flex;gap:12px;margin:6px 0;overflow-wrap:anywhere}.observatory-history time{color:#7b8595;flex-shrink:0}
+.proactive-hud-panel>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#fff;font-size:11px;color:#788294}.proactive-hud-panel>footer button{background:#f0edff;color:#5143b4;border:0;padding:8px 12px;border-radius:6px;font-size:12px;cursor:pointer}
+.support-display-settings{margin-left:auto;position:relative;font-size:12px;min-width:0;flex:0 0 auto}.support-display-settings summary{cursor:pointer;padding:9px 12px;border-radius:5px;background:#f6f5fb;color:#5143b4;white-space:nowrap;width:max-content;margin-left:auto;min-height:40px;box-sizing:border-box}.support-display-settings[open]{flex:1 0 100%;margin:0}.support-display-options{position:static;display:grid;grid-template-columns:auto 1fr;gap:8px 24px;background:#f8f9fc;border:1px solid #e1e5ee;border-radius:8px;padding:12px 14px;margin-top:8px;width:100%;box-sizing:border-box}.support-display-options p{grid-column:1/-1}.support-display-settings summary:focus-visible{outline:2px solid #6757d9;outline-offset:2px}
+.support-display-options fieldset{border:0;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:5px}.support-display-options legend{font-weight:700;padding:0;margin-bottom:7px}.support-display-options button{padding:7px 11px!important;border:1px solid #dce0e9!important;background:#fff!important;font-size:12px!important}.support-display-options button[aria-pressed=true]{background:#f0edff!important;border-color:#b7aef0!important;color:#5143b4!important}.support-display-options p{font-size:11px;line-height:1.6;color:#717c8d;margin:6px 0 0}
+.proactive-inline-host{width:100%;flex:0 0 auto;margin:12px 0;min-width:0}.learning-support-surface{border:1px solid #dcd7f2;border-radius:10px;background:#fff;width:100%;min-width:0;flex:0 0 auto;overflow:hidden}
+.learning-support-surface[data-placement=sidebar]{margin:12px;width:calc(100% - 24px);max-height:65dvh;overflow-y:auto}
+.support-surface-header{display:flex;align-items:center;gap:10px;padding:11px 14px;background:#f6f4fe;border-bottom:1px solid #e7e2f7;font-size:13px}.support-surface-header>span{font-size:11px;color:#6757d9}.support-surface-collapse{margin-left:auto!important;background:transparent!important;border:0!important;font-size:12px!important;color:#6a6286!important;padding:4px!important;cursor:pointer}
+.support-surface-content{padding:0 14px}.support-surface-content:empty{display:none}.support-surface-content .knowledge-message{max-width:100%;width:100%;box-sizing:border-box;margin:12px 0;border-radius:7px;font-size:13px}.support-surface-content :is(button,textarea){font:inherit;max-width:100%;box-sizing:border-box}.support-surface-content :is(footer,.knowledge-proactive-inline-options){display:flex;flex-wrap:wrap;gap:6px}.support-surface-content button{white-space:normal}
+.support-quiet-state,.support-independent-note{font-size:12px;line-height:1.8;color:#667185;padding:12px 14px;margin:0}.support-quiet-state button{display:block;margin-top:7px}.support-independent-note{background:#f7f8fc;border-top:1px solid #e5e8ee}
+.support-practice{padding:14px;border-top:1px dashed #e3dfef}.support-practice h4{font-size:14px;margin:0 0 10px}.support-practice p{font-size:12px;line-height:1.85;margin:10px 0}.support-rule{font-family:Consolas,"Microsoft YaHei",monospace;background:#f5f7fb;padding:10px 12px;border-radius:6px;color:#364660}.support-example-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.support-example-grid>div{display:grid;gap:8px;background:#f8f9fc;border:1px solid #e4e8ef;border-radius:6px;padding:10px}.support-example-grid span{font-size:12px;color:#69788c}.support-example-grid strong{font-size:12px;font-weight:500}.support-practice small{font-size:11px;line-height:1.6;color:#8590a0;display:block}.support-practice label{display:block;font-size:12px;line-height:1.8}.support-practice input{display:block;width:100%;margin:16px 0;accent-color:#6757d9}.support-widget-output{display:block;border-radius:6px;background:#f0edff;color:#5143b4;font-size:13px;padding:12px;font-variant-numeric:tabular-nums}
+.support-chat-form{padding:14px;border-top:1px solid #e7e9f0}.support-chat-form label{display:block;font-size:12px}.support-chat-form textarea{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:10px;border:1px solid #cfd5e1;border-radius:6px;resize:vertical;font:inherit;font-size:13px}.support-chat-form button{background:#6757d9;border:0;border-radius:6px;color:#fff;padding:8px 18px;cursor:pointer}.support-form-status{font-size:12px;margin:7px 0 0;color:#667185}
+.learning-support-surface button:focus-visible,.proactive-hud-panel button:focus-visible,.proactive-hud-toggle-btn:focus-visible{outline:2px solid #6757d9;outline-offset:3px}
+.core-learning-workspace :is(.multi-scene-scene-panel,.multi-scene-slide-panel){grid-template-columns:minmax(0,1fr);overflow-y:auto;overflow-x:hidden}.core-learning-workspace .multi-scene-selected-resource{flex:0 0 auto}
+.task-support-panel,.task-support-content{min-width:0;max-width:100%;box-sizing:border-box}
+/* One compact support surface; courseware retains its own normal-flow height. */
+.support-cycle{font-size:14px;line-height:1.6;color:#293345}
+.support-cycle p{margin:8px 0}
+.support-cycle summary{min-height:40px}
+.support-cycle button{min-height:40px}
+.support-cycle form{max-width:480px}.support-cycle select{display:block;width:100%;max-width:100%;min-height:40px;font:inherit;padding:6px;border:1px solid #d8d3eb;border-radius:6px;background:#fff;color:#293345;margin-top:5px}.support-cycle .support-primary-action{background:#6757d9;color:#fff}.support-cycle .support-primary-needs{display:flex;flex-wrap:wrap;gap:6px}.support-cycle textarea{min-height:64px}.support-need-entry form{margin-top:4px}
+.support-inquiry-evidence{font-size:12px;color:#697386}
+.support-inquiry-evidence summary{font-weight:400;color:#697386}
+.learning-support-surface[data-cycle=true]{border:0;border-top:1px solid #e5e2ee;border-radius:0;background:transparent}
+.learning-support-surface[data-cycle=true]>.support-surface-header{background:transparent;border:0;padding:12px 0 4px;color:#5143b4}
+.learning-support-surface[data-cycle=true]>.support-surface-content{padding:0}
+.learning-support-surface[data-cycle=true] .support-goal-message{border:0;padding:0;background:transparent}
+.learning-support-surface[data-cycle=true] .support-need-entry>summary{color:#5143b4}
+.knowledge-assistant-scroll>.learning-support-surface[data-placement=sidebar]{margin:0 0 14px;width:100%;max-height:none;overflow:visible;border-top:0;border-bottom:1px solid #e5e2ee;padding-bottom:14px}
+.knowledge-assistant-scroll>.learning-support-surface[data-cycle=true]>.support-surface-header{display:none}
+.task-support-panel .support-goal-message{background:transparent;border:0;padding:0}
+/* A scrollable support card needs an independently sized courseware viewport;
+   an auto-sized parent plus flex-basis:0 collapses the absolutely placed iframe. */
+#learn-view .core-learning-workspace .multi-scene-courseware-stage{flex:0 0 auto;height:clamp(400px,calc(100dvh - 280px),700px);min-height:380px}
+@media(max-width:900px){.proactive-hud-body{grid-template-columns:1fr}.proactive-hud-panel{width:min(490px,calc(100vw - 24px));left:12px;bottom:12px}.proactive-hud-panel>footer{flex-wrap:wrap}.support-display-settings{margin-left:6px}.support-display-settings summary{padding:8px;font-size:11px}.support-display-options{right:0}.support-example-grid{grid-template-columns:1fr}.learning-support-surface[data-placement=sidebar]{max-height:70dvh}.core-learning-workspace .multi-scene-courseware-stage{min-height:380px}}
+@media(prefers-reduced-motion:reduce){.learning-support-surface *,.proactive-hud-panel *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+.support-chat-form textarea{min-height:76px;height:76px}
+@media(max-width:600px){.support-display-options{grid-template-columns:1fr;gap:6px;padding:10px}.support-display-options fieldset{margin-bottom:3px}}
+.classroom-fullscreen-hint{pointer-events:none}.classroom-fullscreen-hint-close{pointer-events:auto}
+/* Evidence is prose. The generic message header's flex rule must not split
+   its text into narrow columns in the assistant sidebar. */
+.knowledge-message > .knowledge-proactive-evidence{display:block}
+/* Keep scene names readable when the display selector shares a narrow canvas. */
+.observatory-live{padding:12px 20px;background:#f2f6ff;border-bottom:1px solid #e0e5ef;display:grid;gap:5px;flex:none;font-size:13px;overflow-wrap:anywhere}
+.observatory-live small{font-size:11px;color:#61718b}
+.core-learning-workspace .workspace-canvas-toolbar{flex-wrap:wrap;gap:8px}
+.core-learning-workspace .workspace-canvas-toolbar>.agentic-knowledge-choice{flex:1 0 280px}
+.core-learning-workspace .workspace-canvas-toolbar .multi-scene-scene-option{white-space:nowrap}
+
+/* An embedded lesson needs a real viewport, including when inline support adds
+   scrolling content. Scrolling the panel is preferable to tiny game controls. */
+#learn-view .core-learning-workspace .multi-scene-courseware-stage {
+  height: clamp(480px, calc(100dvh - 250px), 800px);
+  min-height: 480px;
+}
+/* Empty inline support must not add margins below the lesson. Its old 24px
+   spacer caused needless ancestor scrolling when a game control took focus. */
+.proactive-inline-host:not(:has(> :not([hidden]))) { display: none; }
+.task-support-panel{flex:0 0 auto;width:100%;box-sizing:border-box;margin:18px 0 6px;padding:18px 22px;border:1px solid #d8d3eb;border-left:3px solid #7565d6;border-radius:8px;background:#fff;color:#293345;font-size:15px;line-height:1.8;overflow-wrap:anywhere}.task-support-panel .knowledge-message{max-width:100%;width:100%;box-sizing:border-box}.task-support-panel button,.question-task-review button{font:inherit;min-height:40px;border:1px solid #d8d3eb;border-radius:6px;background:white;color:#5143b4;padding:8px 14px;cursor:pointer;margin:5px 8px 5px 0}.task-support-panel button:disabled,.question-task-review button:disabled{opacity:.6;cursor:wait}.task-response-form label{display:block}.task-response-form textarea{display:block;width:100%;min-height:112px;box-sizing:border-box;resize:vertical;padding:12px;margin:10px 0;font:inherit;line-height:1.7;border:1px solid #d8d3eb;border-radius:6px;background:white;color:#273b43}.task-assessment-note{font-size:13px;line-height:1.8;color:#697386;margin:12px 0}.question-task-review{border-top:1px solid #e5e2ee;margin-top:22px;padding-top:16px}.question-task-review summary,.task-manual-help summary{cursor:pointer;color:#5143b4;font-weight:600;padding:8px 0;min-height:40px}.task-review-reply{white-space:pre-wrap;line-height:1.85}.task-review-reply:empty{display:none}.task-support-panel :is(button,textarea,summary):focus-visible,.question-task-review :is(button,textarea,summary):focus-visible{outline:3px solid #8b79d4;outline-offset:3px}.task-support-panel .knowledge-proactive-verification-options{display:grid;gap:8px}.task-support-panel .knowledge-proactive-verification-options button{text-align:left;white-space:normal}@media(max-width:650px){.task-support-panel{padding:15px;font-size:14px}}
+/* Research inspection replaces a side pane rather than covering the lesson. */
+.proactive-hud-toggle-btn { position: static; padding: 8px 12px; white-space: nowrap; box-shadow: none; }
+.proactive-hud-header { cursor: default; touch-action: auto; }
+@media (min-width: 1181px) {
+  body.research-observatory-open:has(#learn-view.active) .core-learning-workspace {
+    --classroom-path-width: 48px;
+    --classroom-agent-width: 400px;
+    grid-template-columns: 48px minmax(0, 1fr) 400px;
+  }
+  body.research-observatory-open:has(#learn-view.active) .lesson-rail,
+  body.research-observatory-open:has(#learn-view.active) .learning-rail-control-label,
+  body.research-observatory-open:has(#learn-view.active) .learning-rail-control-caret,
+  body.research-observatory-open:has(#learn-view.active) .learning-workspace-tools { visibility: hidden; }
+  /* Descendants of the navigation rail explicitly restore visibility in the
+     normal classroom. Remove the whole rail while its column is collapsed. */
+  body.research-observatory-open:has(#learn-view.active) .lesson-rail { display: none !important; }
+  body.research-observatory-open:has(#learn-view.active) .proactive-hud-panel {
+    top: var(--learning-header-height, 64px); right: 0; bottom: 0; left: auto;
+    width: 400px; height: calc(100dvh - var(--learning-header-height, 64px)); max-height: none;
+    border-radius: 0; border: 0; border-left: 1px solid #dfe3ec; box-shadow: none;
+  }
+  .proactive-hud-body { grid-template-columns: 1fr; }
+}
+@media (max-width: 1180px) {
+  .proactive-hud-toggle-btn { display: block; width: max-content; }
+  body.research-observatory-open .proactive-hud-panel {
+    position: fixed; inset: var(--learning-header-height, 64px) 0 0; width: 100%; height: calc(100dvh - var(--learning-header-height, 64px));
+    max-height: none; border-radius: 0;
+  }
+  body.research-observatory-open #learn-view.active { visibility: hidden; }
+  .proactive-hud-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .proactive-hud-body { grid-template-columns: 1fr; }
+  .core-learning-workspace .workspace-canvas-toolbar > .agentic-knowledge-choice { flex-basis: 100%; }
+  .core-learning-workspace .workspace-canvas-toolbar .multi-scene-scene-option { white-space: normal; }
+  .core-learning-workspace .multi-scene-scene-option > .scene-choice-state { flex-wrap: wrap; height: auto; gap: 2px; }
+  .core-learning-workspace .workspace-canvas-toolbar .multi-scene-scene-option :is(.coach-recommendation-badge, .scene-selection-badge) { font-size: 10px; padding: 0 4px; }
+}

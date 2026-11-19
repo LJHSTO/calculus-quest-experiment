@@ -1,0 +1,67 @@
+'use strict';
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require('playwright-core');
+(async () => {
+  const base = process.env.STUDENT_UX_BASE_URL;
+  if (!base || !process.env.SYNTHETIC_STUDY_DIR) throw Error('Use ops/run-isolated-study-test.cjs');
+  const out = path.join(process.env.SYNTHETIC_STUDY_DIR, 'timeline-browser'); fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), errors = [], routes = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => routes.push(new URL(request.url()).pathname));
+    await page.goto(base + '/flow-test');
+    await page.locator('[data-review-stage="prepare"]').waitFor();
+    assert.equal(await page.locator('[data-review-stage]').count(), 7);
+    assert.equal(await page.locator('#advanced-materials').getAttribute('open'), null);
+    assert.equal(await page.locator('#review-documents').getAttribute('open'), null);
+    assert(!routes.includes('/api/course/flow-test-route'), 'load the full course only when a teacher asks to view it');
+    assert.equal(await page.locator('.workspace').isVisible(), false);
+    await page.screenshot({ path: path.join(out, 'prepare-desktop.png') });
+    const catalogue = (await (await fetch(base + '/api/course/flow-test-materials')).json()).data;
+    await page.locator('[data-review-stage="close"]').click();
+    for (const arm of ['A','B','C']) {
+      await page.locator('#materials-arm').selectOption(arm);
+      assert.equal(await page.locator('[data-section-id="final-survey"] .material-card').count(), catalogue.counts.finalSurveyByArm[arm]);
+      assert(!(await page.locator('#materials-list').innerText()).includes('scenario_timing'));
+    }
+    await page.locator('[data-section-id="final-survey"] > summary').click();
+    assert((await page.locator('[data-section-id="final-survey"]').innerText()).includes(catalogue.sections.find(s => s.id === 'final-survey').items.find(q => q.id === 'mc_configuration_permission').text));
+    await page.locator('[data-review-stage="pilot"]').click();
+    assert.equal(await page.locator('[data-section-id="pilot-survey"] .material-card').count(), catalogue.sections.find(s => s.id === 'pilot-survey').items.length);
+    assert((await page.locator('#materials-list').innerText()).includes('仅预试'));
+    await page.locator('#materials-arm').selectOption('');
+    await page.locator('[data-review-stage="stage1"]').click();
+    assert.equal(await page.locator('.timeline-course').count(), 3);
+    assert.equal(await page.locator('[data-section-id="formative"] .material-card').count(), 6);
+    await page.locator('.timeline-course').first().click();
+    await page.locator('#inline-viewer-slot .flow-slide-wrap').waitFor();
+    assert.equal(await page.locator('#materials-review').isVisible(), true, 'inline preview stays on the timeline');
+    await page.locator('#modality-tabs [data-resource-index="1"]').click();
+    await page.waitForFunction(() => document.getElementById('resource-frame').getAttribute('src')?.includes('/resources/'));
+    assert.equal(await page.locator('#resource-frame').isVisible(), true);
+    await page.frameLocator('#resource-frame').locator('body').waitFor();
+    await page.locator('#timeline-preview').evaluate(node => node.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    await page.screenshot({ path: path.join(out, 'courseware-inline-desktop.png') });
+    await page.getByRole('button', { name: '收起课件', exact: true }).click();
+    assert.equal(await page.locator('#timeline-preview').isVisible(), false);
+    assert.equal(await page.locator('#resource-frame').getAttribute('src'), null);
+    await page.locator('[data-review-stage="stage2"]').click();
+    assert.equal(await page.locator('.timeline-course').count(), 3);
+    assert.equal(await page.locator('[data-section-id="formative"] .material-card').count(), 6);
+    await page.locator('#advanced-materials > summary').click();
+    await page.locator('#materials-section').selectOption('form-x');
+    assert.equal(await page.locator('.material-card').count(), catalogue.sections.find(s => s.id === 'form-x').items.length);
+    await page.locator('.material-card > summary').first().click();
+    assert.equal(await page.locator('.material-key').first().isVisible(), true, 'teacher answer review remains available');
+    await page.getByRole('button', { name: '打开全部课件目录', exact: true }).click();
+    assert.equal(await page.locator('.workspace').isVisible(), true);
+    await page.getByRole('button', { name: '实验时间线', exact: true }).click();
+    await page.locator('[data-review-stage="prepare"]').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: path.join(out, 'prepare-mobile.png') });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ passed: true, phases: 7, samePagePreview: true, dynamicGroupCounts: true, pilotExcludedFromFormal: true, pageErrors: 0, screenshots: out }));
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

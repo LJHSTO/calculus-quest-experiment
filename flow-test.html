@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>教师协作审阅 · 知点</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/katex.min.css"><link rel="stylesheet" href="app/flow-test/flow-test.css?v=review-receipts-1">
+</head><body>
+<header class="review-header"><a href="flow-test" class="brand">知点 · 教师协作审阅</a><label>审阅姓名 <input id="reviewer" data-reviewer maxlength="80" autocomplete="name" placeholder="提交时也可填写"></label><span id="sync-status" role="status">正在读取材料</span></header>
+<form id="review-access" hidden><label>教师审阅口令 <input name="credential" type="password" autocomplete="current-password" required></label><button type="submit">进入审阅</button></form>
+<div class="review-layout"><aside><nav id="review-nav" aria-label="审阅目录"></nav><div class="review-filters"><label>适用组别<select id="arm"><option value="">全部</option><option>A</option><option>B</option><option>C</option></select></label><label>查找内容<input id="search" type="search" placeholder="如：连续、调节、信心"></label></div></aside><main>
+<section class="intro"><h1>实验材料协作审阅</h1><p>展开一道题可以修订文字、留下意见。对整份材料的建议可直接在本页签名提交。</p>
+<div class="review-shortcuts"><a href="#signatures">提交总体意见</a><a href="#review-history">查看历史建议</a></div>
+</section><div id="content"></div>
+<section id="signatures" class="signature-section"><h2>提交总体审阅意见</h2><p>可以先提出修改建议，也可以确认材料可用于预试。提交后，下方会显示回执，所有审阅教师都能在历史记录中查看。</p>
+<form id="sign-form"><label>审阅结论<select name="decision"><option value="changes_requested">提出修改建议</option><option value="approved">确认可用于预试</option></select></label>
+<label>给研究团队的意见<textarea name="note" rows="3" maxlength="2000" placeholder="请写下希望修改的地方，或补充说明"></textarea></label>
+<label>审阅人签名<input name="signature" data-reviewer maxlength="80" required autocomplete="name" placeholder="在这里填写姓名即可"></label>
+<label class="check"><input name="confirmed" type="checkbox" required>我已核对上述内容，确认以此姓名提交。</label>
+<button type="submit" class="primary" disabled>签名并提交建议</button><div id="sign-status" role="status" aria-live="polite"></div></form></section>
+<section id="review-history" class="signature-section"><div class="history-heading"><h2>历史建议与修订</h2><button id="refresh-history" type="button">刷新记录</button></div><p class="small">按保存时间从新到旧排列，时间为北京时间。</p><p id="history-status" role="status"></p><div id="signature-list"></div><button id="older-history" type="button" hidden>加载更早的修订</button></section>
+</main></div><script src="lib/katex.min.js"></script><script src="app/flow-test/flow-test.js?v=review-auth-1"></script></body></html>

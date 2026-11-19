@@ -1,0 +1,12 @@
+/* Reserve the drawing area; explanatory text has its own side column. */
+@media(min-width:760px){
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"]{display:grid!important;grid-template-columns:minmax(0,1fr) 280px!important;grid-template-rows:minmax(0,1fr) auto!important;gap:0!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #canvas-container{grid-column:1;grid-row:1;position:relative!important;inset:auto!important;width:100%!important;height:100%!important;min-height:0!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #info{grid-column:2;grid-row:1;position:relative!important;inset:auto!important;box-sizing:border-box;width:auto!important;max-width:none!important;max-height:none!important;min-height:0!important;overflow:auto!important;padding:12px!important;border-left:1px solid #7c8aa344;font-size:14px!important;line-height:1.65!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #info .r8-guidance{max-height:none!important;overflow:visible!important;flex:0 0 auto!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #info .r9-content{max-height:none!important;overflow:visible!important;flex:0 0 auto!important;font-size:14px!important;line-height:1.65!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #info .r10-explanation{font-size:14px!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #controls{grid-column:1/-1;grid-row:2;position:relative!important;inset:auto!important;width:auto!important;max-width:none!important;min-height:0!important;box-sizing:border-box}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #value-display{right:296px!important;top:12px!important}
+ html body[data-activity-type="visualization3d"][data-exploration-scene="visualization3d"] #status-indicator{right:296px!important;top:12px!important;max-width:calc(100% - 320px)!important;white-space:normal!important;font-size:13px!important}
+}

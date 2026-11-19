@@ -1,0 +1,110 @@
+node_modules/
+
+# Runtime data and local credentials
+data/*
+!data/.gitignore
+!data/knowledge-graph.json
+!data/multi-scene-learning-route.json
+!data/proactive-courseware-contracts.json
+!data/functions-limits-courseware-contracts.json
+*.db
+*.db-shm
+*.db-wal
+admin-token.txt
+
+# Local environment
+.env
+.env.*
+!.env.example
+config/model.env
+
+# Local OpenMAIC courseware inputs and generated imports.
+# Keep the folders, but do not commit real course packages or derived courseware.
+courseware-inbox/*
+!courseware-inbox/.gitkeep
+resources/open-maic/*
+!resources/open-maic/主动探索证据/
+resources/open-maic/主动探索证据/*
+!resources/open-maic/主动探索证据/exploration-model.js
+!resources/open-maic/主动探索证据/exploration-runtime.js
+!resources/open-maic/主动探索证据/free-exploration.js
+!resources/open-maic/主动探索证据/free-exploration-runtime.js
+!resources/open-maic/.gitkeep
+# EXT-05 has 31 repaired narration files synthesized from its Guard-rewritten text.
+!resources/open-maic/EXT-05-数值优化进阶：从梯度到二阶与约束/
+!resources/open-maic/EXT-05-数值优化进阶：从梯度到二阶与约束/audio/
+!resources/open-maic/EXT-05-数值优化进阶：从梯度到二阶与约束/audio/*.wav
+resources/open-maic-backups/*
+!resources/open-maic-backups/.gitkeep
+
+# Logs
+logs/
+*.log
+server.err.log
+server.out.log
+
+# Local deployment/tunnel configuration
+DEPLOY_ECNU_TUNNEL.md
+ops/cloudflared/
+ops/windows/
+
+# Browser test/check profiles
+.chrome-check-profile*/
+.edge-check-profile*/
+.playwright-cli/
+test-results/
+tmp/
+output/
+dist/
+
+# Local agent/tool state and generated language caches
+.superpowers/
+__pycache__/
+*.pyc
+tools/_encoding_test.txt
+
+# Private local research and deployment notes; never publish to GitHub.
+docs/
+research/*
+!research/teacher-review-20261116/
+!app/research/
+!app/research/*.js
+!app/research/*.css
+prompts/
+resources/assessment/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local share/export artifacts
+calculus-quest-source.zip
+calculus-quest-main.bundle
+PROJECT_GUIDE.md
+
+# Local deployment archives and agent workspace state
+_deploy_stage/
+_deploy_bundle.tar.gz
+_node_modules.tar.gz
+.workbuddy-ai/
+.codex/
+runs/
+temp-ssh-askpass.cmd
+核心学习工作区-最终稿.html
+
+# Local presentation and script notes
+*.pptx
+*.docx
+!research/teacher-review-20261116/experiment-review.docx
+ppt_*.md
+qa.md
+script.md
+script_paragraphs.txt
+assets/*.png
+assets/*.webp
+
+
+!research/teacher-review-r26-20261116/
+!research/teacher-review-r26-20261116/experiment-review.docx
