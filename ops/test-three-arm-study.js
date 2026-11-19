@@ -84,8 +84,8 @@ async function main(){
   for(const module of require('../app/shared/study-stages').stages.map(s=>({...s,knowledgePoints:s.points.map(id=>course.modules.flatMap(m=>m.knowledgePoints).find(p=>p.id===id))}))){
    for(const p of module.knowledgePoints){if(p.id===point.id)continue;const result=await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:p.id+'-formative',phase:'formative',answers:p.formativeQuiz.questions.map(q=>({questionId:q.id,response:q.type==='multiple'?q.answer:q.answer[0]}))},'B');assert.equal(result.status,200,JSON.stringify(result));}
    if(!module.review)continue;
-   const review=(await api('/api/study/review',null,'B')).data;assert.equal(review.pendingStage.id,module.id);assert.equal(review.reviewFactsPolicy,'timeline-self-review');assert(Array.isArray(review.configurationHistory));assert.deepEqual(review.phases.map(p=>p.id),[module.id]);assert.equal(review.linked,null);
-   const ordinaryFacts=(await api('/api/study/review',null,'C')).data;assert.equal(ordinaryFacts.reviewFactsPolicy,'timeline-self-review');assert.equal(ordinaryFacts.configurationHistory,undefined);assert.equal(ordinaryFacts.phases,undefined);assert.deepEqual(ordinaryFacts.results,[]);assert.equal(ordinaryFacts.linked,null);
+   const review=(await api('/api/study/review',null,'B')).data;assert.equal(review.pendingStage.id,module.id);assert.equal(review.reviewFactsPolicy,'linked-help-experience');assert(Array.isArray(review.configurationHistory));assert.deepEqual(review.phases.map(p=>p.id),[module.id]);assert.equal(review.linked,null);
+   const ordinaryFacts=(await api('/api/study/review',null,'C')).data;assert.equal(ordinaryFacts.reviewFactsPolicy,'linked-help-experience');assert.equal(ordinaryFacts.configurationHistory,undefined);assert.equal(ordinaryFacts.phases,undefined);assert.deepEqual(ordinaryFacts.results,[]);assert.equal(ordinaryFacts.linked,null);
    const saved=await api('/api/study/review',{stage:module.id,review_understanding:4,review_action:4,review_next_focus:'合成回答：先核对左右两侧的趋势',decision:'keep',reason:'合成测试：保持并观察下一阶段独立作答'},'B');assert.equal(saved.status,200,JSON.stringify(saved));
   }
   assert.equal((await api('/api/study/survey',{stage:'final',answers:{}},'B')).status,409);
@@ -93,7 +93,8 @@ async function main(){
   assert.equal((await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:course.id+'-post',phase:'post',answers:postQuestions.map(q=>({questionId:q.id,response:q.type==='short_answer'?'__unknown__':q.type==='multiple'?q.answer:q.answer[0]}))},'B')).status,200);
   const final=(await api('/api/study/survey?stage=final',null,'B')).data;assert.equal(final.items.length,measures.surveys.filter(q=>q.time==='即时后测后'&&q.group.split(' ').includes('B')).length);assert(final.items.every(q=>!q.scoringGuide));const finalAnswers=surveyAnswers(final.items);assert.equal((await api('/api/study/survey',{stage:'final',answers:finalAnswers},'B')).status,409,'后测后须先回顾');assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'须先打开回顾');assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'失败的确认不能伪造打开回顾记录');assert.equal((await api('/api/study/review',null,'B')).data.finalReview,true);assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,200);assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,200,'确认回顾可安全重试');assert.equal((await api('/api/study/survey',{stage:'final',answers:surveyAnswers(final.items)},'B')).status,200);
   assert.equal((await api('/api/study/survey?stage=final',null,'A')).data.items.length,measures.surveys.filter(q=>q.time==='即时后测后'&&q.group.split(' ').includes('A')).length);
-  assert.ok(!(await api('/api/study/survey?stage=final',null,'A')).data.items.some(q=>q.id.startsWith('configuration_')),'A组不出现设置体验题');
+  const aFinal=(await api('/api/study/survey?stage=final',null,'A')).data.items;
+  assert.ok(aFinal.some(q=>q.id==='configuration_understood')&&!aFinal.some(q=>q.id==='configuration_burden'),'A组了解所用设置，只有可编辑组回答配置负担');
   const outcomes='/api/learning/proactive/outcomes';
   assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'独立测量结束前不能读取答案');
   assert.equal((await api(outcomes+'/start',{chapterId:course.id,stageId:'transfer'},'B')).status,409);
@@ -110,20 +111,19 @@ async function main(){
   await regulate('start');await regulate('begin');assert.equal((await api('/api/learning/assistant/ask',{question:'调节任务期间索要提示'},'B')).status,409);
   while(regulation.phase!=='summary'){
    if(regulation.task.kind==='scenario')await regulate('next',{choice:regulation.task.options[0].value,reason:'合成理由',verification:'撤去帮助后换例核验'});
-   else if(regulation.phase==='attempt')await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:'合成初次判断',confidence:'unsure'});
+   else if(regulation.phase==='attempt')await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:regulation.task.evidence[0].value});
    else if(regulation.phase==='support'){
-    await regulate('commit_decision',{helpChoice:'decline',decisionReason:'已经找到了原题的依据'});
-    await regulate('execute',{actionChoice:'finish_help'});
+    await regulate('inspect',{inspection:regulation.taskId==='sensor'?'left':'four'});
     await regulate('next');
    }
-   else if(regulation.phase==='check')await regulate('next',{checkAnswer:regulation.task.question.options[0].value,checkReason:'合成独立检查'});
-   else if(regulation.phase==='reflect')await regulate('next',{reflectionDecision:'stop',reflectionReason:'依据新例表现决定结束'});
+   else if(regulation.phase==='check')await regulate('next',{checkAnswer:regulation.task.question.options[0].value});
+   else if(regulation.phase==='reflect'){await regulate('update',{reflectionDecision:regulation.task.decisions[0].value});await regulate('next',{reflectionReason:'合成测试：依据新记录更新决定'});}
    else assert.fail('未预期的调节任务阶段：'+regulation.phase);
   }
   const regulationFinish=await regulate('finish');assert.equal(regulation.status,'submitted');assert.equal((await api('/api/study/regulation',regulationFinish,'B')).data.status,'submitted');
   const finalFeedback=await api('/api/study/final-feedback',null,'B');assert.equal(finalFeedback.status,200,JSON.stringify(finalFeedback));assert(finalFeedback.data.available);assert.deepEqual(finalFeedback.data.phases.map(p=>p.phase),['pre','post']);assert(finalFeedback.data.phases.every(p=>p.items.some(q=>q.submitted&&q.correctAnswer)));assert(finalFeedback.data.phases[0].items.some(q=>q.submitted&&q.rubric&&q.correct===null),'未评分简答保留待评分状态');assert.deepEqual(finalFeedback.data.delayed.map(p=>p.id),['retention','transfer']);
   assert.equal((await api('/api/study/final-feedback',null,'A')).status,409,'其他轮次不能读取已完成轮次的反馈');
-  const scores=Object.fromEntries(require('../lib/assessments/regulation-transfer-r32').taskOrder.map(id=>[id,[2,1,2]]));
+  const scores=Object.fromEntries(require('../lib/assessments/regulation-transfer-r34').taskOrder.map(id=>[id,[2,1,2]]));
   const packet=await api('/api/admin/three-arm/regulation-rating?runId='+encodeURIComponent(ids.B),null,'',admin);assert.equal(packet.status,200,JSON.stringify(packet));assert(!('runId'in packet.data));
   const regulationRating=await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin);assert.equal(regulationRating.status,200,JSON.stringify(regulationRating));assert.equal(regulationRating.data.behaviorScore,10);assert.equal(regulationRating.data.scenarioScore,5);assert.equal((await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin)).data.behaviorScore,10);check('两道行为任务、一道情境题、答案保护和盲评分提交通过');
   const browser=await require('playwright-core').chromium.launch({channel:'chrome',headless:true});
@@ -139,7 +139,7 @@ async function main(){
    const recovery=await browser.newPage();let surveyWrites=0;
    await recovery.route('**/api/study/survey',async route=>{if(route.request().method()!=='POST')return route.continue();surveyWrites++;const response=await route.fetch();if(surveyWrites===1)return route.fulfill({status:200,contentType:'application/json',body:''});return route.fulfill({response});});
    await recovery.goto(base+'/?study=A');await recovery.locator('[data-auth-mode=register]').click();await recovery.locator('#nickname').fill('网络恢复合成验收');await recovery.locator('#register-password').fill('synthetic-browser-password');await recovery.locator('#register-password-confirm').fill('synthetic-browser-password');await recovery.locator('#login-submit').click();await recovery.locator('#auth-gate').waitFor({state:'hidden'});
-   await recovery.locator('[data-view=learn]').first().click();await recovery.locator('#three-arm-dialog[open]').waitFor();await recovery.getByLabel('参与者完整姓名',{exact:true}).fill('合成网络恢复');await recovery.getByLabel('电子签名（再次输入完整姓名）',{exact:true}).fill('合成网络恢复');await recovery.getByLabel('我已年满18周岁',{exact:true}).check();await recovery.getByLabel('我已阅读并理解以上说明，疑问已得到解答，自愿参加，并确认上述姓名作为我的电子签名',{exact:true}).check();await recovery.getByRole('button',{name:'签署并填写学习前问卷',exact:true}).click();await recovery.locator('#three-arm-dialog [data-study-question]').first().waitFor();for(const field of await recovery.locator('#three-arm-dialog [data-study-question]').all()){if(await field.locator('textarea').count())await field.locator('textarea').fill('合成回答');else {const options=field.locator('input[type=radio]');await options.nth(Math.min(2,await options.count()-1)).check();}};await recovery.locator('#three-arm-dialog').getByRole('button',{name:'保存并继续',exact:true}).click();await recovery.waitForFunction(()=>Boolean(ThreeArmStudyUI.run?.baselineAt));
+   await recovery.locator('[data-view=learn]').first().click();await recovery.locator('#three-arm-dialog[open]').waitFor();await recovery.getByRole('button',{name:'进入体验',exact:true}).click();await recovery.locator('#three-arm-dialog [data-study-question]').first().waitFor();for(const field of await recovery.locator('#three-arm-dialog [data-study-question]').all()){if(await field.locator('textarea').count())await field.locator('textarea').fill('合成回答');else {const options=field.locator('input[type=radio]');await options.nth(Math.min(2,await options.count()-1)).check();}};await recovery.locator('#three-arm-dialog').getByRole('button',{name:'保存并继续',exact:true}).click();await recovery.waitForFunction(()=>Boolean(ThreeArmStudyUI.run?.baselineAt));
    const recoveredRun=await recovery.evaluate(()=>ThreeArmStudyUI.run.id);const recoveredExport=(await api('/api/admin/three-arm/export',null,'',admin)).data;assert.equal(surveyWrites,2);assert.equal(recoveredExport.records.filter(r=>r.run_id===recoveredRun&&r.kind==='survey'&&r.slot==='baseline').length,1,'响应丢失后的重试不能重复记录问卷');await recovery.close();check('问卷已保存但响应丢失时自动恢复，填写不丢失、记录不重复');
   }finally{await browser.close();}
   assert.equal((await api('/api/study/regulation',null,'B')).data.status,'submitted');
@@ -150,10 +150,11 @@ async function main(){
   assert.equal((await api('/api/admin/three-arm/observation',observation,'B')).status,403);
   for(let i=0;i<2;i++)assert.equal((await api('/api/admin/three-arm/observation',observation,'',admin)).status,200);
   assert.equal((await api('/api/admin/three-arm/export',null,'',admin)).data.records.filter(r=>r.kind==='staff_observation'&&r.slot===observation.requestId).length,1,'主试记录重试不重复');check('逐表导出、字段字典、核查摘要及主试协助记录通过真实管理界面与权限检查');
-  const consentDocument=(await api('/api/study/enrollment-document',null,'assigned')).data.document;const signedConsent={consent:true,adult:true,participantName:'合成分配测试',signature:'合成分配测试',consentVersion:consentDocument.version,consentHash:consentDocument.hash};
-  assert.equal((await api('/api/study/enroll',signedConsent,'assigned')).status,409);
+  const issueCode=async receiptRef=>{const issued=await api('/api/admin/three-arm/wjx-code',{receiptRef,version:'synthetic-consent',verified:true},'',admin);assert.equal(issued.status,200,JSON.stringify(issued));return issued.data.code;};
+  const unapproved=await issueCode('synthetic-pre-approval');
+  assert.equal((await api('/api/study/enroll',{code:unapproved},'assigned')).status,409);
   assert.equal((await api('/api/admin/three-arm/baseline',{reviewer:'仅合成环境的教师确认',confirmed:true},'',admin)).status,200);
-  const allocated=[];for(let i=0;i<6;i++){const reg=await api('/api/auth/register',{nickname:'合成正式分配'+i,password:'synthetic-test-password'},'','');const formal=await api('/api/study/enroll',signedConsent,'assigned',reg.token);assert.equal(formal.status,200,JSON.stringify(formal));allocated.push(formal.data.arm);assert.equal((await api('/api/study/enroll',{consent:true,arm:'A'},'assigned',reg.token)).data.id,formal.data.id);}
+  const allocated=[];for(let i=0;i<6;i++){const reg=await api('/api/auth/register',{nickname:'合成正式分配'+i,password:'synthetic-test-password'},'','');const code=await issueCode('synthetic-verified-signature-'+i);const formal=await api('/api/study/enroll',{code},'assigned',reg.token);assert.equal(formal.status,200,JSON.stringify(formal));allocated.push(formal.data.arm);assert.equal((await api('/api/study/enroll',{code,arm:'A'},'assigned',reg.token)).data.id,formal.data.id);}
   for(const arm of ['A','B','C'])assert.equal(allocated.filter(x=>x===arm).length,2);check('正式分配区组平衡、同一账号不能自行换组、体验与正式数据分离');
   await stop();await boot();for(const arm of ['A','B','C'])assert.equal((await api('/api/study/state',null,arm)).data.run.id,ids[arm]);check('服务重启后轮次、配置和隔离关系保留');
   fs.writeFileSync(path.join(dir,'验收结果.json'),JSON.stringify({passed:true,checks},null,2));

@@ -35,7 +35,7 @@ for(const stage of ['retention','transfer']){
   assert(outcome.forVersion('functions-limits-delayed-r31-20261117').publicStage(stage).items[0].options.some(o=>o.value==='skip'));
 }
 assert.equal(checks.common.length,48);assert.equal(checks.specific.length,48);
-const surveys=instrument.current().surveys;
+const surveys=instrument.forVersion('three-arm-measures-functions-r34').surveys;
 const confidence=id=>surveys.find(q=>q.id===id).text;
 for(const key of ['rule','nearby','evidence'])assert.equal(confidence('baseline_efficacy_'+key),confidence('efficacy_'+key));
 for(const arm of ['A','B','C'])assert.equal(surveys.filter(q=>q.time==='即时后测后'&&q.group.split(' ').includes(arm)).length,arm==='A'?21:22);

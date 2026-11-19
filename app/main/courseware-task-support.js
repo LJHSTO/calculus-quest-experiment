@@ -64,7 +64,7 @@
     const body=content.querySelector('[data-support-body]'), target=body||host, r=target.getBoundingClientRect();
     const area=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0))*Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0));
     const fraction=r.width*r.height>0?area/(r.width*r.height):0;
-    send("cq:task-visibility", { pilotProbe:content.querySelector('[data-pilot-probe]')?.dataset.pilotProbe||null,supportBodyVisible:Boolean(body&&visible(body)&&!body.closest("details:not([open])")),fraction:document.hidden?0:fraction, rect: { x:r.x,y:r.y,width:r.width,height:r.height }, viewport:{width:innerWidth,height:innerHeight} });
+    send("cq:task-visibility", { pilotProbe:content.querySelector('[data-pilot-probe]')?.dataset.pilotProbe||null,supportBodyId:body?.dataset.supportBody||null,supportBodyVisible:Boolean(body&&visible(body)&&!body.closest("details:not([open])")),fraction:document.hidden?0:fraction, rect: { x:r.x,y:r.y,width:r.width,height:r.height }, viewport:{width:innerWidth,height:innerHeight} });
   }
   function clear() {
     intersection?.disconnect(); layoutObserver?.disconnect(); host?.remove();

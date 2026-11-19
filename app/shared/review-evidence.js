@@ -1,6 +1,10 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ReviewEvidence=api;})(typeof window==='undefined'?this:window,function(){
  'use strict';
  function rounds(data){return [...new Map((data.phases||[]).flatMap(p=>p.rounds||[]).map(r=>[r.id,r])).values()].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));}
+ function isReviewable(round){
+  return round.initiator==='learner'||Boolean(round.seen||round.helpSeenAt||round.dialogue?.length||round.checkAt
+    ||(['accepted','declined','postponed'].includes(round.response)&&round.responseAt));
+ }
  function summary(data){const all=rounds(data),invites=all.filter(r=>r.seen&&['agent_ask','agent_quiz_review'].includes(r.initiator));return {visibleInvitations:invites.filter(r=>r.seen).length,accepted:invites.filter(r=>r.response==='accepted').length,declined:invites.filter(r=>r.response==='declined').length,postponed:invites.filter(r=>r.response==='postponed').length,contentShown:all.filter(r=>r.helpSeenAt).length,followups:all.reduce((n,r)=>n+(Number(r.followups)||0),0),checks:all.filter(r=>['correct','incorrect'].includes(r.check)).length,correctChecks:all.filter(r=>r.check==='correct').length};}
  function configurationAt(round,history){if(round.profileRevision!=null)return history.find(c=>String(c.revision)===String(round.profileRevision))||null;const at=Date.parse(round.at);if(!Number.isFinite(at))return null;return [...history].filter(c=>Date.parse(c.at)<=at).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]||null;}
  function episode(round,history){const config=configurationAt(round,history),steps=[];
@@ -25,13 +29,14 @@
  }
  // Associate only a later first attempt at this point, before its next help episode.
  function nextFormative(round, data, firstAttempts){
-  const after = Date.parse(round.helpSeenAt || round.at);
+  const times=[round.at,round.responseAt,round.helpSeenAt,round.checkAt,...(round.dialogue||[]).map(m=>m.at),...(round.actions||[]).map(a=>a.at)].map(Date.parse).filter(Number.isFinite);
+  const after = Math.max(...times);
   if(!Number.isFinite(after))return null;
   const others = rounds(data).filter(r=>r.scope===round.scope && r.id!==round.id);
   if(others.some(r=>r.at===round.at))return null;
   const next = others.find(r=>Date.parse(r.at)>Date.parse(round.at));
   const until = next ? Date.parse(next.at) : Infinity;
-  return firstAttempts.find(r=>r && r.unitId===round.scope+'-formative'
+  return [...firstAttempts].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).find(r=>r && r.unitId===round.scope+'-formative'
     && Date.parse(r.at)>after && Date.parse(r.at)<until) || null;
  }
  function pointResults(data,pointIds,questionsByPoint={}){
@@ -48,5 +53,5 @@
    return {id,first,slots,answered:first.length,correct:first.filter(r=>r.correct===true).length,checks:checks.length,correctChecks:checks.filter(r=>r.check==='correct').length};
   });
  }
- return {rounds,summary,configurationAt,episode,nextFormative,pointResults};
+ return {rounds,summary,isReviewable,configurationAt,episode,nextFormative,pointResults};
 });

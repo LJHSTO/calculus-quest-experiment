@@ -42,6 +42,19 @@ const { sourcePacket } = require('../lib/study-scenario-rating');
     checkedBundle.records.push({run_id:run.id,kind:'survey',slot:'baseline',document:{instrumentVersion:run.id==='bad-version'?'wrong':version,answers:Object.fromEntries(baselineIds.map(id=>[id,4]))}});
   }
   const checked=build(checkedBundle),invalid=checked.participants.find(r=>r.runId==='bad-version');
+  const activeRatings=structuredClone(checkedBundle);
+  for(const run of activeRatings.runs.filter(r=>r.protocolFingerprint==='new')){
+    run.regulationVersion='regulation-transfer-r34-20261119';run.delayedVersion='functions-limits-delayed-r34-20261119';
+  }
+  for(const [id,value] of [['A',4],['B','na'],['C',2],['bad-version',5],['zero',0]]){
+    activeRatings.records.find(r=>r.run_id===id&&r.slot==='final').document.answers.agent_fit_trigger=value;
+  }
+  const dimensions=build(activeRatings);assert.equal(dimensions.dimensionExperiences.length,6);
+  const d1=dimensions.dimensionExperiences.find(x=>x.dimension==='D1').byArm;
+  assert.equal(d1.find(g=>g.arm==='A').rating4,1);assert.equal(d1.find(g=>g.arm==='B').noExperience,1);assert.equal(d1.find(g=>g.arm==='B').ratedN,0);
+  assert.equal(d1.find(g=>g.arm==='C').rating2,1);assert.equal(d1.find(g=>g.arm==='C').needsReview,2);
+  for(const row of dimensions.participants)assert.deepEqual([row.scenarioMaxScore,row.retentionMaxScore,row.transferMaxScore],[6,6,3]);
+  assert.equal(build(activeRatings,{protocolFingerprint:'old'}).dimensionExperiences.length,0);
   for(const name of ['autonomy','competence','baselineEfficacy','finalEfficacy'])assert.equal(invalid[name],null,'wrong source version must never produce a scale mean');
   assert.equal(checked.participants.find(r=>r.runId==='A').autonomy,4);
   assert.equal(build(checkedBundle,{protocolFingerprint:'old'}).participants[0].autonomy,4,'matching frozen historical source remains scoreable');

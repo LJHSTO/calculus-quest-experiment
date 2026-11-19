@@ -38,6 +38,14 @@
         const checks=el('table'),head=el('thead'),titles=el('tr');for(const title of ['题目','组别','人数','匹配','不匹配','不记得','未答','需核对','按设计不适用'])titles.append(el('th',title));head.append(titles);checks.append(head);const body=el('tbody');
         for(const check of data.manipulationChecks)for(const group of check.byArm){const row=el('tr'),c=group.counts;for(const value of [check.question,group.arm,group.assignedN,c.matched,c.not_matched,c.no_recall,c.missing,c.source_unverified+c.invalid_response,c.structurally_not_applicable])row.append(el('td',String(value)));body.append(row);}checks.append(body);content.append(checks);
       }
+      if(data.dimensionExperiences?.length){
+        const rows=data.dimensionExperiences.flatMap(item=>item.byArm.map(group=>({dimension:item.dimension,itemId:item.itemId,question:item.question,...group})));
+        content.append(el('h3','六维主动帮助的实际体验'),el('p','按每项设置和实验组分别查看有效评分分布。没有经历相应帮助的人单列，不计入五级评分。'),button('下载六维体验分布 CSV',()=>csv('六维帮助体验-'+data.mode,rows)));
+        const table=el('table'),head=el('thead'),header=el('tr');
+        for(const title of ['设置与体验题','组别','分配人数','有效人数','1','2','3','4','5','无相应经历','未答','需核对','设计不适用'])header.append(el('th',title));
+        head.append(header);table.append(head);const tbody=el('tbody');
+        for(const item of rows){const row=el('tr');for(const value of [item.dimension+' · '+item.question,item.arm,item.assignedN,item.ratedN,item.rating1,item.rating2,item.rating3,item.rating4,item.rating5,item.noExperience,item.missing,item.needsReview,item.notApplicableByDesign])row.append(el('td',String(value)));tbody.append(row);}table.append(tbody);content.append(table);
+      }
       const plan=el('details');plan.append(el('summary','计划比较、统计方法与解释边界'),el('pre',JSON.stringify(data.analysisPlan,null,2)));content.append(plan);
       const flags=el('details');flags.append(el('summary','逐参与者核查提示'));for(const row of data.participants)flags.append(el('p',`${row.runId.slice(-8)} · ${row.arm}组 · ${row.ratingStatus} · ${row.qualityFlags||'摘要未发现缺项；仍须人工核查'}`));content.append(flags);
     }

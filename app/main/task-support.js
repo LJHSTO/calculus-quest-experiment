@@ -275,13 +275,17 @@
   function checkExposure(){
     const stop=()=>{clearTimeout(exposureTimer);exposureTimer=null;};
     const s=snapshot,v=visibility,cycle=s?.supportCycle,cycleOffer=cycle&&["awaiting_confirmation","offered","engaged"].includes(cycle.status);
-    if((!s?.offer&&!cycleOffer)||s.locked||s.check||!frame?.isConnected||document.hidden||!v||v.fraction<.5||(cycleOffer&&v.supportBodyVisible!==true)){stop();return;}
+    const prompt=!cycleOffer&&s?.prompt?.interventionId&&v?.supportBodyId===s.prompt.interventionId?s.prompt:null;
+    if((!s?.offer&&!cycleOffer&&!prompt)||s.locked||s.check||!frame?.isConnected||document.hidden||document.querySelector('dialog:modal')||!v||v.fraction<.5||((cycleOffer||prompt)&&v.supportBodyVisible!==true)){stop();return;}
     const f=frame.getBoundingClientRect(),r=v.rect,x=f.left+r.x,y=f.top+r.y;
     const area=Math.max(0,Math.min(x+r.width,f.right,innerWidth)-Math.max(x,f.left,0))*Math.max(0,Math.min(y+r.height,f.bottom,innerHeight)-Math.max(y,f.top,0));
-    const id=`${owner}:${cycleOffer?cycle.id+':'+cycle.rounds:s.offer.decisionId||s.offer.id}`;if(r.width<=0||r.height<=0||area/(r.width*r.height)<.5||exposed.has(id)){stop();return;}
+    const id=`${owner}:${cycleOffer?cycle.id+':'+cycle.rounds:prompt?prompt.interventionId+':content':s.offer.decisionId||s.offer.id}`;
+    const fraction=Math.min(v.fraction,area/(r.width*r.height));
+    if(r.width<=0||r.height<=0||fraction<.5||exposed.has(id)){stop();return;}
     if(exposureTimer)return;
-    const activeChannel=channel;exposureTimer=setTimeout(()=>{exposureTimer=null;if(channel!==activeChannel||document.hidden||snapshot?.check)return;
+    const activeChannel=channel,started=performance.now();exposureTimer=setTimeout(()=>{exposureTimer=null;if(channel!==activeChannel||document.hidden||document.querySelector('dialog:modal')||snapshot?.check)return;
       if(cycleOffer){if(snapshot.supportCycle?.id!==cycle.id)return;exposed.add(id);global.SupportCycleUI.expose(cycle);}
+      else if(prompt){if(snapshot.prompt?.id!==prompt.id||visibility?.supportBodyId!==prompt.interventionId)return;exposed.add(id);global.KnowledgeAssistant.confirmTaskPromptExposure(prompt,{fraction,visibleDurationMs:Math.max(1000,performance.now()-started)});}
       else {if(snapshot?.offer?.id!==s.offer.id)return;exposed.add(id);global.KnowledgeAssistant.confirmTaskExposure(s.offer);}},1000);
   }
   window.addEventListener("message",event=>{

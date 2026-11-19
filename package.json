@@ -22,7 +22,7 @@
     "assessment:validate": "node ops/validate-assessment-output.js",
     "kg:build": "node ops/build-knowledge-graph.js",
     "kg:test": "node ops/test-knowledge-graph.js",
-    "flow:test": "node ops/test-flow-test.js",
+    "flow:test": "node ops/test-current-flow-catalog.js && node ops/test-teacher-review-receipts.js",
     "courseware:browser:test": "node ops/test-courseware-browser.js",
     "courseware:games:test": "node ops/test-parts-game-math.js && node ops/test-v14-c3-games-browser.js",
     "courseware:simulation:test": "node ops/test-substitution-simulation-browser.js",

@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "ea584dd455af9d8577c5",
+  "version": "6c8f9cf813f8176f2b65",
   "indexSha256": "cb0116fcfc93adfb054f9a346c1159bc3903020ce8e3a306c02a4f75257440d1",
   "scripts": [
     {
@@ -191,7 +191,7 @@
     {
       "tag": "<script src=\"app/main/knowledge-assistant.js?v=20261014-visible-v1\"></script>",
       "file": "app/main/knowledge-assistant.js",
-      "sha256": "bd6deb63e0060e3b744f00931a45f85a9708b9f077e819bb30d4d0e89a5fb5db"
+      "sha256": "c73806a4aefc23123753dceb6e3b667107f4b023a45875f139b6136c064daec6"
     },
     {
       "tag": "<script src=\"app/main/openmaic-slide.js?v=20260909-loading-v2\"></script>",
@@ -256,12 +256,12 @@
     {
       "tag": "<script src=\"app/shared/review-evidence.js?v=20261117\"></script>",
       "file": "app/shared/review-evidence.js",
-      "sha256": "55e1792e8aa0c5a49248c44a054d9ce71508579d25578fba1efda3fb26ac0bb9"
+      "sha256": "c01722bd752d31e346f2314477f413c473885e262b8952bf1ab5402f8328c35b"
     },
     {
       "tag": "<script src=\"app/main/three-arm-study.js?v=20261031\"></script>",
       "file": "app/main/three-arm-study.js",
-      "sha256": "b6947952789232c25a424783c28f7f7b0ffc9589873a49e7853356328b6499d1"
+      "sha256": "a2b5e54e573ca204a3f00b45093841e2ffe9695478821da381d04b97241dd0be"
     },
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r11\"></script>",
@@ -276,7 +276,7 @@
     {
       "tag": "<script src=\"app/main/task-support.js?v=20261018-task-support\"></script>",
       "file": "app/main/task-support.js",
-      "sha256": "64f2ce66009f86eac6e9e700845c33161e7b8b4cb28e4090c8e31b8bd4bb8af6"
+      "sha256": "66e986b51cf610e4d61ebb2eeae25b4d5a7b8bfaec93645adbbbc50679728c05"
     },
     {
       "tag": "<script src=\"app/main/proactive-surface.js?v=20261018-task-support\"></script>",
@@ -347,7 +347,7 @@
       "file": "app/main/rehearsal.css"
     }
   ],
-  "styleVersion": "5e69af546b2d9735339b",
+  "styleVersion": "f836158437f44c6254b2",
   "styleSources": [
     {
       "file": "styles.css",
@@ -363,7 +363,7 @@
     },
     {
       "file": "app/main/learner-setup.css",
-      "sha256": "0f53b9ceb34b4d230db0d8ea87d20b475ebc397942fe71db3b2557c9dde84553"
+      "sha256": "fc057f88a9b15e02328770f6cbd114ee471496c32bec66a9f57f083b45f6c8c9"
     },
     {
       "file": "app/main/first-session-budget.css",

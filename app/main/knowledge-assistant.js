@@ -90,6 +90,7 @@
     }
   }) || null;
   const presentedSuggestionIds = new Set();
+  const recordedPromptExposures = new Set();
   let exposureOwnerKey = "";
   let exposureGeneration = 0;
   const proactiveExposureMonitor = global.ProactiveExposure?.createMonitor({
@@ -105,6 +106,9 @@
         visibleDurationMs:receipt.visibleDurationMs,minimumFraction:receipt.minimumFraction,
         minimumDurationMs:receipt.minimumDurationMs});
     }
+  });
+  const promptExposureMonitor = global.ProactiveExposure?.createMonitor({
+    onQualified(receipt){recordPromptExposure(receipt.prompt,receipt);}
   });
   let proactiveTickTimer = null;
   let proactiveDecision = null;
@@ -2780,10 +2784,12 @@ const proactiveJustificationDrafts = new Map();
     if (nextOwnerKey !== exposureOwnerKey) {
       exposureOwnerKey = nextOwnerKey;
       presentedSuggestionIds.clear();
+      recordedPromptExposures.clear();
       proactiveJustificationDrafts.clear();
       proactiveJustificationOpen = false;
       proactiveExposureMonitor?.clear({ forget: true });
       answerExposureMonitor?.clear({ forget: true });
+      promptExposureMonitor?.clear({ forget: true });
     }
     return nextOwnerKey;
   }
@@ -2812,6 +2818,24 @@ const proactiveJustificationDrafts = new Map();
       valid:()=>currentProactiveExposure(suggestion,ownerKey),
       metadata:{suggestion,ownerKey,...supportView,...presentation,exposureKind:"support_content"}
     });
+  }
+
+  function activePromptDecision(prompt){
+    if(!prompt?.interventionId)return '';
+    if(prompt.decisionId)return prompt.decisionId;
+    const life=proactiveScopeState()?.lifecycle;
+    return life?.activeInterventionId===prompt.interventionId?life.activeDecisionId||'':'';
+  }
+  function recordPromptExposure(prompt,receipt={}){
+    const current=designSpaceSnapshot(),decisionId=activePromptDecision(prompt);
+    if(!decisionId||current.locked||!current.active||current.check||current.prompt?.id!==prompt.id||document.hidden)return;
+    if(!(receipt.fraction>=.5&&receipt.fraction<=1&&receipt.visibleDurationMs>=1000))return;
+    const key=syncProactiveExposureOwner()+'|'+decisionId;
+    if(recordedPromptExposures.has(key))return;
+    recordedPromptExposures.add(key);
+    track('proactive_surface_visible',{decisionId,scopeKey:current.scopeKey,placement:receipt.placement||supportView.placement,
+      modality:supportView.modality,qualifiedVisible:true,exposureKind:'support_content',exposureSource:'qualified_visible',
+      fraction:receipt.fraction,visibleDurationMs:receipt.visibleDurationMs,minimumFraction:.5,minimumDurationMs:1000});
   }
 
   function markProactiveSuggestionShown(suggestion, receipt = {}) {
@@ -3146,6 +3170,7 @@ const proactiveJustificationDrafts = new Map();
         sceneType: meta.sceneType,
         scopeKey: proactiveScopeKey(meta),
         interventionId: suggestion.interventionId || "",
+        decisionId: suggestion.decisionId || "",
         contextSummary: suggestion.contextSummary || "",
         questionId: suggestion.questionId || "",
         questionContext: suggestion.questionContext || null,
@@ -4277,6 +4302,12 @@ const proactiveJustificationDrafts = new Map();
     heading.append(label);
     const body = document.createElement("p");
     setQuestionMathContent(body, prompt?.content || "");
+    if(activePromptDecision(prompt)){
+      body.dataset.supportBody=prompt.interventionId;
+      const ownerKey=syncProactiveExposureOwner();
+      promptExposureMonitor?.watch(body,{key:`${ownerKey}|${prompt.interventionId}|accepted-content`,metadata:{prompt},
+        valid:()=>syncProactiveExposureOwner()===ownerKey&&designSpaceSnapshot().prompt?.id===prompt.id});
+    }
     article.append(heading, body);
     const questionContext=quizQuestionContextNode(prompt?.questionContext);if(questionContext)article.insertBefore(questionContext,body);
     if (prompt?.contextSummary && !global.StudyEntry) {
@@ -6771,6 +6802,9 @@ const proactiveJustificationDrafts = new Map();
     },
     confirmTaskExposure(offer) {
       return markProactiveSuggestionShown(offer,{exposureSource:"qualified_visible",placement:"inside_courseware",modality:"tip",fraction:.5,visibleDurationMs:1000,minimumFraction:.5,minimumDurationMs:1000});
+    },
+    confirmTaskPromptExposure(prompt,receipt){
+      recordPromptExposure(prompt,{...receipt,placement:'inside_courseware'});
     },
     async startTaskCheck(){
       const meta=courseMeta(),s=designSpaceSnapshot();
