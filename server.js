@@ -82,7 +82,7 @@ const threeArmStudy = require('./lib/three-arm-study').createStore({db,preferenc
     const content=route.chapters.find(c=>c.id==='V14-C1').modules.flatMap(m=>m.knowledgePoints).flatMap(p=>p.resourceCandidates).map(r=>r.root&&r.file?'resources/'+r.root+'/'+r.file:r.path||r.src).filter(Boolean);
     const files=['lib/assessments/regulation-transfer-r34.js','assets/assessment/functions-limits-r34/sensor.png','lib/proactive-policy/adapters/functions-limits-r34.js','lib/assessments/functions-limits-checks-r34.js','lib/proactive-outcomes/functions-limits-r34.js','lib/proactive-outcomes/compact-outcome-adapter.js','lib/assessments/functions-limits-delayed-r34.js','lib/assessments/functions-limits-r34.js','lib/assessments/functions-limits-r34-edits.json','lib/assessments/assessment-figures-r34.json','lib/assessments/three-arm-measures-r34.js','lib/proactive-outcomes/functions-limits-r31.js','lib/assessments/functions-limits-r31.js','lib/assessments/functions-limits-delayed-r31.js','lib/assessments/functions-limits-r32.js','lib/assessments/three-arm-measures-r32.js','lib/assessments/three-arm-measures-r33.js','lib/assessments/regulation-transfer-r32.js','lib/assessments/three-arm-measures-r31.js','lib/assessments/regulation-transfer-r31.js','lib/assessments/regulation-transfer-r31-content.json','app/shared/review-evidence.js','lib/assessments/functions-limits-r29.js','lib/assessments/functions-limits-delayed-r29.js','lib/proactive-outcomes/functions-limits-r29.js','lib/assessments/three-arm-measures-r29.js','lib/assessments/regulation-transfer-r29.js','lib/assessments/regulation-transfer-r29-content.json','data/multi-scene-learning-route.json','assets/learning-runtime.json','assets/learning-runtime.js','assets/learning-runtime.css','app/shared/study-stages.js','app/shared/learner-preferences.js','lib/learner-preferences.js','lib/three-arm-study.js','lib/study-consent.js','lib/assessments/functions-limits-r14.js','lib/assessments/functions-limits-r28.js','lib/assessments/functions-limits-delayed-r28.js','lib/proactive-outcomes/functions-limits-r28.js','lib/assessments/three-arm-design-v1.js','lib/assessments/three-arm-measures-registry.js','lib/assessments/three-arm-measures-r26.js','lib/assessments/three-arm-measures-r28.js','lib/assessments/regulation-transfer-r28.js','lib/assessments/regulation-transfer-r28-content.json','lib/first-session-budget.js','lib/support-history.js','lib/support-spec.js','lib/assessments/functions-limits-registry.js','lib/assessments/functions-limits-r11.js','lib/assessments/functions-limits-delayed-r11.js','lib/assessments/functions-limits-r12.js','lib/assessments/functions-limits-delayed-r12.js','lib/assessments/functions-limits-probes-r12.js','lib/assessments/functions-limits-r13.js','lib/assessments/functions-limits-probes-r13.js','lib/assessments/assessment-figures-r13.js','lib/proactive-outcomes/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r12.js','lib/proactive-policy/adapters/functions-limits-r13.js','lib/assessments/regulation-transfer-r11.js',...mathInstruments.figurePaths,...content];
     files.push(proSupplementAssets.manifestPath,...Object.keys(proSupplementAssets.files));
-    files.push('lib/study-math-rating.js','lib/study-scenario-rating.js','lib/three-arm-analysis.js','lib/assessments/three-arm-measures-r35.js');
+    files.push('lib/study-math-rating.js','lib/study-scenario-rating.js','lib/three-arm-analysis.js','lib/assessments/functions-limits-r35.js','lib/assessments/three-arm-measures-r35.js','lib/assessments/three-arm-measures-r36.js','lib/assessments/regulation-transfer-r36.js');
     threeArmRuntimeManifest={appVersion:process.env.APP_VERSION||'development',proactiveFingerprint:proactiveProtocolFingerprint,proactiveDefinition:proactiveProtocolDefinition,files:Object.fromEntries([...new Set(files)].map(f=>[f,protocolSourceDigest(f)]))};
   }
   return threeArmRuntimeManifest;
@@ -95,7 +95,7 @@ function regulationEligibility(user){
   if(rehearsal.is(threeArmStudy.get(user)))return {eligible:true,unlockAt:new Date(0).toISOString(),reason:'本地审核：调节任务已开放。'};
   const outcome=proactiveOutcomeState(user,proactiveStudyConfig.chapterId),unlockAt=outcome.retentionWindow?.unlockAt;
   const complete=['retention','transfer'].every(id=>outcome.stages.find(s=>s.id===id)?.status==='submitted');
-  return {eligible:Boolean(unlockAt&&Date.now()>=Date.parse(unlockAt)&&complete),unlockAt,reason:'满72小时并提交保持与数学迁移测验后开放20分钟调节任务。'};
+  return {eligible:Boolean(unlockAt&&Date.now()>=Date.parse(unlockAt)&&complete),unlockAt,reason:'后测满72小时，并提交保持与近迁移测验后开放调节任务。'};
 }
 function recordFirstSessionLimit(user){
   const run=threeArmStudy.get(user),budget=firstSession.project(run);
@@ -2156,7 +2156,7 @@ function proactiveOutcomeReview(stageId, attempt, answersReleased) {
 
 function studyFinalFeedback(userId) {
   const state = proactiveOutcomeState(userId, proactiveStudyConfig.chapterId);
-  if (!rehearsal.is(threeArmStudy.get(userId))&&!state.answerReviewReleased) return { available: false, reason: "完成保持、迁移与最后的调节任务后，可统一查看独立测量反馈。" };
+  if (!rehearsal.is(threeArmStudy.get(userId))&&!state.answerReviewReleased) return { available: false, reason: state.answerReviewPolicy };
   const run = threeArmStudy.get(userId);
   if (!run) return { available: false, reason: "当前没有三组学习轮次。" };
   const bank = mathInstruments.forVersion(mathVersionFor(userId));
@@ -2272,11 +2272,13 @@ function proactiveOutcomeState(
   const workflow = priorWorkflow || proactiveOutcomes;
   const transferComplete = workflow.stageIds
     .filter((stageId) => stageId !== "retention").every(stageTerminal);
+  const followupRequired = Boolean(frozenRun?.regulationVersion && threeArmStudy.surveyItems(userId, 'followup').length);
   const answerReviewReleased = researchFeedback.finalFeedbackOpen({
     outcomesTerminal: workflow.stageIds.every(stageTerminal),
     studyRun: frozenRun,
     regulationStatus: frozenRun?.regulationVersion ? regulationTransfer.completionStatus(userId) : "",
-    judgmentStatus: frozenRun && !frozenRun.regulationVersion ? threeArmStudy.judgmentState(userId).status : ""
+    judgmentStatus: frozenRun && !frozenRun.regulationVersion ? threeArmStudy.judgmentState(userId).status : "",
+    followupRequired: followupRequired && !rehearsal.is(frozenRun)
   });
   const reminderHistory = managed
     ? db.proactiveRetentionReminderHistory(
@@ -2474,7 +2476,9 @@ function proactiveOutcomeState(
     activeSession: publicProactiveOutcomeSession(activeSession),
     agentAssistanceBlocked: Boolean(activeSession),
     answerReviewReleased,
-    answerReviewPolicy: "独立测量和最后的调节任务结束后统一开放已提交阶段的对错和正确答案。",
+    answerReviewPolicy: followupRequired
+      ? "完成保持、近迁移和调节任务，再提交随访问卷，就可以查看独立测量反馈。"
+      : "独立测量和最后的调节任务结束后统一开放已提交阶段的对错和正确答案。",
     stages
   };
 }

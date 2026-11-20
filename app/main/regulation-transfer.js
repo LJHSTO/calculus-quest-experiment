@@ -91,15 +91,15 @@
         else if(model.instrument.compactEvidence){
           const observe=async key=>{clearTimeout(saveTimer);await post('inspect',{inspection:key});render();};
           if(model.phase==='attempt'){
-            math(body,t.question,'initialAnswer');choices(body,t.id==='sensor'?'你主要看了哪里？':'你最想核对哪一行？','initialReason',t.evidence);
+            math(body,t.question,'initialAnswer');choices(body,t.evidencePrompt||(t.id==='sensor'?'你主要看了哪里？':'你最想核对哪一行？'),'initialReason',t.evidence);
           }else if(model.phase==='support'){
-            previous(body,t.reviewQuestion,'initialAnswer');body.append(el('h3','现在想怎样核对？'));
+            previous(body,t.reviewQuestion,'initialAnswer');body.append(el('h3',t.invitation));
             const controls=el('section',undefined,'reg-help');
             if(t.id==='sensor'){
-              const label=el('label','把读数线移向 5 的左侧或右侧'),slider=el('input');slider.type='range';slider.min='-1';slider.max='1';slider.step='1';slider.value='0';
+              const label=el('label',t.actions.find(x=>x.value==='inspect')?.label||'把读数线移向 5 的左侧或右侧'),slider=el('input');slider.type='range';slider.min='-1';slider.max='1';slider.step='1';slider.value='0';
               slider.onchange=()=>{if(Number(slider.value))perform(()=>observe(Number(slider.value)<0?'left':'right'));};label.append(slider);controls.append(label);
             }else {
-              for(const [key,text] of [['three','实测编号 3'],['four','实测编号 4']])controls.append(button(text,()=>observe(key),'reg-secondary'));
+              for(const [key,text] of [['three','实测编号 3'],['four','实测编号 4']])controls.append(button(t.actions.find(x=>x.value===key)?.label||text,()=>observe(key),'reg-secondary'));
             }
             controls.append(button(t.actions.find(x=>x.value==='hint').label,()=>observe('hint'),'reg-secondary'));
             for(const observation of model.observations||[])controls.append(el('p',observation,'reg-hint'));
@@ -111,7 +111,7 @@
             if(!model.updateResult){
               for(const o of t.decisions)body.append(button(o.label,async()=>{await post('update',{reflectionDecision:o.value});render();},'reg-secondary'));
             }else{
-              body.append(el('p',model.updateResult,'reg-hint'));textarea(body,'刚才哪条信息让你这样处理？','reflectionReason','一句话即可。');
+              body.append(el('p',model.updateResult,'reg-hint'));textarea(body,t.responsePrompt||'刚才哪条信息让你这样处理？','reflectionReason','一句话即可。');
             }
           }
         }
@@ -146,7 +146,7 @@
         }else if(model.phase==='check'){body.append(el('p',t.notice,'reg-notice'));math(body,t.question,'checkAnswer');textarea(body,'这道新题的判断依据','checkReason');}
         else if(model.phase==='reflect'){if(t.checkFeedback)body.append(el('p',t.checkFeedback.label,'reg-notice'));previous(body,t.reviewQuestion,'checkAnswer');body.append(el('h3',t.prompt));choices(body,'接下来怎样处理帮助','reflectionDecision',t.decisions);textarea(body,'新题里哪一点已想清楚，或还不确定？这怎样影响下一步？','reflectionReason','写出题目中的具体条件即可，也可以结合刚才的把握；短语或数式都可以。');}
         if((!model.instrument.compactEvidence||model.phase!=='reflect'||model.updateResult)&&(model.phase!=='support'||model.executedAction||!/^regulation-transfer-r(?:28|29|31|32)-/.test(model.instrument.version)))footer.append(button(model.phase==='reflect'||t.kind==='scenario'?'保存，进入下一任务':model.phase==='support'?(model.instrument.compactEvidence?'继续做一道新题':'收起当前材料，进入新题检查'):'保存，继续下一步',async()=>{clearTimeout(saveTimer);await post('next',fields());render();},'reg-primary'));
-        footer.append(button('本任务暂不作答',async()=>{clearTimeout(saveTimer);await persist();await post('skip');render();},'reg-text-button'));
+        if(model.instrument.allowTaskSkip!==false)footer.append(button('本任务暂不作答',async()=>{clearTimeout(saveTimer);await persist();await post('skip');render();},'reg-text-button'));
       }
       footer.append(button('保存并关闭',async()=>{await persist();close();}));body.append(el('p',model.phase==='orientation'?'按页面顺序完成即可。':'需要处理技术问题时请联系主试；关闭后仍可从后续任务回来。','reg-footnote'));updateClock();timer=setInterval(updateClock,1000);
     }

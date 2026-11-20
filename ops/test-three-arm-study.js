@@ -97,6 +97,7 @@ async function main(){
   assert.ok(aFinal.some(q=>q.id==='configuration_understood')&&!aFinal.some(q=>q.id==='configuration_burden'),'A组了解所用设置，只有可编辑组回答配置负担');
   const outcomes='/api/learning/proactive/outcomes';
   assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'独立测量结束前不能读取答案');
+  assert.equal((await api('/api/study/survey?stage=followup',null,'B')).status,409,'随访问卷在调节任务后开放');
   assert.equal((await api(outcomes+'/start',{chapterId:course.id,stageId:'transfer'},'B')).status,409);
   assert.equal((await api('/api/study/judgment',{action:'start'},'B')).status,409);check('阶段回顾、分组问卷及三天门槛');
   await stop();const SQL=await require('sql.js')(),database=new SQL.Database(fs.readFileSync(env.DB_PATH));database.run("UPDATE quiz_results SET created_at=? WHERE user_id=? AND phase='post'",[new Date(Date.now()-73*3600000).toISOString(),ids.B]);fs.writeFileSync(env.DB_PATH,Buffer.from(database.export()));database.close();await boot();
@@ -109,9 +110,15 @@ async function main(){
   let regulation=(await api('/api/study/regulation',null,'B')).data;assert.equal(regulation.status,'available');
   const regulate=async(action,answers)=>{const body={runId:ids.B,revision:regulation.revision||0,requestId:crypto.randomUUID(),action,...(action==='start'?{}:{taskId:regulation.taskId,phase:regulation.phase}),...(answers?{answers}:{})};const result=await api('/api/study/regulation',body,'B');assert.equal(result.status,200,JSON.stringify(result));regulation=result.data;return body;};
   await regulate('start');await regulate('begin');assert.equal((await api('/api/learning/assistant/ask',{question:'调节任务期间索要提示'},'B')).status,409);
+  const blockedSkip={runId:ids.B,revision:regulation.revision,requestId:crypto.randomUUID(),action:'skip',taskId:regulation.taskId,phase:regulation.phase};
+  assert.equal((await api('/api/study/regulation',blockedSkip,'B')).status,409);
   while(regulation.phase!=='summary'){
    if(regulation.task.kind==='scenario')await regulate('next',{choice:regulation.task.options[0].value,reason:'合成理由',verification:'撤去帮助后换例核验'});
-   else if(regulation.phase==='attempt')await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:regulation.task.evidence[0].value});
+   else if(regulation.phase==='attempt'){
+    assert(!('rubric' in regulation.task)&&!('mathKeys' in regulation.task));
+    if(regulation.taskId==='rule_evidence')assert.deepEqual(regulation.task.question.options.map(o=>o.label),['只有甲有可能','甲和乙都有可能','只有乙有可能']);
+    await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:regulation.task.evidence[0].value});
+   }
    else if(regulation.phase==='support'){
     await regulate('inspect',{inspection:regulation.taskId==='sensor'?'left':'four'});
     await regulate('next');
@@ -121,10 +128,22 @@ async function main(){
    else assert.fail('未预期的调节任务阶段：'+regulation.phase);
   }
   const regulationFinish=await regulate('finish');assert.equal(regulation.status,'submitted');assert.equal((await api('/api/study/regulation',regulationFinish,'B')).data.status,'submitted');
+  assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'随访问卷提交前不能读取答案');
+  const beforeFollowup=(await api(outcomes+'?chapterId='+course.id,null,'B')).data;
+  assert.equal(beforeFollowup.answerReviewReleased,false);
+  assert(beforeFollowup.stages.every(stage=>stage.review.items.every(item=>!Object.hasOwn(item,'correctOption'))));
+  const followup=(await api('/api/study/survey?stage=followup',null,'B')).data;
+  assert.equal(followup.items.length,7);
+  const answers={...surveyAnswers(followup.items),followup_practice:2,followup_resources:[2,3],followup_math_help:[9],followup_regulation_help:[9],followup_interruption:1};
+  for(const value of [[10],[1,9]])assert.equal((await api('/api/study/survey',{stage:'followup',answers:{...answers,followup_math_help:value}},'B')).status,400);
+  const savedFollowup=await api('/api/study/survey',{stage:'followup',answers},'B');
+  assert.equal(savedFollowup.status,200,JSON.stringify(savedFollowup));
+  assert.equal(savedFollowup.data.answers.followup_issue_detail,null);
   const finalFeedback=await api('/api/study/final-feedback',null,'B');assert.equal(finalFeedback.status,200,JSON.stringify(finalFeedback));assert(finalFeedback.data.available);assert.deepEqual(finalFeedback.data.phases.map(p=>p.phase),['pre','post']);assert(finalFeedback.data.phases.every(p=>p.items.some(q=>q.submitted&&q.correctAnswer)));assert(finalFeedback.data.phases[0].items.some(q=>q.submitted&&q.rubric&&q.correct===null),'未评分简答保留待评分状态');assert.deepEqual(finalFeedback.data.delayed.map(p=>p.id),['retention','transfer']);
   assert.equal((await api('/api/study/final-feedback',null,'A')).status,409,'其他轮次不能读取已完成轮次的反馈');
-  const scores=Object.fromEntries(require('../lib/assessments/regulation-transfer-r34').taskOrder.map(id=>[id,[2,1,2]]));
+  const scores=Object.fromEntries(require('../lib/assessments/regulation-transfer-r36').taskOrder.map(id=>[id,[2,1,2]]));
   const packet=await api('/api/admin/three-arm/regulation-rating?runId='+encodeURIComponent(ids.B),null,'',admin);assert.equal(packet.status,200,JSON.stringify(packet));assert(!('runId'in packet.data));
+  assert.equal(packet.data.rubric.filter(card=>card.kind==='behavior').flatMap(card=>card.scoringAnchors).length,18);
   const regulationRating=await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin);assert.equal(regulationRating.status,200,JSON.stringify(regulationRating));assert.equal(regulationRating.data.behaviorScore,10);assert.equal(regulationRating.data.scenarioScore,5);assert.equal((await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin)).data.behaviorScore,10);check('两道行为任务、一道情境题、答案保护和盲评分提交通过');
   const browser=await require('playwright-core').chromium.launch({channel:'chrome',headless:true});
   try{

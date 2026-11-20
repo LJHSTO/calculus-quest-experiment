@@ -568,6 +568,7 @@
   function multiChoice(parent,q,answers){
     const field=el('fieldset');field.dataset.studyQuestion=q.id;field.append(el('legend',q.text));const row=el('div');row.className='study-rating study-multiple';
     q.options.forEach((title,i)=>{const value=i+1,label=el('label'),input=el('input');input.type='checkbox';input.name='study-'+q.id;input.value=String(value);input.checked=Array.isArray(answers[q.id])&&answers[q.id].includes(value);input.onchange=()=>{let selected=Array.isArray(answers[q.id])?[...answers[q.id]]:[];if(input.checked){selected=(q.exclusiveOptions||[]).includes(value)?[value]:[...selected.filter(v=>!(q.exclusiveOptions||[]).includes(v)),value];}else selected=selected.filter(v=>v!==value);answers[q.id]=[...new Set(selected)];for(const box of row.querySelectorAll('input'))box.checked=answers[q.id].includes(Number(box.value));};label.append(input,document.createTextNode(title));row.append(label);});field.append(row);parent.append(field);
+    if(q.exclusiveOptions?.length)field.append(el('p','“'+q.exclusiveOptions.map(value=>q.options[value-1]).join('”“')+'”各自单独选择。'));
   }
 
   function rating(parent,id,title,answers,choices=null,notApplicable=null){
@@ -608,7 +609,6 @@
     if(consent?.receipt){const signed=el('details');signed.append(el('summary','1. 知情同意（已签署，可查看或保存副本）'));renderConsent(signed,consent.receipt.document,consent.receipt);d.append(signed,el('h3','2. 学习前问卷'));}
     if(stage==='baseline'&&run?.previousRunId)d.append(el('p','这是新开始的一轮学习。此前的答题、笔记与设置仍保留在上一轮记录中。'));
     d.append(el('p',stage==='baseline'?'请按目前的经验和信心填写。接下来是数学前测。':stage==='followup'?'请回想这三天的额外学习，以及今天完成任务的情况。':'请回想今天这次学习，按每题的选项填写。'));
-    if(stage==='baseline')d.append(el('p','本站的 AI 学习伙伴叫“知点”，入口在学习页面右上角。它可以解释概念、提供线索并回应问题；前测请先独立完成。你还没有用过它也没关系，下面按自己目前的情况回答。'));
     d.append(el('p','请完成必答题；标注选填的内容可留空。填写会自动保存在当前浏览器，稍后可继续。'));
     let section=null;
     for(const q of data.items){

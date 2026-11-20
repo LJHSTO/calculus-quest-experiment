@@ -159,11 +159,21 @@
   }
   async function regulationRating(){
     host.replaceChildren(el('p','正在读取所需目录…'),button('返回管理',load));
-    const bundle=await request('/regulation-export');host.replaceChildren(el('h2','调节迁移盲法评分'),el('p','使用匿名作答编号评分。每项任务按有效证据、决定匹配和独立核验各评0–2分；明确缺失或技术中断留空，不计为0分。数学作答单独保留，不并入调节分数。'),button('返回管理',load));
+    const bundle=await request('/regulation-export');host.replaceChildren(el('h2','调节迁移盲法评分'),el('p','按匿名作答编号评分。每题有三个评分点，各 0–2 分。作答或日志不足时选“未能评分”。数学作答另计。'),button('返回管理',load));
     const rater=el('input');rater.placeholder='评分人编号';rater.setAttribute('aria-label','评分人编号');host.append(rater);
     for(const session of bundle.sessions.filter(s=>['submitted','expired'].includes(s.status))){
       const article=el('article');article.append(el('h3','匿名作答 '+session.runId.slice(-8)),el('p',`${session.status==='submitted'?'已提交':'时间到'} · ${session.instrumentVersion}`));const scores={};
       for(const card of (bundle.instruments?.find(i=>i.instrumentVersion===session.instrumentVersion)?.ratingCards||bundle.ratingCards)){const response=session.responses[card.id]||{},fieldset=el('fieldset'),answer=card.kind==='behavior'?'初次选项：'+(response.initialAnswer||'未填写')+'；初次依据：'+(response.initialReason||'未填写')+'；帮助选择：'+(response.helpChoice||'未填写')+'；下一步行动：'+(response.actionChoice||'未填写')+'；独立检查选项：'+(response.checkAnswer||'未填写')+'；后续决定：'+(response.reflectionDecision||'未填写')+'；理由：'+(response.reflectionReason||'未填写'):'学生选择：'+(response.choice||'未填写')+'；理由：'+(response.reason||'未填写')+'；核验计划：'+(response.verification||'未填写');fieldset.append(el('legend',card.title),el('p',answer),el('p','评分参考：'+card.guide));scores[card.id]=[null,null,null];
+        if(card.observations){
+          const optionText=(options,value)=>options?.find(option=>option.value===value)?.label||'未记录';
+          const inspected=(response.inspections||[]).map(key=>card.observations[key]).filter(Boolean);
+          const supportSaved=session.events?.some(event=>event.taskId===card.id&&event.type==='support_action_saved');
+          fieldset.append(el('p','选择的证据　'+optionText(card.taskSnapshot.evidence,response.initialReason)),
+            el('p','核对记录　'+(inspected.join(' ')||(supportSaved?'直接继续':'未记录'))),
+            el('p','新增记录　'+card.updateSnapshot.newEvidence),
+            el('p','实际决定　'+optionText(card.updateSnapshot.decisions,response.reflectionDecision)),
+            el('p','学生的理由　'+(response.reflectionReason||'未填写')));
+        }
         if(card.scoringProcedure)fieldset.append(el('p',card.scoringProcedure));
         if(card.missingPolicy)fieldset.append(el('p',card.missingPolicy));
         const material=el('details');material.append(el('summary','查看本任务材料与评分例子'));

@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "6c8f9cf813f8176f2b65",
+  "version": "2974fd43761b99d94bd6",
   "indexSha256": "cb0116fcfc93adfb054f9a346c1159bc3903020ce8e3a306c02a4f75257440d1",
   "scripts": [
     {
@@ -191,7 +191,7 @@
     {
       "tag": "<script src=\"app/main/knowledge-assistant.js?v=20261014-visible-v1\"></script>",
       "file": "app/main/knowledge-assistant.js",
-      "sha256": "c73806a4aefc23123753dceb6e3b667107f4b023a45875f139b6136c064daec6"
+      "sha256": "448a5413883ac53e9c62b10265a208bdc1ab2480e2dd14077d7c33cc3448cf71"
     },
     {
       "tag": "<script src=\"app/main/openmaic-slide.js?v=20260909-loading-v2\"></script>",
@@ -261,12 +261,12 @@
     {
       "tag": "<script src=\"app/main/three-arm-study.js?v=20261031\"></script>",
       "file": "app/main/three-arm-study.js",
-      "sha256": "a2b5e54e573ca204a3f00b45093841e2ffe9695478821da381d04b97241dd0be"
+      "sha256": "19cbe752228562ee3ecd21ac2de970676b6fd562c88a55f71c6ed02da1b3617b"
     },
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r11\"></script>",
       "file": "app/main/regulation-transfer.js",
-      "sha256": "512eb232534603ca8a0bab948618ac6f29a2b19ada4545032831ceb6a5f897d6"
+      "sha256": "529aea9c117c41818394221932a455bba24fc5771979005af45cf88c8f6a5beb"
     },
     {
       "tag": "<script src=\"app/main/learner-setup.js?v=20261024\"></script>",

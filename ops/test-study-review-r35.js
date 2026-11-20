@@ -3,7 +3,41 @@ const assert=require('node:assert/strict');
 const measures=require('../lib/assessments/three-arm-measures-registry');
 const review=require('../app/shared/review-evidence');
 const catalog=require('../lib/experiment-overview');
+const math=require('../lib/assessments/functions-limits-registry');
+const original=math.forVersion('functions-limits-blueprint-r34-20261119');
+assert.equal(original.forms('X')[4].options.find(option=>option.value==='D').label,'两侧都趋近 4');
+for(const phase of ['pre','post']){
+  const item=math.forVersion().publicForm(phase,'X').items[4];
+  assert.match(item.options.find(option=>option.value==='D').label,/平均值 4/);
+  assert(!Object.hasOwn(item,'answer'));
+}
+assert.deepEqual(math.forVersion().forms('X')[4].answer,['C']);
+assert.equal(math.delayedVersion(math.version),math.delayedVersion(original.version));
+const regulation=require('../lib/assessments/regulation-transfer-r36');
+const archivedRegulation=require('../lib/assessments/regulation-transfer-r34');
+assert.deepEqual(archivedRegulation.publicTask('rule_evidence').question.options.map(o=>o.label),['能','不能','不确定']);
+assert.deepEqual(regulation.publicTask('rule_evidence').question.options.map(o=>o.label),['只有甲有可能','甲和乙都有可能','只有乙有可能']);
+assert(regulation.gradeMath('rule_evidence','initial','B').correct);
+assert.equal(regulation.publicInstrument().allowTaskSkip,false);
+for(const card of regulation.ratingCards().filter(q=>q.kind==='behavior')){
+  assert.equal(card.scoringAnchors.length,9);
+  for(const point of card.criteria){
+    const examples=card.scoringAnchors.filter(a=>a.criterionId===point.id);
+    assert.deepEqual(examples.map(a=>a.score),[0,1,2]);
+    assert(examples.every(a=>a.example.length>10&&a.rule.length>5));
+  }
+}
 const all=measures.current().surveys;
+const older=measures.forVersion('three-arm-measures-functions-r35').surveys;
+const survey=(list,id)=>list.find(q=>q.id===id);
+assert.match(survey(older,'agent_fit_continuation').text,/结束这轮/);
+assert.match(survey(all,'agent_fit_continuation').text,/还想再看一步时/);
+for(const id of ['followup_math_help','followup_regulation_help']){
+  assert.equal(survey(older,id).options[9],'不愿回答');
+  assert.equal(survey(all,id).options.length,9);
+  assert.equal(survey(all,id).options[8],'没有使用额外帮助');
+  assert.deepEqual(survey(all,id).exclusiveOptions,[9]);
+}
 for(const arm of ['A','B','C']){
   const items=all.filter(q=>q.group.split(' ').includes(arm));
   assert.equal(items.filter(q=>q.time==='前测前').length,6);

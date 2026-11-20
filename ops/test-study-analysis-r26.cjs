@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const current = require('../lib/assessments/three-arm-measures-registry').current();
+const regulation = require('../lib/assessments/regulation-transfer-r36');
 const legacy = require('../lib/assessments/three-arm-design-v1');
 const { build } = require('../lib/three-arm-analysis');
 const { sourcePacket } = require('../lib/study-scenario-rating');
@@ -44,12 +45,19 @@ const { sourcePacket } = require('../lib/study-scenario-rating');
   const checked=build(checkedBundle),invalid=checked.participants.find(r=>r.runId==='bad-version');
   const activeRatings=structuredClone(checkedBundle);
   for(const run of activeRatings.runs.filter(r=>r.protocolFingerprint==='new')){
-    run.regulationVersion='regulation-transfer-r34-20261119';run.delayedVersion='functions-limits-delayed-r34-20261119';
+    run.regulationVersion=regulation.version;run.delayedVersion='functions-limits-delayed-r34-20261119';
   }
   for(const [id,value] of [['A',4],['B','na'],['C',2],['bad-version',5],['zero',0]]){
     activeRatings.records.find(r=>r.run_id===id&&r.slot==='final').document.answers.agent_fit_trigger=value;
   }
+  activeRatings.regulationTransfer={
+    instruments:[{instrumentVersion:regulation.version,ratingCards:regulation.ratingCards()}],
+    ratings:[{runId:'A',rater:'test',instrumentVersion:regulation.version,ratings:{sensor:[0,1,null]}}]
+  };
   const dimensions=build(activeRatings);assert.equal(dimensions.dimensionExperiences.length,6);
+  assert.deepEqual(dimensions.ratings.map(row=>[row.criterionId,row.score]),[
+    ['evidence_based_decision',0],['action',1],['update',null]
+  ]);
   const d1=dimensions.dimensionExperiences.find(x=>x.dimension==='D1').byArm;
   assert.equal(d1.find(g=>g.arm==='A').rating4,1);assert.equal(d1.find(g=>g.arm==='B').noExperience,1);assert.equal(d1.find(g=>g.arm==='B').ratedN,0);
   assert.equal(d1.find(g=>g.arm==='C').rating2,1);assert.equal(d1.find(g=>g.arm==='C').needsReview,2);

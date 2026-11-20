@@ -1977,7 +1977,7 @@ const proactiveJustificationDrafts = new Map();
       skip.type='button';skip.className='quiz-omission-toggle';skip.textContent=skipped?'已暂不作答 · 返回作答':'暂不作答';
       skip.disabled=proactiveOutcomesSubmitting||proactiveOutcomeWithdrawing||proactiveOutcomeSkipConfirming;
       skip.onclick=()=>{proactiveOutcomeResponses={...proactiveOutcomeResponses};if(skipped)delete proactiveOutcomeResponses[item.id];else proactiveOutcomeResponses[item.id]='skip';proactiveOutcomeStatus='正在保存作答草稿。';renderProactiveOutcomes();saveProactiveOutcomeDraft();};
-      if(!explicitSkip)fieldset.append(skip);
+      if(!explicitSkip&&!item.allowBlankOnSubmit)fieldset.append(skip);
       section.appendChild(fieldset);
     });
 
