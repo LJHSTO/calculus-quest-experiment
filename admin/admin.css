@@ -924,3 +924,16 @@
 .monitoring-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
 .monitoring-toolbar h2 { margin: 0 auto 0 0; }
 #monitoring-table td { overflow-wrap: anywhere; max-width: 260px; }
+
+#study-data-center {margin-bottom:18px}
+.cohort-heading,.cohort-actions,.cohort-choices {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.cohort-heading {justify-content:space-between}
+.cohort-heading p,#study-data-center [role=status],#study-data-center [data-cohort-note] {margin:6px 0;color:var(--muted)}
+.cohort-choices {margin:14px 0 10px}
+.cohort-choices button {background:transparent;color:var(--ink);padding:9px 15px;border:1px solid #b8b2a8;border-radius:7px;font:inherit;cursor:pointer}
+.cohort-choices button[aria-pressed=true] {color:white;background:#28544c;border-color:#28544c}
+.cohort-choices strong {margin-left:5px;font-variant-numeric:tabular-nums}
+.cohort-actions a {color:#24564b;text-decoration:underline}
+.cohort-roster {max-height:340px;overflow:auto;margin-top:8px}
+.cohort-roster th {position:sticky;top:0;background:#f6f5f1}
+.cohort-roster td:first-child {overflow-wrap:anywhere}

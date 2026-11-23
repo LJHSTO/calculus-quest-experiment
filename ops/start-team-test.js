@@ -4,6 +4,12 @@ const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
+// Node reads its proxy settings at startup. The two local servers also use
+// the proxy selected in the private project environment after a restart.
+const envPath = path.join(root, '.env');
+const fileEnv = fs.existsSync(envPath) ? require('node:util').parseEnv(fs.readFileSync(envPath,'utf8')) : {};
+const proxyEnv = Object.fromEntries(['HTTP_PROXY','HTTPS_PROXY','NO_PROXY','NODE_USE_ENV_PROXY']
+  .filter(key=>fileEnv[key]!==undefined).map(key=>[key,fileEnv[key]]));
 const build = crypto.createHash('sha256');
 for (const file of ['server.js','db.js','lib/three-arm-study.js','assets/learning-runtime.js']) {
   build.update(fs.readFileSync(path.join(root,file)));
@@ -19,7 +25,7 @@ function stop(code) {
   process.exitCode = code;
 }
 for (const [channel, port] of Object.entries(ports)) {
-  const env = { ...process.env, NODE_ENV:'development', HOST:'127.0.0.1', PORT:String(port),
+  const env = { ...proxyEnv, ...process.env, NODE_ENV:'development', HOST:'127.0.0.1', PORT:String(port),
     BASE_PATH:'/calculus_quest', TEAM_TEST_CHANNEL:channel, LOCAL_REVIEW_MODE:String(channel==='jump'),
     DB_PATH:path.join(root,'data/rehearsal/team-test',channel+'-r38.db'),
     PROACTIVE_EXPERIMENT_ID:'team-test-'+release+'-'+channel, APP_VERSION:'team-test-'+release,

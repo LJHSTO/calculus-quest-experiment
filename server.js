@@ -433,8 +433,8 @@ const proactiveStoppingRules = Object.freeze({
       scheduler: {...require('./lib/model-scheduler').shared.limits},
       outageProtection: {...require('./lib/model-circuit-breaker').shared.limits},
       assistantDailyQuota:Math.max(1,Math.min(10000,Number(process.env.LEARNING_ASSISTANT_DAILY_QUOTA||120)||120)),
-      assistantTemperature:0.2,
-      supportTemperature:0.2
+      assistantTemperature:modelRuntime.wireApi==='responses'&&/^gpt-5-nano(?:$|-)/.test(modelRuntime.model)?null:0.2,
+      supportTemperature:modelRuntime.wireApi==='responses'&&/^gpt-5-nano(?:$|-)/.test(modelRuntime.model)?null:0.2
     },
     modelRoles: {
       assistantRequestedModel: process.env.LEARNING_ASSISTANT_MODEL || modelRuntime.model || "",
@@ -6045,6 +6045,10 @@ async function handleApi(req, res, url) {
       return;
     }
 
+    if(url.pathname.startsWith('/api/admin/study-data/')){
+      require('./lib/study-data-http').serve(req,res,url,{db,checkAdmin,sendJson,channel:teamTest.channel});
+      return;
+    }
     if(url.pathname.startsWith('/api/admin/three-arm')){
       if(!checkAdmin(req)){sendJson(res,403,{ok:false,message:'需要管理员身份'});return;}
       res.setHeader('Cache-Control','no-store');
@@ -6063,10 +6067,10 @@ async function handleApi(req, res, url) {
         else if(req.method==='GET'&&url.pathname.endsWith('/data-summary')){const bundle=threeArmStudy.exportData();data={...require('./lib/admin-study-catalog').build(db.getDbSync(),bundle.protocol),manifest:bundle.manifest};}
         else if(req.method==='GET'&&url.pathname.endsWith('/data-table')){
           const mode=url.searchParams.get('mode'),fingerprint=url.searchParams.get('fingerprint'),table=url.searchParams.get('table');
-          if(!['formal','preview'].includes(mode)||!fingerprint)throw Object.assign(new Error('请选择正式或体验记录以及协议版本'),{status:400});
+          if(!['formal','preview','human_pilot'].includes(mode)||!fingerprint)throw Object.assign(new Error('请选择正式或体验记录以及协议版本'),{status:400});
           const bundle=threeArmStudy.exportData();
           if(!bundle.protocols.some(p=>p.fingerprint===fingerprint)||!Object.hasOwn(bundle.tables,table))throw Object.assign(new Error('找不到所选协议或数据表'),{status:404});
-          const ids=new Set(bundle.runs.filter(r=>r.mode===mode&&r.protocolFingerprint===fingerprint).map(r=>r.id));data=bundle.tables[table].filter(r=>ids.has(r.user_id));
+          const ids=new Set(bundle.runs.filter(r=>(mode==='preview'?r.mode==='preview':require('./lib/study-cohorts').forRun(r)===mode)&&r.protocolFingerprint===fingerprint).map(r=>r.id));data=bundle.tables[table].filter(r=>ids.has(r.user_id));
         }
         else if(req.method==='GET'&&url.pathname.endsWith('/export'))data={...threeArmStudy.exportData(),regulationTransfer:regulationTransfer.exportRecords(),mathRatings:studyMathRatings.exportRecords(),scenarioRatings:studyScenarioRatings.exportRecords()};
         else if(req.method==='GET'&&url.pathname.endsWith('/analysis'))data=require('./lib/three-arm-analysis').build({...threeArmStudy.exportData(),regulationTransfer:regulationTransfer.exportRecords(),mathRatings:studyMathRatings.exportRecords(),scenarioRatings:studyScenarioRatings.exportRecords()},{mode:url.searchParams.get('mode')||'formal',protocolFingerprint:url.searchParams.get('fingerprint')||undefined});

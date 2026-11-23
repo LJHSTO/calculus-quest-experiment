@@ -175,6 +175,7 @@ function showApp() {
   if (loadController) loadController.abort();
   loadController = new AbortController();
   loadAll(loadController.signal);
+  window.StudyDataCenter?.refresh();
   window.CQAnnouncementAdmin?.load();
 }
 

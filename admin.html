@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Calculus Quest - 研究数据分析面板</title>
   <script src="lib/chart.umd.min.js?v=4.4.7"></script>
-  <link rel="stylesheet" href="admin/admin.css?v=20260918-selected-export-v1" />
+  <link rel="stylesheet" href="admin/admin.css?v=20261123-cohorts" />
   <link rel="stylesheet" href="admin/announcements.css?v=20260726-announcements-v2" />
   <link rel="stylesheet" href="app/main/platform-theme.css?v=20260909" />
 </head>
@@ -89,6 +89,22 @@
 
     <!-- Tab: Overview -->
     <div id="tab-overview" class="tab-content">
+      <section id="study-data-center" class="chart-card" aria-labelledby="cohort-heading">
+        <div class="cohort-heading"><div><h2 id="cohort-heading">实验数据</h2><p>选择人员类别查看进度，按整类或单次学习记录导出。</p></div><button type="button" class="btn btn-outline" data-cohort-refresh>刷新记录</button></div>
+        <div class="cohort-choices" role="group" aria-label="人员类别">
+          <button type="button" data-cohort="team_test" aria-pressed="true">内部测试 <strong>…</strong></button>
+          <button type="button" data-cohort="human_pilot" aria-pressed="false">预实验 <strong>…</strong></button>
+          <button type="button" data-cohort="formal" aria-pressed="false">正式实验 <strong>…</strong></button>
+        </div>
+        <p data-cohort-note></p><p data-cohort-health role="status"></p>
+        <div class="cohort-actions">
+          <button type="button" data-cohort-download class="btn btn-primary" disabled>下载本类全部研究数据</button>
+          <button type="button" data-cohort-csv class="btn btn-outline" disabled>下载进度表 CSV</button>
+          <a href="three-arm-admin.html">登记预实验或正式参与者</a>
+        </div>
+        <p data-cohort-result role="status"></p>
+        <div class="table-wrap cohort-roster"><table><thead><tr><th>参与编号</th><th>来源</th><th>场次</th><th>组别</th><th>进度</th><th>本轮数据</th></tr></thead><tbody></tbody></table></div>
+      </section>
       <details id="participant-access" class="chart-card">
         <summary>实验邀请码与账号恢复</summary>
         <form id="invite-batch">
@@ -826,7 +842,7 @@
 <script src="admin/login-credential.js?v=1"></script><script src="admin/csv.js?v=20260718-export-all-v1"></script>
 <script src="admin/presentation.js?v=20260909-analysis-v6"></script>
 <script src="lib/interaction-policy.js?v=20260813-platform-fixes-v1"></script>
-<script src="admin/admin.js?v=20261118-auth2"></script>
+<script src="admin/study-data.js?v=1"></script><script src="admin/admin.js?v=20261123-data"></script>
 <script src="admin/error-monitoring.js?v=20260921-timeout-visibility-v1"></script>
 <script src="admin/announcements.js?v=20260831-local-admin-bypass-v1"></script>
 </body>
