@@ -5,13 +5,17 @@ const originalEnv = {
   LLM_PROVIDER: process.env.LLM_PROVIDER,
   OPENAI_COMPATIBLE_API_KEY: process.env.OPENAI_COMPATIBLE_API_KEY,
   OPENAI_COMPATIBLE_BASE_URL: process.env.OPENAI_COMPATIBLE_BASE_URL,
-  OPENAI_COMPATIBLE_MODEL: process.env.OPENAI_COMPATIBLE_MODEL
+  OPENAI_COMPATIBLE_MODEL: process.env.OPENAI_COMPATIBLE_MODEL,
+  OPENAI_COMPATIBLE_WIRE_API: process.env.OPENAI_COMPATIBLE_WIRE_API,
+  OPENAI_COMPATIBLE_ENABLE_THINKING: process.env.OPENAI_COMPATIBLE_ENABLE_THINKING
 };
 
 process.env.LLM_PROVIDER = "openai-compatible";
 process.env.OPENAI_COMPATIBLE_API_KEY = "test-key";
 process.env.OPENAI_COMPATIBLE_BASE_URL = "https://api.siliconflow.cn/v1";
 process.env.OPENAI_COMPATIBLE_MODEL = "Qwen/Qwen3.5-35B-A3B";
+process.env.OPENAI_COMPATIBLE_WIRE_API = "chat-completions";
+process.env.OPENAI_COMPATIBLE_ENABLE_THINKING = "";
 
 const requests = [];
 global.fetch = async (_url, options = {}) => {

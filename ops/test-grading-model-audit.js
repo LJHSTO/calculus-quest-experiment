@@ -87,7 +87,7 @@ async function main() {
     });
     assert.ok(result.modelInfo.queueMs>=0&&result.modelInfo.executionMs>=0);
     const {queueMs,executionMs,temperature,maxTokens,responseId,systemFingerprint,usage,finishReason,cachedPromptTokens,reasoningTokens,transport,generationControls,...identity}=result.modelInfo;
-    assert.deepEqual(generationControls,{enableThinking:null,thinkingMode:null});
+    assert.deepEqual(generationControls,{enableThinking:null,thinkingMode:null,reasoningEffort:null});
     assert.equal(finishReason,'');assert.equal(cachedPromptTokens,null);assert.equal(reasoningTokens,null);
     assert.ok(transport.headersMs>=0&&transport.bodyMs>=0);
     assert.equal(temperature,null);assert.equal(maxTokens,600);assert.equal(responseId,'');assert.equal(systemFingerprint,'');assert.deepEqual(usage,{});
@@ -106,9 +106,8 @@ async function main() {
     };
     const concurrent = await Promise.all(Array.from({ length: 12 }, (_, i) =>
       grading.gradeOne({ ...question, questionId: `load-${i}` })));
-    assert.ok(peak <= 4, "全局评分调用必须限流");
-    assert.ok(concurrent.some((item) => item.provider === "busy"));
-    assert.ok(concurrent.filter((item) => item.provider === "busy").every(grading.isUnavailableGradingResult));
+    assert.ok(peak > 0 && peak <= grading.queueLimits.concurrency, "评分并发须遵守服务配置");
+    assert.ok(concurrent.every((item) => item.provider !== "busy" && item.score === 2), "在等待队列容量内的提交应全部完成评分");
     const recovered = await grading.gradeShortAnswers(Array.from({ length: 5 }, (_, i) =>
       ({ ...question, questionId: `recovered-${i}` })));
     assert.ok(recovered.every((item) => item.score === 2), "释放调用名额后应恢复评分");

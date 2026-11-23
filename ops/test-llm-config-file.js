@@ -4,6 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const originalFetch = global.fetch;
+const originalDirectory = process.cwd();
 const trackedEnv = [
   "LLM_PROVIDER",
   "LLM_CONFIG_FILE",
@@ -14,6 +15,7 @@ const trackedEnv = [
   "OPENAI_COMPATIBLE_BASE_URL",
   "OPENAI_COMPATIBLE_MODEL",
   "OPENAI_COMPATIBLE_WIRE_API",
+  "OPENAI_COMPATIBLE_ENABLE_THINKING",
   "INNOSPARK_API_KEY",
   "INNOSPARK_BASE_URL",
   "INNOSPARK_MODEL",
@@ -50,6 +52,7 @@ function write(name, text) {
 }
 
 async function main() {
+  process.chdir(tmpDir);
   clearTrackedEnv();
   process.env.LLM_PROVIDER = "openai-compatible";
 
@@ -120,6 +123,8 @@ async function main() {
     liveConfigured: true,
     model: "auto",
     wireApi: "chat-completions",
+    enableThinking: null,
+    reasoningEffort: null,
     credentialSource: "file"
   });
   assert.equal(Object.hasOwn(runtime, "apiKey"), false);
@@ -135,6 +140,7 @@ async function main() {
       ok: true,
       status: 200,
       json: async () => ({
+        model: JSON.parse(options.body).model,
         choices: [{
           message: {
             content: JSON.stringify({
@@ -221,6 +227,7 @@ main()
     process.exitCode = 1;
   })
   .finally(() => {
+    process.chdir(originalDirectory);
     global.fetch = originalFetch;
     restoreEnvironment();
     fs.rmSync(tmpDir, { recursive: true, force: true });

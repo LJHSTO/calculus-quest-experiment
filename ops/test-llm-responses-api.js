@@ -53,6 +53,13 @@ global.fetch = async (url, options = {}) => {
     assert.match(request({}).input, /\bjson\b/i, "JSON mode must mention JSON in input even when instructions already do");
     assert.equal(request({ jsonHint: false }).input, "Stay silent.", "ordinary input stays unchanged");
     assert.equal(request({ user: "Return JSON for this task." }).input, "Return JSON for this task.", "do not duplicate an existing JSON instruction");
+    const luna = request({ model: "gpt-6-luna", temperature: 0.2 });
+    assert.deepEqual(luna.reasoning, {effort:"none"});
+    assert.equal(luna.temperature, undefined);
+    assert.equal(luna.max_output_tokens, 80);
+    const nano = request({ model: "gpt-5-nano-2025-08-07", temperature: 0.2 });
+    assert.deepEqual(nano.reasoning, {effort:"minimal"});
+    assert.equal(nano.max_output_tokens, 900);
     const result = await llm.completeChat({
       system: "Return a policy decision.",
       user: "Stay silent.",

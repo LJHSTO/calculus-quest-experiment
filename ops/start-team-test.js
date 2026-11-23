@@ -11,8 +11,11 @@ const fileEnv = fs.existsSync(envPath) ? require('node:util').parseEnv(fs.readFi
 const proxyEnv = Object.fromEntries(['HTTP_PROXY','HTTPS_PROXY','NO_PROXY','NODE_USE_ENV_PROXY']
   .filter(key=>fileEnv[key]!==undefined).map(key=>[key,fileEnv[key]]));
 const build = crypto.createHash('sha256');
-for (const file of ['server.js','db.js','lib/three-arm-study.js','assets/learning-runtime.js']) {
+for (const file of ['server.js','db.js','lib/three-arm-study.js','lib/llm.js','lib/agents/grading.js','lib/support-goals.js','assets/learning-runtime.js']) {
   build.update(fs.readFileSync(path.join(root,file)));
+}
+for (const key of ['LLM_PROVIDER','OPENAI_COMPATIBLE_MODEL','OPENAI_COMPATIBLE_WIRE_API','LEARNING_ASSISTANT_MODEL','ASSESSMENT_MODEL','COACH_NARRATION_MODEL','GRADING_MODEL','GRADING_CONCURRENCY','LLM_MAX_CONCURRENT','LLM_MAX_PENDING','LLM_QUEUE_TIMEOUT_MS']) {
+  build.update(JSON.stringify([key, process.env[key] ?? fileEnv[key] ?? '']));
 }
 const release = process.env.TEAM_TEST_RELEASE || 'r38-' + build.digest('hex').slice(0,10);
 const ports = { sequence: 8786, jump: 8787 };

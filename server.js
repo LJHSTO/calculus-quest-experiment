@@ -433,8 +433,9 @@ const proactiveStoppingRules = Object.freeze({
       scheduler: {...require('./lib/model-scheduler').shared.limits},
       outageProtection: {...require('./lib/model-circuit-breaker').shared.limits},
       assistantDailyQuota:Math.max(1,Math.min(10000,Number(process.env.LEARNING_ASSISTANT_DAILY_QUOTA||120)||120)),
-      assistantTemperature:modelRuntime.wireApi==='responses'&&/^gpt-5-nano(?:$|-)/.test(modelRuntime.model)?null:0.2,
-      supportTemperature:modelRuntime.wireApi==='responses'&&/^gpt-5-nano(?:$|-)/.test(modelRuntime.model)?null:0.2
+      ...(modelRuntime.reasoningEffort ? {reasoningEffort:modelRuntime.reasoningEffort} : {}),
+      assistantTemperature:modelRuntime.reasoningEffort ? null : 0.2,
+      supportTemperature:modelRuntime.reasoningEffort ? null : 0.2
     },
     modelRoles: {
       assistantRequestedModel: process.env.LEARNING_ASSISTANT_MODEL || modelRuntime.model || "",
@@ -444,6 +445,7 @@ const proactiveStoppingRules = Object.freeze({
       coachNarrationEnabled: String(process.env.COACH_NARRATION_LLM_ENABLED || "").trim().toLowerCase() === "true",
       grading: {
         provider: gradingRuntime.provider,
+        scheduler: {...require('./lib/agents/grading').queueLimits},
         requestedModel: gradingRuntime.model,
         wireApi: gradingRuntime.wireApi,
         enableThinking: gradingRuntime.enableThinking ?? null,
