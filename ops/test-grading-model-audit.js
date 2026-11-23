@@ -52,6 +52,11 @@ async function main() {
     assert.doesNotMatch(payload.messages[1].content, /\[object Object\]/);
     grade.rubricScores = [{ criterionIndex: 0, score: 2, evidence: ["x²", "C"] }];
     assert.equal((await grading.gradeOne(structuredQuestion)).needsReview, false);
+    grade.rubricScores = [0,1].map(criterionIndex=>({criterionIndex,score:1,evidence:["x²+C"]}));
+    const sharedQuote = await grading.gradeOne({...question,rubric:[{criterion:"原函数",points:1},{criterion:"积分常数",points:1}]});
+    assert.equal(sharedQuote.score,2);
+    assert.equal(sharedQuote.needsReview,true);
+    assert.equal(sharedQuote.gradingAudit.reviewReason,"same_evidence_for_separate_criteria");
     for (const rubricScores of [
       [], [{ criterionIndex: 1, score: 2, evidence: "C" }],
       [{ criterionIndex: 0, score: 3, evidence: "C" }],
