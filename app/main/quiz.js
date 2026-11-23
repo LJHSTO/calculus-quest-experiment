@@ -1,10 +1,10 @@
 // Quiz answer handling, review, scoring, and quiz navigation.
 function renderAssessmentFigure(figure = {}) {
-  if (!figure || !/^assets\/assessment\/functions-limits-(?:r(?:11|13)\/[a-z0-9-]+\.svg|r34\/[a-z0-9-]+\.(?:png|svg))$/.test(String(figure.src || ''))) return '';
+  if (!figure || !/^assets\/assessment\/functions-limits-(?:r(?:11|13)\/[a-z0-9-]+\.svg|r(?:34|37)\/[a-z0-9-]+\.(?:png|svg))$/.test(String(figure.src || ''))) return '';
   const width = Math.max(100, Math.min(1600, Number(figure.width) || 640));
   const height = Math.max(80, Math.min(1200, Number(figure.height) || 360));
   const alt = String(figure.alt || '题目图示').slice(0, 2400);
-  return `<figure class="assessment-figure"><img src="${escapeHtml(figure.src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" decoding="async">${figure.caption ? `<figcaption>${escapeHtml(String(figure.caption).slice(0, 1200))}</figcaption>` : ''}<details class="assessment-figure-description"><summary>查看图的文字说明</summary><p>${escapeHtml(alt)}</p></details></figure>`;
+  return `<figure class="assessment-figure"><img src="${escapeHtml(figure.src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" decoding="async">${figure.caption ? `<figcaption>${escapeHtml(String(figure.caption).slice(0, 1200))}</figcaption>` : ''}</figure>`;
 }
 
 function quizResponseIsOmitted(response) {

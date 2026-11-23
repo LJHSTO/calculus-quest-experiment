@@ -31,7 +31,10 @@ const all=measures.current().surveys;
 const older=measures.forVersion('three-arm-measures-functions-r35').surveys;
 const survey=(list,id)=>list.find(q=>q.id===id);
 assert.match(survey(older,'agent_fit_continuation').text,/结束这轮/);
-assert.match(survey(all,'agent_fit_continuation').text,/还想再看一步时/);
+assert.match(survey(measures.forVersion('three-arm-measures-functions-r36').surveys,'agent_fit_continuation').text,/还想再看一步时/);
+const continuation=survey(all,'agent_fit_continuation');
+assert.match(continuation.purpose,/独立尝试或再看一步/);
+assert.match(continuation.notApplicableLabel,/没有完整经历/);
 for(const id of ['followup_math_help','followup_regulation_help']){
   assert.equal(survey(older,id).options[9],'不愿回答');
   assert.equal(survey(all,id).options.length,9);

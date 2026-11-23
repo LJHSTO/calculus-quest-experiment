@@ -70,7 +70,7 @@ async function main() {
     passwordHash: ""
   });
   const reportedId = "participant-1a7648bc484b";
-  const strong = crypto.randomUUID();
+  const strong = "Aster!Cove29";
   function seedAccount(id, nickname, password) {
     const salt = crypto.randomBytes(16).toString("hex");
     const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -80,7 +80,7 @@ async function main() {
   }
   seedAccount(reportedId, "合成受影响账号", strong);
   seedAccount("old-strong", "旧强密码账号", strong);
-  seedAccount("old-weak", "旧短密码账号", "short-fixture");
+  seedAccount("old-weak", "旧短密码账号", "short-fixt");
   db.saveNow();
   db.getDbSync().close();
 
@@ -112,6 +112,10 @@ async function main() {
   const post = (route, body, token) => requestJson(baseUrl, "/api/"+route, body, token);
   try {
     await start();
+    const teacherLink = await fetch(baseUrl+"/teacher-review/materials-review", {redirect:"manual"});
+    assert.equal(teacherLink.status,302);
+    assert.equal(teacherLink.headers.get("location"),"/flow-test");
+    assert.equal((await fetch(baseUrl+"/flow-test")).status,200);
     const invite = async count => {
       const result = await post("admin/registration-invites", {count}, admin);
       assert.equal(result.response.status, 200);
@@ -127,7 +131,7 @@ async function main() {
     assert.equal((await me(reportedId+"-session")).response.status,401);
     assert.equal((await me("old-strong-session")).response.status,401);
     assert.equal((await login("旧强密码账号", strong)).response.status,200);
-    assert.equal((await login("旧短密码账号", "short-fixture")).response.status,403);
+    assert.equal((await login("旧短密码账号", "short-fixt")).response.status,403);
     const missing = await login("未创建的账号", strong);
     for (const identifier of ["合成受影响账号","历史学习者"]) {
       const denied = await login(identifier,strong);
@@ -135,8 +139,27 @@ async function main() {
       assert.deepEqual(denied.payload,missing.payload);
     }
     const [codeA, codeB, codeC] = await invite(3);
+    const linkedReceipt={receiptRef:"synthetic-linked-receipt",version:"consent-v1",sessionId:"session-test",verified:true};
+    const issued=await post("admin/three-arm/registration-link",linkedReceipt,admin);
+    assert.equal(issued.response.status,200,JSON.stringify(issued.payload));
+    assert.match(issued.payload.data.registrationUrl,/^\/\?study=assigned&registration=[A-Za-z0-9_-]{32}$/);
+    const registrationToken=new URL(issued.payload.data.registrationUrl,"http://localhost").searchParams.get("registration");
+    const expiringReceipt={receiptRef:"synthetic-expiring-receipt",version:"consent-v1",sessionId:"session-test",verified:true};
+    const expiringIssued=await post("admin/three-arm/registration-link",expiringReceipt,admin);
+    assert.equal(expiringIssued.response.status,200,JSON.stringify(expiringIssued.payload));
+    const expiringToken=new URL(expiringIssued.payload.data.registrationUrl,"http://localhost").searchParams.get("registration");
+    const linked=await post("auth/register",{password:strong,registrationToken});
+    assert.equal(linked.response.status,200,JSON.stringify(linked.payload));
+    assert.equal(linked.payload.participant.nickname,issued.payload.data.code);
+    assert.equal((await post("auth/register",{password:strong,registrationToken})).response.status,403);
+    const claimed=await post("admin/three-arm/wjx-code",linkedReceipt,admin);
+    assert.equal(claimed.payload.data.claimed,true);
+    assert.equal((await post("admin/three-arm/baseline",{reviewer:"synthetic reviewer",note:"synthetic test",confirmed:true},admin)).response.status,200);
+    const enrolled=await post("study/enroll",{},linked.payload.token);
+    assert.equal(enrolled.response.status,200,JSON.stringify(enrolled.payload));
+    assert.equal(enrolled.payload.data.mode,"formal");
     assert.equal((await register("历史学习者",strong,codeA)).response.status,409);
-    for(const weak of ["short-fixture", "fixture".padEnd(22), "7".repeat(18), "qwertyuiopasdfghjkl", "ab".repeat(9)]) {
+    for(const weak of ["short-fixt", "fixture".padEnd(22), "7".repeat(18), "qwertyuiopasdfghjkl", "ab".repeat(9)]) {
       assert.equal((await register("课堂参与者",weak,codeA)).response.status,400);
     }
     const email = "returning@example.invalid";
@@ -166,9 +189,11 @@ async function main() {
     const SQL = await require("sql.js")();
     const fixture = new SQL.Database(fs.readFileSync(dbPath));
     fixture.run("UPDATE registration_invites SET expires_ms=0");
+    fixture.run("UPDATE registration_links SET expires_ms=0");
     fs.writeFileSync(dbPath,fixture.export()); fixture.close();
     await start();
     assert.equal((await register("过期名额",strong,codeC)).response.status,403);
+    assert.equal((await post("auth/register",{password:strong,registrationToken:expiringToken})).response.status,403);
     const blocked = await login(email,newPass);
     assert.equal(blocked.response.status,429);
     assert.ok(Number(blocked.response.headers.get("Retry-After"))>0);

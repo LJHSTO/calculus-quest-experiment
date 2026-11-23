@@ -82,7 +82,7 @@
       context:{surface,cycleId:c.id,round:c.rounds||0,scope:next.scopeKey,sceneType:next.sceneType||'',basis:inquiry?.basis||null,initiation:c.initiation||null}});
   }
   function choices(container, options, selected, choose) {
-    for(const [value,label] of Object.entries(options)){
+    for(const [value,label] of (Array.isArray(options)?options:Object.entries(options))){
       const b=button(label,()=>{choose(value);persistDrafts();for(const n of container.querySelectorAll("button"))n.setAttribute("aria-pressed",String(n===b));});
       b.setAttribute("aria-pressed",String(selected===value));container.append(b);
     }
@@ -183,7 +183,7 @@
       root.dataset.independentCheck='true';
       root.append(el("h4","独立检查"),el("p","请独立完成下面这道小题。"),el("p",c.check.prompt));
       if(c.check.figure&&typeof renderAssessmentFigure==='function'){const figure=el('div');figure.innerHTML=renderAssessmentFigure(c.check.figure);if(figure.childNodes.length)root.append(figure);}
-      const d=draft(`${owner}:${c.id}:check:${c.check.id}`),list=el("div");choices(list,Object.fromEntries(c.check.options.map(o=>[o.value,o.label])),d.response,v=>d.response=v);root.append(list);
+      const d=draft(`${owner}:${c.id}:check:${c.check.id}`),list=el("div");choices(list,c.check.options.map(o=>[o.value,o.label]),d.response,v=>d.response=v);root.append(list);
       root.append(button("提交独立检查",()=>{if(!d.response){error='请先选择一个回答。';global.KnowledgeAssistant.refreshSupportSurface();return;}request({action:"submit_check",id:c.id,checkId:c.check.id,response:d.response});}),button("跳过检查",()=>request({action:"skip_check",id:c.id,checkId:c.check.id})));
     } else {
       if(c?.content&&["offered","engaged"].includes(c.status))root.append(content(next,c));

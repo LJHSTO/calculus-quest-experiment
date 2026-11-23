@@ -11,9 +11,11 @@
     <link rel="icon" href="data:," />
     <script>
       (function(){
-        var value=new URLSearchParams(location.search).get('study');
+        var params=new URLSearchParams(location.search),value=params.get('study'),registrationToken=params.get('registration')||'';
+        if(registrationToken)value='assigned';
         if(!['A','B','C','assigned'].includes(value))return;
-        window.StudyEntry=Object.freeze({arm:value,storageSuffix:':study:'+value});
+        window.StudyEntry=Object.freeze({arm:value,storageSuffix:':study:'+value,registrationToken});
+        if(registrationToken){params.delete('registration');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);}
         var originalFetch=window.fetch;
         window.fetch=function(input,init){
           var url=new URL(input instanceof Request?input.url:input,document.baseURI);
@@ -45,7 +47,7 @@
   var p = location.pathname;
   var canonicalPath = !/\/$/.test(p) && !/\.[a-zA-Z0-9]+$/.test(p) ? p + "/" : p;
   var m = canonicalPath.match(/^(\/[^/]+\/)/);
-  var basePath = m ? m[1].replace(/\/+$/, "") : "";
+  var basePath = window.CQ_TEAM_BASE || (m ? m[1].replace(/\/+$/, "") : "");
   if (basePath) {
     // 先固定资源解析目录，再跳转补尾斜杠，避免浏览器在跳转提交前请求 /app 或 /styles.css。
     var base = document.createElement("base");
@@ -207,8 +209,8 @@
               <summary class="user-menu-item">修改密码</summary>
               <form class="profile-form" id="password-change-form">
                 <label><span>当前密码</span><input name="currentPassword" type="password" autocomplete="current-password" maxlength="144" required /></label>
-                <label><span>新密码（15–72 个字符）</span><input name="newPassword" type="password" autocomplete="new-password" minlength="15" maxlength="144" required /></label>
-                <label><span>确认新密码</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="15" maxlength="144" required /></label>
+                <label><span>新密码（12–72 个字符）</span><input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="144" required /></label>
+                <label><span>确认新密码</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="144" required /></label>
                 <p class="profile-edit-note">使用未在其他网站使用的密码。修改后保留学习记录，并退出其他登录会话。</p>
                 <div class="profile-feedback" role="status" data-password-feedback></div>
                 <button class="button secondary full" type="submit">更新密码</button>
@@ -252,7 +254,7 @@
         </div>
         <div class="auth-mode-note register-note" data-register-note hidden>
           <strong>注册</strong>
-          <span>可用实验昵称注册，邮箱选填。请准备 15–72 个字符的密码。</span>
+          <span>实验注册使用主试发放的 CQ 编号作为昵称，密码为 12–72 个字符。</span>
         </div>
         <label data-login-field>
           <span>昵称或邮箱</span>
@@ -261,7 +263,7 @@
         </label>
         <label data-login-field>
           <span>密码</span>
-          <input id="login-password" name="current-password" type="password" autocomplete="current-password" minlength="8" maxlength="144" placeholder="输入密码" required />
+          <input id="login-password" name="current-password" type="password" autocomplete="current-password" maxlength="144" placeholder="输入密码" required />
         </label>
         <div data-register-fields hidden>
           <label>
@@ -281,12 +283,12 @@
           </label>
           <label>
             <span>密码</span>
-            <input id="register-password" name="new-password" type="password" autocomplete="new-password" minlength="15" maxlength="144" placeholder="15–72 个字符，可用长短语" />
+            <input id="register-password" name="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="144" placeholder="12–72 个字符，可用长短语" />
             <small>可使用密码管理器或长短语，请避开常见序列和账号信息。</small>
           </label>
           <label>
             <span>确认密码</span>
-            <input id="register-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" minlength="15" maxlength="144" placeholder="再输入一次密码" />
+            <input id="register-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="144" placeholder="再输入一次密码" />
           </label>
         </div>
         <div id="login-feedback" class="login-feedback" role="status"></div>
@@ -657,7 +659,7 @@
     <script src="app/main/textbook-reading.js?v=20260916"></script>
     <script src="app/main/theme.js?v=20260724-home-themes-v1"></script>
     <script src="app/main/rehearsal.js"></script>
-    <script src="app/main/bootstrap.js?v=20260921-fast-logout-v1"></script>
+    <script src="app/main/bootstrap.js?v=20261121-password-min12"></script>
     <script src="app/main/support-cycle.js?v=20261021-multi-goal"></script>
     <script src="app/shared/learner-preferences.js?v=20261024"></script>
     <script src="app/shared/study-stages.js?v=20261031"></script>

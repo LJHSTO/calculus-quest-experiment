@@ -1,0 +1,29 @@
+'use strict';
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+const root = path.resolve(__dirname, '..');
+const ports = { sequence: 8786, jump: 8787 };
+const children = [];
+let stopping = false;
+function stop(code) {
+  if (stopping) return;
+  stopping = true;
+  for (const child of children) child.kill('SIGTERM');
+  process.exitCode = code;
+}
+for (const [channel, port] of Object.entries(ports)) {
+  const env = { ...process.env, NODE_ENV:'development', HOST:'127.0.0.1', PORT:String(port),
+    BASE_PATH:'/calculus_quest', TEAM_TEST_CHANNEL:channel, LOCAL_REVIEW_MODE:String(channel==='jump'),
+    DB_PATH:path.join(root,'data/rehearsal/team-test',channel+'-r38.db'),
+    PROACTIVE_EXPERIMENT_ID:'team-test-r38-'+channel, APP_VERSION:'team-test-r38',
+    LOCAL_ADMIN_AUTH_BYPASS:'true', SENTRY_DSN:'', SERVER_SENTRY_DSN:'', BROWSER_SENTRY_DSN:'' };
+  fs.mkdirSync(path.dirname(env.DB_PATH), {recursive:true,mode:0o700});
+  const child=spawn(process.execPath,['server.js',String(port)],{cwd:root,env,stdio:['ignore','inherit','inherit']});
+  children.push(child);
+  child.on('error',error=>{console.error(error.message);stop(1);});
+  child.on('exit',(code)=>{if(!stopping)stop(code||1);});
+}
+process.on('SIGTERM',()=>stop(0));
+process.on('SIGINT',()=>stop(0));
+console.log('内测入口 http://127.0.0.1:8786/calculus_quest/team-test');

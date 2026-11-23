@@ -1197,6 +1197,8 @@ function authTransaction(work) {
 function initializeAccountSecurity(timestamp) {
   authTransaction(d => {
     d.run("CREATE TABLE IF NOT EXISTS registration_invites (digest TEXT PRIMARY KEY, expires_ms INTEGER NOT NULL)");
+    d.run("CREATE TABLE IF NOT EXISTS registration_links (digest TEXT PRIMARY KEY, cq_code TEXT NOT NULL, expires_ms INTEGER NOT NULL)");
+    d.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_registration_links_cq_code ON registration_links(cq_code)");
     d.run("CREATE TABLE IF NOT EXISTS authentication_failures (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, until_ms INTEGER NOT NULL)");
     d.run("CREATE INDEX IF NOT EXISTS idx_auth_failures_expiry ON authentication_failures(until_ms)");
     d.run("CREATE TABLE IF NOT EXISTS auth_migrations (id TEXT PRIMARY KEY)");
@@ -1236,6 +1238,51 @@ function consumeRegistrationInvite(code) {
   const d = getDbSync();
   d.run("DELETE FROM registration_invites WHERE digest=? AND expires_ms>?", [inviteDigest(code), Date.now()]);
   if (d.getRowsModified() !== 1) throw Object.assign(new Error("邀请码无效、已使用或已过期。"), {status:403});
+}
+
+function registrationLinkDigest(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createRegistrationLink(cqCode, expiresMs) {
+  const normalizedCode = String(cqCode || "").trim().toUpperCase();
+  if (!/^CQ-[0-9A-F]{20}$/.test(normalizedCode)) {
+    throw Object.assign(new Error("CQ 编号格式不正确。"), {status:400});
+  }
+  return authTransaction(d => {
+    d.run("CREATE TABLE IF NOT EXISTS registration_links (digest TEXT PRIMARY KEY, cq_code TEXT NOT NULL, expires_ms INTEGER NOT NULL)");
+    d.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_registration_links_cq_code ON registration_links(cq_code)");
+    d.run("DELETE FROM registration_links WHERE expires_ms<=? OR cq_code=?", [Date.now(), normalizedCode]);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const token = crypto.randomBytes(24).toString("base64url");
+      try {
+        d.run("INSERT INTO registration_links(digest, cq_code, expires_ms) VALUES (?,?,?)", [registrationLinkDigest(token), normalizedCode, expiresMs]);
+        return token;
+      } catch (error) {
+        if (!/UNIQUE constraint failed: registration_links\.digest/i.test(String(error?.message || "")) || attempt === 4) throw error;
+      }
+    }
+    throw new Error("无法生成注册链接。");
+  });
+}
+
+function getRegistrationLink(token) {
+  const normalized = String(token || "").trim();
+  if (!/^[A-Za-z0-9_-]{32}$/.test(normalized)) return null;
+  return queryOne(
+    "SELECT cq_code AS cqCode, expires_ms AS expiresMs FROM registration_links WHERE digest=? AND expires_ms>?",
+    [registrationLinkDigest(normalized), Date.now()]
+  );
+}
+
+function consumeRegistrationLink(token) {
+  const normalized = String(token || "").trim();
+  const row = getRegistrationLink(normalized);
+  if (!row) throw Object.assign(new Error("注册链接无效、已使用或已过期。"), {status:403});
+  const d = getDbSync();
+  d.run("DELETE FROM registration_links WHERE digest=? AND expires_ms>?", [registrationLinkDigest(normalized), Date.now()]);
+  if (d.getRowsModified() !== 1) throw Object.assign(new Error("注册链接无效、已使用或已过期。"), {status:403});
+  return row.cqCode;
 }
 
 function authFailure(bucket, now) {
@@ -7871,8 +7918,9 @@ module.exports = {
   getUserByEmailNorm,
   getUsersByEmailNorm,
   updateUserProfile,
-  authTransaction, initializeAccountSecurity, createRegistrationInvites,
+  authTransaction, initializeAccountSecurity, createRegistrationInvites, createRegistrationLink,
   validRegistrationInvite, consumeRegistrationInvite, authFailure, recordAuthFailure, clearAuthFailure,
+  getRegistrationLink, consumeRegistrationLink,
   createSession,
   getSession,
   touchSession,

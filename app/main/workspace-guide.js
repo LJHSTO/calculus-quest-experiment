@@ -32,7 +32,7 @@
     ['notes','把课件里的文字记下来','按住鼠标，从亮起的文字上拖过，划选一小段；松开后点“记一笔”。选中的原文会自动带入笔记，再写下自己的想法、选颜色并保存。','[data-classroom-action="note"]'],
     ['assessment','看清下一步，再进入检测','页面底部显示下一步和完成条件。按课件里的目标做一次尝试，再进入知识点检测；不会可以选“我不会”。提交后能看到结果并请知点讲解。前测、后测和三天后的测验需要独立完成。','#learning-action-dock'],
     ['help','试一下：收到帮助以后怎么继续','依次试试打开帮助、继续追问、独立检查和切换下一题。下面只练习按钮的用法，不计入课程成绩。正式学习时，你也可以随时结束讨论。','#workspace-tools-toggle'],
-    ['settings','接下来，确认六项帮助设置','你可以选择知点何时出现、怎样讲解和在哪里显示。每项都有一个例子，按自己的学习习惯选择即可。','#workspace-tools-toggle']
+    ['settings','接下来，确认六项帮助设置','这六项设置决定知点何时出现、怎样讲解和在哪里显示。下一步会说明本组怎样使用这些设置。','#workspace-tools-toggle']
   ];
   let steps=tourSteps;
   function clearHighlight(){if(highlight){highlight.classList.remove('operation-guide-target');if(description===null)highlight.removeAttribute('aria-describedby');else highlight.setAttribute('aria-describedby',description);}highlight=null;description=null;}

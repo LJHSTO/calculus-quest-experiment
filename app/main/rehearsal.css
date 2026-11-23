@@ -3,3 +3,5 @@
 #rehearsal-toolbar button{background:#245b48;color:white;cursor:pointer}#rehearsal-toolbar a{color:#194c3a}
 #rehearsal-toolbar [role=status]{flex-basis:100%;color:#8b321e}#rehearsal-toolbar [role=status]:empty{display:none}
 .local-rehearsal .topbar{position:relative}
+
+.team-test-notice{display:block;padding:4px 16px;background:#e3f0e8;color:#194c38;font:600 14px/1.5 system-ui,sans-serif}.team-test-notice a{color:inherit;text-decoration:underline}

@@ -791,6 +791,15 @@ const proactiveJustificationDrafts = new Map();
         : "陪你理清眼前这一处";
   }
 
+  global.addEventListener('blur',()=>recordFollowupFocus('blur'));
+  global.addEventListener('focus',()=>recordFollowupFocus('focus'));
+  document.addEventListener('visibilitychange',()=>recordFollowupFocus(document.hidden?'hidden':'visible'));
+  function recordFollowupFocus(event){
+    const session=activeProactiveOutcomeSession();
+    if(session?.status!=='active'||!['retention','transfer'].includes(session.stageId))return;
+    global.ThreeArmStudyUI?.recordFollowupFocus(session.stageId,event);
+  }
+
   function track(eventType, data = {}) {
     if (typeof analyticsTrack === "function") {
       analyticsTrack(eventType, {
@@ -1817,7 +1826,7 @@ const proactiveJustificationDrafts = new Map();
   }
 
   function proactiveOutcomeFigureNode(figure) {
-    if(/^assets\/assessment\/functions-limits-r(?:11|13|34)\//.test(figure?.src||'') && typeof renderAssessmentFigure==='function'){
+    if(/^assets\/assessment\/functions-limits-r(?:11|13|34|37)\//.test(figure?.src||'') && typeof renderAssessmentFigure==='function'){
       const host=document.createElement('div');host.innerHTML=renderAssessmentFigure(figure);return host.firstElementChild;
     }
     if (!figure || !/^resources\/assessment\/v14-c3-r3\/[^/\\]+-r3\.svg$/u.test(figure.src || "")) {
@@ -1947,7 +1956,7 @@ const proactiveJustificationDrafts = new Map();
       const figure = proactiveOutcomeFigureNode(item.figure);
       if (figure) fieldset.appendChild(figure);
       const explicitSkip=item.options.some(option=>option.value==='skip');
-      item.options.filter(option=>option.value!=='__skip__').forEach((option) => {
+      item.options.filter(option=>option.value!=='__skip__').forEach((option,index) => {
         const labelNode = document.createElement("label");
         labelNode.classList.toggle("unknown-choice-option", option.value === "__unknown__");
         const input = document.createElement("input");
@@ -1969,7 +1978,7 @@ const proactiveJustificationDrafts = new Map();
           saveProactiveOutcomeDraft();
         });
         const text = document.createElement("span");
-        setQuestionMathContent(text, option.value === "__unknown__" ? "我不会" : option.value === 'skip' ? option.label : `${option.value}. ${option.label || ""}`);
+        setQuestionMathContent(text, option.value === "__unknown__" ? "我不会" : option.value === 'skip' ? option.label : `${String.fromCharCode(65+index)}. ${option.label || ""}`);
         labelNode.append(input, text);
         fieldset.appendChild(labelNode);
       });
@@ -4522,7 +4531,6 @@ const proactiveJustificationDrafts = new Map();
     const actions = document.createElement("footer");
     const accept = document.createElement("button");
     accept.type = "button";
-    accept.className = "is-primary";
     accept.textContent = suggestion.followupConfirmationRequired?'还没弄懂，继续讲解':suggestion.action==='switch_representation'?(suggestion.actionLabel||'打开推荐课件'):suggestion.authority?.level==='A2'?'我想继续提问':'看看知点的提示';
     // 内联卡也要走同一套「先说理由」流程：如果走对话流的学生不必说理由，
     // 两条路径的 Hint Justification Rate 就不可比，等于给自己开了个后门。

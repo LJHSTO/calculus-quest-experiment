@@ -710,6 +710,7 @@ function analyticsEnterUnit(unit, reason = "open") {
   if (analyticsActiveUnit && analyticsActiveUnit !== unit.id) analyticsLeaveUnit("switch_unit");
   analyticsDetectSkips(prevUnit, unit);
   analyticsRecordPath(unit, reason);
+  window.ThreeArmStudyUI?.updatePhaseClock(unit.id);
   const repeatCount = state.analytics?.visitedUnits?.[unit.id] || 1;
   analyticsActiveUnit = unit.id;
   analyticsUnitStart = analyticsParticipantSessionActive && !document.hidden && !analyticsIsIdle()

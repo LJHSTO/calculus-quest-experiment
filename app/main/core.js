@@ -795,6 +795,11 @@ function renderAuth() {
   if (els.authAction) els.authAction.hidden = signedIn;
   if (els.userMenu) els.userMenu.hidden = !signedIn;
   const displayName = signedIn ? participantDisplayName() : "未登录";
+  const testAccount = document.querySelector('[data-team-login-code]');
+  if (testAccount) {
+    const code = signedIn ? state.participant.nickname || '' : '';
+    testAccount.textContent = code ? '　测试登录编号　' + code : '';
+  }
   const subtitle = signedIn ? participantSubtitle() : "学习者";
   if (els.authStatus) els.authStatus.textContent = displayName;
   if (els.authStatus) els.authStatus.title = displayName;
@@ -1485,6 +1490,7 @@ async function loginParticipant(credentials = {}) {
             inviteCode: credentials.inviteCode || "",
             nickname: credentials.nickname || "",
             email: credentials.email || "",
+            registrationToken: credentials.registrationToken || "",
             password: credentials.password || ""
           }
         : {

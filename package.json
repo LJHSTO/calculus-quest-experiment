@@ -14,6 +14,7 @@
     "functions:preview": "node ops/start-functions-limits-preview.js",
     "monitoring:test": "node ops/test-error-monitoring.js && node ops/test-error-monitoring-browser.js",
     "start": "node server.js",
+    "team:test-site": "node ops/start-team-test.js",
     "preview:auto": "node ops/start-live-auto-preview.js",
     "analysis:test": "node ops/test-proactive-analysis.js && node ops/test-research-analysis-export.js && node ops/test-admin-export-all.js",
     "migrate": "node migrate.js",

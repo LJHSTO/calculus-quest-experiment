@@ -696,12 +696,9 @@ body:has([data-independent-check="true"]) .textbook-reading-link { visibility: h
 .core-learning-workspace .knowledge-composer textarea:focus-visible { outline: none; box-shadow: none; }
 .workspace-chat-pane .knowledge-composer-meta { gap: 4px 10px; background: transparent; border: 0; box-shadow: none; padding: 0 2px; }
 .workspace-chat-pane .knowledge-composer-meta small { line-height: 1.5; }
-.assessment-figure { width: min(100%, 640px); margin: 14px auto 20px; padding: 12px; border: 1px solid #e1deed; border-radius: 10px; background: white; box-sizing: border-box; }
+.assessment-figure { width: min(100%, 664px); margin: 14px auto 20px; padding: 12px; border: 1px solid #e1deed; border-radius: 10px; background: white; box-sizing: border-box; }
 .assessment-figure img { display: block; width: 100%; height: auto; max-width: 100%; }
 .assessment-figure figcaption { margin-top: 10px; color: #4d5268; font: 13px/1.6 "Microsoft YaHei", sans-serif; }
-.assessment-figure-description { margin-top: 8px; color: #62677a; font: 12px/1.6 "Microsoft YaHei", sans-serif; }
-.assessment-figure-description summary { cursor: pointer; }
-.assessment-figure-description p { margin: 8px 0 0; }
 .quiz-omission-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; font: 13px/1.6 "Microsoft YaHei", sans-serif; }
 .quiz-omission-actions button { min-height: 36px; padding: 6px 10px; border: 1px solid #d8dce5; border-radius: 7px; background: white; color: #626b7d; font: inherit; cursor: pointer; }
 .quiz-omission-actions button[aria-pressed="true"] { border-color: #b8aee5; color: #5944a6; background: #f8f6ff; }
