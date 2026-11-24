@@ -2388,8 +2388,8 @@ function renderKnowledgeSceneEntry(unit, types) {
   }[pointId] || [];
   const commonTable = window.LearningWorkspace?.hasCommonTableTask?.(unit);
   return `<section class="multi-scene-scene-awaiting" aria-label="选择互动方式">
-    <h2>${commonTable ? '想多看一个例子？' : '选一个方式，马上试一试'}</h2>
-    <p>${commonTable ? '下方课件可自由探索。准备好后，进入本节检测，读表判断输入靠近目标时输出的变化。' : '都围绕当前知识点。先选你想做的一项，之后可以随时切换。'}</p>
+    <h2>选一个方式，马上试一试</h2>
+    <p>${commonTable ? '选一种课件，试一次下方写的操作。接下来，你会用一张新数表判断输出靠近哪里。' : '任选一种课件，试一次下方写的操作，然后进入本节检测。'}</p>
     <div class="scene-entry-grid">${['simulation','game','mindMap','visualization3d'].map((id, index) => {
       const type=types.find(t=>t.id===id), resource=type&&knowledgeResourceCandidate(unit,id);
       if(!resource)return '';
@@ -2574,7 +2574,7 @@ function syncAgenticPlayerCta(unit) {
     els.completeLesson.disabled = false;
     els.completeLesson.setAttribute("aria-controls", "knowledge-transition-choice");
     els.completeLesson.dataset.focusKnowledgeTransition = "true";
-  } else if (unit.type === "knowledge" && !window.LearningWorkspace?.hasCommonTableTask?.(unit) && !selectedKnowledgeSceneType(unit)) {
+  } else if (unit.type === "knowledge" && !selectedKnowledgeSceneType(unit)) {
     els.completeLesson.disabled = false;
     els.completeLesson.textContent = "先选择一个互动场景";
     els.completeLesson.dataset.scrollKnowledgeScene = "true";

@@ -5429,9 +5429,9 @@ const proactiveJustificationDrafts = new Map();
         ? "本段对话已满，请新建对话"
         : pendingProactivePrompt?.reviewAction === "continue"
           ? "继续问这一题……"
-          : pendingProactivePrompt
-            ? "写下你的回答……"
-          : "写下当前这一步不明白的地方…";
+          : pendingProactivePrompt || messages.at(-1)?.role === "assistant"
+            ? "回复知点，或写下你接下来想问的问题…"
+            : "写下当前这一步不明白的地方…";
     els.send.disabled = els.input.disabled || isAsking || (provider.live && quota.remaining <= 0);
     let cancel = els.form.querySelector('[data-cancel-response]');
     if(!cancel){cancel=document.createElement('button');cancel.type='button';cancel.dataset.cancelResponse='';cancel.textContent='停止等待，继续学习';cancel.onclick=()=>cancelResponse();els.form.append(cancel);}

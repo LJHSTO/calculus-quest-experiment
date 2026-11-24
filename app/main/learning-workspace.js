@@ -353,8 +353,8 @@
     const button = $("#workspace-tools-toggle");
     button.classList.toggle("has-pending-support", toolsCollapsed && pending);
     button.title = toolsCollapsed
-      ? pending ? "查看知点的帮助" : snapshot?.locked ? "学习工具" : "向知点提问"
-      : "收起学习工具";
+      ? snapshot?.locked ? "知点 · 独立作答中" : pending ? "查看知点的帮助" : "向知点提问"
+      : "收起知点面板";
     button.querySelector("span").textContent=button.title;
     button.setAttribute("aria-label", button.title);
   }
@@ -471,11 +471,11 @@
     note.hidden = !checking;
   }
 
-  function readinessFor(unit, sceneType) {
+  function attemptedKnowledgeActivity(unit) {
     const readiness = state.analytics?.interactionEvidence?.[unit.id]?.coursewareReadiness;
     const generation = typeof learningSnapshotGeneration === 'number' ? learningSnapshotGeneration : 0;
     return readiness?.version === readinessVersion && readiness.generation === generation
-      ? readiness.scenes?.[sceneType] : null;
+      && Object.values(readiness.scenes || {}).some(scene => scene.attemptedAt);
   }
 
   function visibleInteractionFrame(unit, sceneType) {
@@ -587,9 +587,7 @@
   function knowledgePrimaryAction(unit = typeof getUnit === 'function' ? getUnit() : null) {
     if (!global.StudyEntry || unit?.chapterId !== 'V14-C1' || unit.type !== 'knowledge') return null;
     if (independentCheckActive()) return { kind: 'independent_check', label: '先完成独立检查', disabled: true };
-    const commonTable = hasCommonTableTask(unit);
     const submitted = (state.submittedQuizzes || []).includes(unit.id + '-formative');
-    const tableAction = commonTable && { kind:'complete', label:submitted ? '继续下一节' : '进入本节检测 · 先读数表', disabled:false };
     const pane = $('.multi-scene-slide-panel');
     if (canvasMode === 'slide' || !pane) {
       if (!pane || pane.querySelector('[data-openmaic-state="loading"]')) {
@@ -598,16 +596,16 @@
       const next = nextLectureButton();
       return next && !next.disabled
         ? { kind: 'lecture_next', label: '继续本节讲解', disabled: false }
-        : tableAction || { kind: 'enter_interaction', label: '进入互动探索', disabled: false };
+        : { kind: 'enter_interaction', label: '进入互动探索', disabled: false };
     }
-    if (tableAction) return tableAction;
     const sceneType = typeof selectedKnowledgeSceneType === 'function' ? selectedKnowledgeSceneType(unit) : '';
     if (!sceneType) return { kind: 'choose_interaction', label: '选择一个互动场景', disabled: false };
     const finishedBefore = (state.completed || []).includes(unit.id) && submitted;
-    if (!global.LOCAL_REVIEW && !finishedBefore && !readinessFor(unit, sceneType)?.attemptedAt) {
+    if (!finishedBefore && !attemptedKnowledgeActivity(unit)) {
       return { kind: 'attempt_interaction', label: '请先完成一次互动操作', disabled: true };
     }
-    return { kind: 'complete', label: finishedBefore ? '继续下一节' : '完成学习，进入检测', disabled: false };
+    const next = hasCommonTableTask(unit) ? '进入本节检测 · 先读数表' : '完成学习，进入检测';
+    return { kind: 'complete', label: finishedBefore ? '继续下一节' : next, disabled: false };
   }
 
   function advanceKnowledge(unit) {

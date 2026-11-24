@@ -55,9 +55,10 @@
     return tree(root);
   }
   function deliver(){if(!frame?.isConnected||!source||snapshot?.locked||snapshot?.check)return;const tree=serialize(source),signature=JSON.stringify(tree);if(signature!==serializedKey){serializedKey=signature;revision++;}message("cq:task-show",{scope:snapshot.scopeKey,sceneType:snapshot.sceneType,revision,tree});}
-  function draftForm(parent, prompt, draftKey, questionId=""){
+  function draftForm(parent, draftKey, questionId, responding){
+    const prompt=responding?'回复知点':'向知点提问';
     const form=el("form",null,"task-response-form"), label=el("label",prompt), input=el("textarea");
-    input.rows=2;input.maxLength=2000;input.placeholder="写下你还想问的那一步…";input.value=drafts.get(draftKey)||"";input.setAttribute("aria-label",prompt);
+    input.rows=2;input.maxLength=2000;input.placeholder=responding?'写下你的回答，或说说哪一步还不清楚。':'写下你想问的问题。';input.value=drafts.get(draftKey)||"";input.setAttribute("aria-label",prompt);
     input.dataset.taskDraftKey=draftKey;
     input.addEventListener("input",()=>{drafts.set(draftKey,input.value);persistDrafts();});label.append(input);
     const submit=el("button","发送我的想法"), status=el("p",null,"task-response-status");submit.type="submit";submit.disabled=snapshot.busy;
@@ -73,7 +74,7 @@
       check.onclick=async()=>{check.disabled=true;try{await global.KnowledgeAssistant.startTaskCheck();}catch(error){status.textContent=error.message;check.disabled=false;}};form.append(check);
     }
     form.append(submit,status);form.addEventListener("submit",async event=>{
-      event.preventDefault();if(snapshot.busy)return;if(!input.value.trim()){status.textContent='请先写下想核对的想法或疑问。';input.focus();return;}const submittedText=input.value;drafts.set(draftKey,submittedText);submit.disabled=true;status.textContent='知点正在回应…';
+      event.preventDefault();if(snapshot.busy||submit.disabled)return;if(!input.value.trim()){status.textContent='请先写下你的想法。';input.focus();return;}const submittedText=input.value;drafts.set(draftKey,submittedText);submit.disabled=true;status.textContent='知点正在回应…';
       const submittedContext=contextKey(snapshot);
       replyContext=submittedContext;persistDrafts();
       const ok=await global.KnowledgeAssistant.askInTask(input.value,questionId||selectedQuestion||(snapshot.unitType==='quiz'?snapshot.replyQuestionId:''),{inputOrigin:'manual_submit'});
@@ -86,11 +87,7 @@
       }else{status.textContent="暂未发送成功，你的草稿仍保留。";}deliver();global.KnowledgeAssistant.refreshSupportSurface();
     });
     if(snapshot.responsePending){const cancel=el('button','停止等待，继续学习');cancel.type='button';cancel.onclick=()=>global.KnowledgeAssistant.cancelResponse();form.append(cancel);}
-    if(parent.querySelector('.task-conversation-reply[data-latest-reply], .knowledge-proactive-question, .support-goal-message')){
-      const compose=disclosure(draftKey,'写下我的问题','task-compose-details',Boolean(input.value||snapshot.busy||snapshot.taskError));
-      const check=form.querySelector('.task-check-action');if(check)parent.append(check);
-      compose.append(form);parent.append(compose);
-    }else parent.append(form);
+    return form;
   }
   function appendConversation(parent,next){
     if(next.locked||next.check||['awaiting_confirmation','queued','postponed','awaiting_check'].includes(next.supportCycle?.status))return;
@@ -107,6 +104,7 @@
     const currentTurns=questionId?turns.filter(t=>(t.message?.contextRef?.questionId||t.message?.guidance?.focusQuestionId||t.questionId)===questionId):turns;
     if(questionId&&!parent.querySelector('.support-question-context')){const context=global.KnowledgeAssistant.createQuestionContext(questionId);if(context)parent.prepend(context);}
     const history=el('div',null,'task-conversation-scroll');
+    const historyDetails=[];
     const latest=currentTurns.at(-1);
     const older=currentTurns.slice(0,-1);
     function renderTurn(turn,isLatest){
@@ -117,8 +115,8 @@
         const answer=global.KnowledgeAssistant.createTaskMessage?.(turn.message,{actionable:true,latestReply:true})||replyBody(turn.reply);
         answer.setAttribute('role', 'note');
         response.append(answer);
-        const original=disclosure(context+':'+(questionId||'')+':asked:'+turn.message.id,'我刚才问了什么','task-turn-question');
-        original.append(student);response.append(original);
+        const original=disclosure(context+':'+(questionId||'')+':asked:'+turn.message.id,'查看我上一条消息','task-turn-question');
+        original.append(student);historyDetails.push(original);
       }else{
         response.append(student);
         if(turn.reply)response.append(global.KnowledgeAssistant.createTaskMessage?.(turn.message,{actionable:false})||replyBody(turn.reply));
@@ -129,13 +127,17 @@
     if(latest)history.append(renderTurn(latest,true));
     if(older.length){const previous=disclosure(context+':'+questionId+':history','查看之前的 '+older.length+' 轮对话','task-earlier-turns');
       for(const turn of older)previous.append(renderTurn(turn,false));
-      history.append(previous);
+      historyDetails.push(previous);
     }
     parent.classList.add('has-task-conversation');
     if(latest)parent.prepend(history);else parent.append(history);
     const currentActions=history.querySelector('.task-conversation-reply[data-latest-reply] .task-message-actions');
     if(currentActions)history.after(currentActions);
-    draftForm(parent,'我的问题',`${next.scopeKey}:${next.sceneType||'slide'}:conversation:${questionId}`,questionId);
+    const prompt=next.prompt?.visible!==false&&parent.querySelector('.knowledge-proactive-question');
+    const anchor=prompt|| (latest?history:parent.querySelector('.support-goal-message:not(.support-inquiry)'));
+    const form=draftForm(parent,`${next.scopeKey}:${next.sceneType||'slide'}:conversation:${questionId}`,questionId,Boolean(anchor||next.prompt));
+    if(anchor)anchor.after(form);else parent.append(form);
+    form.after(...historyDetails);
     const reviewActions=next.unitType==='quiz'&&next.quizSubmitted?appendReviewNavigation(parent,next):null;
     if(!next.prompt&&next.unitType==='quiz'&&next.quizResourceUnitId){
       const back=el('button','回到本知识点课件','task-course-return');back.type='button';back.dataset.quizResourceLink=next.quizResourceUnitId;back.dataset.quizResourceScene='simulation';(reviewActions||parent).append(back);

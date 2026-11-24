@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "52a593a8a259476a12f3",
+  "version": "0d394f744f7955bf34d0",
   "indexSha256": "ee2d9812938201d077f802f4efc044c4000db28690633907137cdc9436620a2e",
   "scripts": [
     {
@@ -106,7 +106,7 @@
     {
       "tag": "<script src=\"app/main/render-learning.js?v=20260922-slide-deck-v2\"></script>",
       "file": "app/main/render-learning.js",
-      "sha256": "a1d9e6e1d080a69b0f52f9fc75ef64c5209585663d0bb7c2a11b96402939c0b4"
+      "sha256": "40850a7598675d7742195a27d9e32555beddd7ae89d3f2762241c1bb4a335a29"
     },
     {
       "tag": "<script src=\"app/main/recommendations.js?v=20260722-multi-scene-v1\"></script>",
@@ -121,7 +121,7 @@
     {
       "tag": "<script src=\"app/main/navigation.js?v=20260902-pilot-ux-v2\"></script>",
       "file": "app/main/navigation.js",
-      "sha256": "42e3400879b68128a40958ccef9a495f2f4df2f284fe6d7f5f0c26bef9f38d0b"
+      "sha256": "822b6289878781fffe6444191138b5e981b9aa7cea6276998c87ea681015cead"
     },
     {
       "tag": "<script src=\"app/main/events.js?v=20260819-v2-knowledge-transition-v5\"></script>",
@@ -191,7 +191,7 @@
     {
       "tag": "<script src=\"app/main/knowledge-assistant.js?v=20261014-visible-v1\"></script>",
       "file": "app/main/knowledge-assistant.js",
-      "sha256": "ab7b4559821a9408a03f1e1cb782c7c78fac18492f71f35ea5ac261890eab7f5"
+      "sha256": "d423eda26d2b49fc0b8d2ccf2070b5dab2eb665dc47c1a70dd7c53dd75e8d99f"
     },
     {
       "tag": "<script src=\"app/main/openmaic-slide.js?v=20260909-loading-v2\"></script>",
@@ -206,7 +206,7 @@
     {
       "tag": "<script src=\"app/main/learning-workspace.js?v=20261014-workspace-v6\"></script>",
       "file": "app/main/learning-workspace.js",
-      "sha256": "0ec3d2e1bca2124156ca872a6dbc3e91ecf16094190e0d2282eede3f48296da7"
+      "sha256": "98393de00ef7cadd76a08de5785d8dfe704f6f2d5e3eb92f3e0662b69d000628"
     },
     {
       "tag": "<script src=\"app/main/textbook-reading.js?v=20260916\"></script>",
@@ -261,7 +261,7 @@
     {
       "tag": "<script src=\"app/main/three-arm-study.js?v=20261031\"></script>",
       "file": "app/main/three-arm-study.js",
-      "sha256": "888bf6fdb04d7aa8aa7b0df93ec1a205b8ec1903307157491f0b53ecb9584c12"
+      "sha256": "6a9c324af144e91392c36f4e5cf7809c26c22f6625f347e3cc33ca55921627c4"
     },
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r11\"></script>",
@@ -271,12 +271,12 @@
     {
       "tag": "<script src=\"app/main/learner-setup.js?v=20261024\"></script>",
       "file": "app/main/learner-setup.js",
-      "sha256": "1667086144f1fa55ca92e49c8a0b1a3d840b5f725d33ad32d43b09bcfae62c6a"
+      "sha256": "db28656ddc26517b203616750c3fd4bcdd0e1b0f7dd60cf9b86bc4a90c8ca885"
     },
     {
       "tag": "<script src=\"app/main/task-support.js?v=20261018-task-support\"></script>",
       "file": "app/main/task-support.js",
-      "sha256": "94757203f725a761192cde567fd7a1c400e88d5836fcfd19f72ee4c9093c17bc"
+      "sha256": "d7e216cdf55de04e66d505faf46a993b7379840bc5009c33c5d5a97fe954e3fb"
     },
     {
       "tag": "<script src=\"app/main/proactive-surface.js?v=20261018-task-support\"></script>",
@@ -347,7 +347,7 @@
       "file": "app/main/rehearsal.css"
     }
   ],
-  "styleVersion": "b3afb79720298d43ae15",
+  "styleVersion": "7d5a3b9c0ef624859857",
   "styleSources": [
     {
       "file": "styles.css",
@@ -363,7 +363,7 @@
     },
     {
       "file": "app/main/learner-setup.css",
-      "sha256": "ba3894fcc4d607b962dd080f52bcaa263e953c0edd06d9db590d13decdfaaf73"
+      "sha256": "d54fdaa471ebd0f5969c6d8eb0c667163f0a7d6a4241199a5ffae5e2ebc3eb5e"
     },
     {
       "file": "app/main/first-session-budget.css",

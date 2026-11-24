@@ -226,6 +226,12 @@
     }
     d.append(area);
     const timer=el('p');timer.className='study-review-timer';
+    const nextStep=el('p');nextStep.className='study-review-next-step';
+    const allowChange=data.reflection.decisionRequired??run.editable;
+    nextStep.textContent=final?'这次回顾结束后，填写当天的学习体验问卷。':
+      allowChange?'选择“调整设置”会打开知点的六项设置。保持原设置或到时还没选，就按现有设置进入下一阶段。':
+      '回顾结束后，按当前设置进入下一阶段。';
+    area.append(nextStep);
     const clock=data.reviewWindow,started=performance.now();
     let saving=false,finished=false,retryAfter=0;
     async function submit(){
@@ -233,7 +239,10 @@
       saving=true;save.disabled=true;
       try{
         setRun(await request('review',form));finished=true;clearDraft(slot);stop();d.close();
-        if(run.pendingConfiguration)await global.LearnerSetup.open();
+        if(run.pendingConfiguration){
+          pendingUnit=pendingUnit||data.pendingStage?.next||null;
+          await global.LearnerSetup.open();
+        }
         else if(final)await openSurvey('final');
         else{
           const target=pendingUnit||data.pendingStage?.next;
@@ -251,8 +260,10 @@
       const left=Math.max(0,clock.secondsUntilCutoff-elapsed);
       const minimum=Math.max(0,clock.remainingSeconds-elapsed);
       const ready=Boolean(answers.point&&answers.moment?.trim()&&answers.response&&answers.later&&(!(data.reflection.decisionRequired??run.editable)||form.decision));
-      timer.textContent=left===0?'回顾时间已到，正在保存。':
-        `回顾剩余 ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${minimum?' · '+minimum+' 秒后可继续':''}`;
+      const label=final?'保存并填写体验问卷':form.decision==='change'&&allowChange?'保存并调整设置':'保存并继续学习';
+      if(save.textContent!==label)save.textContent=label;
+      timer.textContent=left===0?'回顾时间已到，正在保存已填写的内容。':
+        `距自动保存 ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${minimum?' · '+minimum+' 秒后可以提交':''}`;
       save.disabled=saving||finished||(left>0&&(!ready||minimum>0));
       if(left===0&&d.open&&performance.now()>=retryAfter)attempt();
     }
@@ -666,6 +677,7 @@
     const field=el('fieldset');field.dataset.studyQuestion=id;field.append(el('legend',title));const row=el('div');row.className='study-rating';
     const options=choices||['1','2','3','4','5'];
     options.forEach((title,i)=>{const value=i+1;const label=el('label'),input=el('input');input.type='radio';input.required=true;input.name='study-'+id;input.value=String(value);input.checked=Object.hasOwn(answers,id)&&answers[id]===value;input.onchange=()=>answers[id]=value;label.append(input,document.createTextNode(title));row.append(label);});if(notApplicable){const label=el('label'),input=el('input');input.type='radio';input.name='study-'+id;input.value=notApplicableValue;input.checked=answers[id]===notApplicableValue;input.onchange=()=>answers[id]=notApplicableValue;label.append(input,document.createTextNode(notApplicable));row.append(label);}field.append(row);parent.append(field);
+    return field;
   }
   function textQuestion(parent,q,answers){
     const field=el('fieldset');field.dataset.studyQuestion=q.id;field.className='study-text-question';
@@ -711,7 +723,8 @@
       if(q.type==='text'){textQuestion(d,q,answers);continue;}
       if(q.type==='multi_choice'){multiChoice(d,q,answers);continue;}
       const choices=q.type==='choice'?q.options:q.responseLabels||null;
-      rating(d,q.id,(q.code?q.code+'　':'')+q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null,q.notApplicableValue);
+      const field=rating(d,q.id,(q.code?q.code+'　':'')+q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null,q.notApplicableValue);
+      if(q.type!=='choice'&&(choices?.length??5)===5)field.classList.add('study-five-point');
     }
     const syncConditions=()=>{
       for(const q of data.items.filter(q=>q.showIf)){
@@ -908,18 +921,27 @@
   document.addEventListener('visibilitychange',()=>followupFocus(document.hidden?'hidden':'visible'));
   const r37=()=>['learner-design-feedback-functions-r37','learner-design-feedback-functions-r38'].includes(run?.studyVersion);
   let phaseClockTimer,phaseClockRequest=0;
+  const phaseReminders=new Set();
   async function updatePhaseClock(unitId){
     clearTimeout(phaseClockTimer);
-    const old=document.getElementById('study-phase-advice');old?.remove();
     const requestId=++phaseClockRequest;
-    if(!r37()||!global.StudyStages.order.includes(String(unitId||'').replace(/-formative$/,'')))return;
+    const scope=String(unitId||'').replace(/-formative$/,'');
+    const stage=global.StudyStages?.stages.find(s=>s.points.includes(scope));
+    const old=document.getElementById('study-phase-advice');
+    const key=stage&&run?.id?'cq:phase-reminder:'+run.id+':'+stage.id:'';
+    if(old&&(old.dataset.key!==key||old.dataset.unit!==unitId))old.remove();
+    if(!r37()||!key)return;
     const phase=await request('phase-clock',{unitId},{attempts:1}).catch(()=>null);
-    if(!phase||phase.ended||requestId!==phaseClockRequest)return;
+    if(!phase||phase.ended||requestId!==phaseClockRequest||unitId.endsWith('-formative'))return;
     phaseClockTimer=setTimeout(()=>{
       const host=document.querySelector('#learn-view .player-top');
-      if(!host||requestId!==phaseClockRequest||currentUnitId!==unitId||unitId.endsWith('-formative'))return;
-      const note=el('p','这一阶段已用时 18 分钟。建议进入本知识点的检测。');
-      note.id='study-phase-advice';note.className='study-phase-advice';note.setAttribute('role','status');host.after(note);
+      if(!host||requestId!==phaseClockRequest||currentUnitId!==unitId||phaseReminders.has(key))return;
+      try{if(localStorage.getItem(key))return;}catch{}
+      const note=el('p','本阶段的三节课已用约 18 分钟。你可以完成手上的操作，再继续下一步。');
+      note.id='study-phase-advice';note.className='study-phase-advice';note.dataset.key=key;note.dataset.unit=unitId;
+      note.setAttribute('role','status');host.after(note);
+      phaseReminders.add(key);
+      try{localStorage.setItem(key,'1');}catch{}
     },1000*Math.max(0,1080-phase.elapsedSeconds));
   }
   async function openPhaseEffort(stage,next){
@@ -956,7 +978,13 @@
       if(crossing&&!gateEffort(crossing.id,unit.id))return false;
     }
     const pending=stages.reviews.find(s=>s.id===run.pendingConfiguration?.stage);if(pending&&stages.crosses(pending,unit.id)){pendingUnit=unit.id;global.LearnerSetup.open();return false;}const required=stages.reviews.find(s=>s.points.every(id=>state.submittedQuizzes?.includes(id+'-formative'))&&!(run.reviewedStages||[]).includes(s.id)&&stages.crosses(s,unit.id));if(!required)return true;pendingUnit=unit.id;if(!dialog?.open)openReview().catch(()=>{});return false;}
-  function resumeAfterConfiguration(){if(run?.finalReviewAt&&!run.finalSurveyAt&&!run.pendingConfiguration){openSurvey('final');return;}if(!pendingUnit||run?.pendingConfiguration)return;const target=pendingUnit;pendingUnit=null;selectUnit(target);}
+  function resumeAfterConfiguration(stage){
+    if(!run||run.pendingConfiguration)return;
+    if(run.finalReviewAt&&!run.finalSurveyAt){openSurvey('final');return;}
+    const target=pendingUnit||global.StudyStages.reviews.find(r=>r.id===stage)?.next;
+    pendingUnit=null;
+    if(target)selectUnit(target);
+  }
   global.ThreeArmStudyUI=Object.freeze({openFinalFeedback,setRun,openReview,openSurvey,openTasks,openJudgment,openPhaseEffort,updatePhaseClock,recordFollowupFocus,allowsUnit,resumeAfterConfiguration,request,get run(){return run;},get judgmentActive(){return judgmentActive||Boolean(global.RegulationTransferUI?.active||run?.regulationActive);}});
   global.addEventListener('cq:proactive-state',e=>{snapshot=e.detail;if(probePanel)probePanel.hidden=!snapshot.active||snapshot.locked||Boolean(snapshot.check||snapshot.offer||snapshot.prompt||global.TaskSupport?.hasConversation(snapshot)||global.SupportCycleUI?.active(snapshot.supportCycle));if(snapshot.ownerKey!==lastOwner){const changed=Boolean(lastOwner);lastOwner=snapshot.ownerKey;if(changed){dialog?.close();probePanel?.remove();probePanel=null;attempted.clear();seenReviews.clear();for(const k of Object.keys(surveyDrafts))delete surveyDrafts[k];run=null;global.FirstSessionBudget?.update(null);judgmentActive=false;pendingUnit=null;}}install();syncReview();tick();});
   setInterval(tick,5000);
