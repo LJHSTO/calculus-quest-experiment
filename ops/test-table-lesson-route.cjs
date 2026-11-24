@@ -23,6 +23,7 @@ async function main() {
     await next.click();
     await page.locator('[data-knowledge-scene="simulation"]:visible').first().click();
     const slider = page.frameLocator('iframe[data-courseware-frame]').locator('#x-position-slider');
+    await page.locator('iframe[data-courseware-frame][data-interaction-ready="true"]').waitFor();
     await slider.waitFor();
     assert(await next.isDisabled(), '打开课件还没有完成核心操作');
     await page.route('**/api/study/phase-clock',route=>route.fulfill({json:{ok:true,data:{stage:'S2',elapsedSeconds:1081,ended:false}}}));
