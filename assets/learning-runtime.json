@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "fd370d6d751a37b8611d",
+  "version": "5da59e7f9b6baa9d04ca",
   "indexSha256": "ee2d9812938201d077f802f4efc044c4000db28690633907137cdc9436620a2e",
   "scripts": [
     {
@@ -106,7 +106,7 @@
     {
       "tag": "<script src=\"app/main/render-learning.js?v=20260922-slide-deck-v2\"></script>",
       "file": "app/main/render-learning.js",
-      "sha256": "0804aaf08243f36aae9fd832f0fc4104e5969a1e63383b9e2c04c69330f4f305"
+      "sha256": "a1d9e6e1d080a69b0f52f9fc75ef64c5209585663d0bb7c2a11b96402939c0b4"
     },
     {
       "tag": "<script src=\"app/main/recommendations.js?v=20260722-multi-scene-v1\"></script>",
@@ -201,7 +201,7 @@
     {
       "tag": "<script src=\"app/main/workspace-guide.js?v=20261104\"></script>",
       "file": "app/main/workspace-guide.js",
-      "sha256": "e3e83ac80b494ac5882f8d44f1fa6c776a1a7883ab98b54572ab3869e39ce589"
+      "sha256": "fd61d31535dd42497fbc652809c7c2dee42c26ee6634ec3214aaf942c0765bd1"
     },
     {
       "tag": "<script src=\"app/main/learning-workspace.js?v=20261014-workspace-v6\"></script>",
@@ -261,7 +261,7 @@
     {
       "tag": "<script src=\"app/main/three-arm-study.js?v=20261031\"></script>",
       "file": "app/main/three-arm-study.js",
-      "sha256": "2a2594975822ddef35c3251bc315df30ac63f2ca110216304879748d4ea25ddd"
+      "sha256": "888bf6fdb04d7aa8aa7b0df93ec1a205b8ec1903307157491f0b53ecb9584c12"
     },
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r11\"></script>",

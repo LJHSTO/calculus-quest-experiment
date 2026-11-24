@@ -352,6 +352,13 @@ function setupLearningCanvasLayoutSync() {
       player.querySelectorAll("iframe.embed-frame, iframe[data-courseware-frame]")
     ).find((candidate) => candidate.contentWindow === event.source);
     if (!frame) return;
+    if (event.data?.type === "cq:open-courseware-assistant") {
+      if (frame.dataset.studySupport === "agent" && frame.dataset.contextSceneType === "game"
+          && frame.getClientRects().length && getUnit()?.id === frame.dataset.studyPoint) {
+        window.KnowledgeAssistant?.open();
+      }
+      return;
+    }
     if (event.data?.type === "cq:space-alternative") {
       const unitId = getUnit()?.id;
       if (unitId === event.data.unitId && frame.dataset.contextSceneType === "visualization3d" && frame.getClientRects().length) {
@@ -915,7 +922,13 @@ function renderKnowledgeUnit(unit) {
       const node = loader();
       if (node) node.innerHTML = "<p>课件加载失败，请稍后再试。</p>";
     });
-    iframeEl.src = coursewareFrameUrl(`resources/${candidate.root}/${candidate.file}`);
+    const frameUrl = new URL(coursewareFrameUrl(`resources/${candidate.root}/${candidate.file}`), document.baseURI);
+    if ((window.StudyEntry || state.participant?.study?.id) && window.StudyStages?.order.includes(unit.id)) {
+      iframeEl.dataset.studySupport = "agent";
+      iframeEl.dataset.studyPoint = unit.id;
+      frameUrl.searchParams.set("cqStudySupport", "agent");
+    }
+    iframeEl.src = frameUrl.href;
   }
 
   loadKnowledgeAudioMap(unit)

@@ -158,7 +158,7 @@
       const data=await global.ThreeArmStudyUI.request('state');orientation=data.orientation;
       if(required&&orientation?.status==='complete')return true;
     }else if(required&&(seen.has(owner)||read(owner)))return true;
-    const shortTour=(required||previewStudyTour)&&orientation?.version==='three-arm-measures-functions-r39';
+    const shortTour=(required||previewStudyTour)&&orientation?.items?.some(item=>item.id==='operation_check');
     const route=shortTour?tourSteps.filter(([key])=>!['path','assessment'].includes(key)):tourSteps;
     steps=orientation?.items?.length?[...route,['confirm','确认怎样使用知点','选出各情形下可以采取的操作。','#workspace-tools-toggle']]:route;
     const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();if((s?.locked&&!preparing()&&!global.LOCAL_REVIEW)||s?.check||(!preparing()&&global.LearnerSetup?.preparation?.required&&global.LearnerSetup.preparation.stage!=='ready'))return false;

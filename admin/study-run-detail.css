@@ -1,0 +1,12 @@
+.run-summary-grid,.run-lessons{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin:12px 0 18px}
+.run-summary-grid>div,.run-lessons li{border:1px solid #dddedb;padding:10px 12px;border-radius:6px;background:#f8f9f6}
+.run-summary-grid span,.run-lessons span,.run-lessons small,.run-lessons strong,.run-summary-grid strong{display:block}
+.run-summary-grid span,.run-lessons small{color:#50575b;font-size:.86rem}
+.run-summary-grid strong{font-size:1.13rem;color:#234d44;margin-top:4px}
+.run-lessons{list-style:none;padding:0}
+.run-lessons li.lesson-started{border-left:4px solid #437369;background:#eef5f1}
+.run-lessons mark{display:inline-block;background:#e0f0e9;color:#234d44;border-radius:4px;padding:0 4px}
+#study-run-detail .record-tree details{margin-left:.75em}
+.record-tree .record-field{display:flex;gap:8px;flex-wrap:wrap;padding:3px 0;border-bottom:1px solid #f0f0ee}
+.record-tree .record-field b{min-width:8em;color:#384046}
+.record-tree .record-field span{white-space:pre-wrap;word-break:break-word}

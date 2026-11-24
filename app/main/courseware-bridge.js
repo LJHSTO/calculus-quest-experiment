@@ -3,6 +3,33 @@
   window.__calculusQuestContextBridge = true;
 
   const PARENT = window.parent;
+  const studySupport = window.location?.search && new URLSearchParams(window.location.search).get("cqStudySupport") === "agent";
+  if (studySupport) {
+    // The host reveals the iframe after load. Suppress the native controls
+    // during initial layout as well as when an earlier activity is restored.
+    const style = document.createElement("style");
+    style.textContent = '.r10-explanation,button[onclick*="showHint("],#hint-box,#prediction-hint,#hint-container,#hint-display{display:none!important}';
+    document.head.append(style);
+    const useStudyHelp = () => {
+      // Keep the details element in its original slot for old progress fields.
+      for (const example of document.querySelectorAll(".r10-explanation")) {
+        example.replaceChildren();
+        example.hidden = true;
+      }
+      for (const localHint of document.querySelectorAll('button[onclick*="showHint("]')) {
+        const ask = document.createElement("button");
+        ask.type = "button";
+        ask.className = localHint.className;
+        ask.textContent = "向知点提问";
+        ask.addEventListener("click", event => {
+          if (event.isTrusted) post("cq:open-courseware-assistant");
+        });
+        localHint.replaceWith(ask);
+      }
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", useStudyHelp, {once:true});
+    else useStudyHelp();
+  }
   let progressChannel = '';
   let pendingProgress = null;
   function progressFields() {
@@ -19,7 +46,14 @@
     if(saved.custom?.version==='game-ui-r12-v1'&&!window.__cqGameRuntimeReady)return;
     window.__cqRestoringProgress=true;
     try {
-      window.CQCoursewareProgress?.set?.(saved.custom);
+      let activity = saved.custom;
+      if (studySupport && activity?.version === 'game-ui-r12-v1' && Array.isArray(activity.feedback)) {
+        // Two older games saved an optional hint in the same feedback field as
+        // the learner's result. Preserve results and omit only that hint text.
+        activity = {...activity, feedback:activity.feedback.filter(item =>
+          !(item?.id === 'feedback' && /^(?:💡\s*)?提示[：:]/u.test(String(item.text).trim())))};
+      }
+      window.CQCoursewareProgress?.set?.(activity);
       window.CQNativeProgress?.set?.(saved.native);
       const fields=progressFields();
       for(const item of saved.fields.slice(0,100)){

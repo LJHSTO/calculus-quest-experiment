@@ -937,3 +937,14 @@
 .cohort-roster {max-height:340px;overflow:auto;margin-top:8px}
 .cohort-roster th {position:sticky;top:0;background:#f6f5f1}
 .cohort-roster td:first-child {overflow-wrap:anywhere}
+
+.cohort-search {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.cohort-search input {min-width:min(100%,18em);padding:6px 9px}
+.cohort-row-actions {white-space:nowrap}
+.cohort-row-actions button+button {margin-left:6px}
+#study-run-detail {scroll-margin:15px}
+#study-run-detail details {margin:12px 0;border-top:1px solid #dedee3;padding:10px 0}
+#study-run-detail details summary {cursor:pointer;font-weight:600}
+#study-run-detail details td {white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+#study-run-detail details .table-wrap {margin:10px 0;max-height:480px;overflow:auto}
+#study-run-detail details table {min-width:570px}

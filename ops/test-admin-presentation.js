@@ -171,8 +171,16 @@ assert.match(adminHtml, /id="select-all-regrade"/);
 assert.match(adminHtml, /全选全部候选/);
 assert.match(adminHtml, /id="export-regrade-audits-csv"/);
 assert.match(adminHtml, /id="table-regrade-candidates"/);
-assert.match(adminHtml, /admin\/admin\.js\?v=20261106-outcome-r10-v1/);
-assert.match(adminHtml, /admin\/admin\.css\?v=20260918-selected-export-v1/);
+const adminPage = new URL('https://school.example/calculus_quest/admin.html');
+const assets = [...adminHtml.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)]
+  .map(([, src]) => new URL(src, adminPage));
+for (const name of ['admin/admin.js', 'admin/admin.css', 'admin/study-data.js', 'admin/study-selection.js', 'admin/study-run-detail.js']) {
+  const target = new URL(name, adminPage);
+  const matches = assets.filter(url => url.origin === target.origin && url.pathname === target.pathname);
+  assert.equal(matches.length, 1, name + ' must load once from the deployment subpath');
+  assert.match(matches[0].searchParams.get('v') || '', /^[a-z0-9][a-z0-9._-]*$/i, name + ' must have a cache version');
+  assert.ok(fs.statSync(path.join(__dirname, '..', name)).isFile(), name + ' must exist');
+}
 assert.match(adminHtml, /id="proactive-audit-timeline"/);
 assert.match(adminHtml, /id="proactive-audit-detail"/);
 assert.match(adminHtml, /id="proactive-audit-load-all"/);

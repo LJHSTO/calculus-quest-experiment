@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Calculus Quest - 研究数据分析面板</title>
   <script src="lib/chart.umd.min.js?v=4.4.7"></script>
-  <link rel="stylesheet" href="admin/admin.css?v=20261123-cohorts" />
+  <link rel="stylesheet" href="admin/admin.css?v=20261124-study-view" />
+  <link rel="stylesheet" href="admin/study-run-detail.css?v=20261124-study-view" />
+  <link rel="stylesheet" href="admin/study-selection.css?v=20261124-study-view" />
   <link rel="stylesheet" href="admin/announcements.css?v=20260726-announcements-v2" />
   <link rel="stylesheet" href="app/main/platform-theme.css?v=20260909" />
 </head>
@@ -89,21 +91,32 @@
 
     <!-- Tab: Overview -->
     <div id="tab-overview" class="tab-content">
+      <div id="overview-study-roster"></div>
       <section id="study-data-center" class="chart-card" aria-labelledby="cohort-heading">
-        <div class="cohort-heading"><div><h2 id="cohort-heading">实验数据</h2><p>选择人员类别查看进度，按整类或单次学习记录导出。</p></div><button type="button" class="btn btn-outline" data-cohort-refresh>刷新记录</button></div>
+        <div class="cohort-heading"><div><h2 id="cohort-heading">实验数据</h2><p>点击编号查看个人记录，勾选多条学习记录即可比较。</p></div><button type="button" class="btn btn-outline" data-cohort-refresh>刷新记录</button></div>
         <div class="cohort-choices" role="group" aria-label="人员类别">
           <button type="button" data-cohort="team_test" aria-pressed="true">内部测试 <strong>…</strong></button>
           <button type="button" data-cohort="human_pilot" aria-pressed="false">预实验 <strong>…</strong></button>
           <button type="button" data-cohort="formal" aria-pressed="false">正式实验 <strong>…</strong></button>
         </div>
         <p data-cohort-note></p><p data-cohort-health role="status"></p>
-        <div class="cohort-actions">
-          <button type="button" data-cohort-download class="btn btn-primary" disabled>下载本类全部研究数据</button>
-          <button type="button" data-cohort-csv class="btn btn-outline" disabled>下载进度表 CSV</button>
-          <a href="three-arm-admin.html">登记预实验或正式参与者</a>
+        <div class="study-filters">
+          <label>查找学生或场次<input type="search" data-cohort-search placeholder="CQ 编号、轮次或场次" autocomplete="off"></label>
+          <label>组别<select data-arm-filter><option value="">全部组别</option><option>A</option><option>B</option><option>C</option><option value="pending">待分组</option></select></label>
+          <details class="study-export-menu"><summary>导出与登记</summary><div class="cohort-actions">
+            <button type="button" data-cohort-download class="btn btn-outline" disabled>下载本类全部研究数据</button>
+            <button type="button" data-cohort-csv class="btn btn-outline" disabled>下载本类进度表 CSV</button>
+            <a href="three-arm-admin.html">登记预实验或正式参与者</a></div></details>
         </div>
         <p data-cohort-result role="status"></p>
-        <div class="table-wrap cohort-roster"><table><thead><tr><th>参与编号</th><th>来源</th><th>场次</th><th>组别</th><th>进度</th><th>本轮数据</th></tr></thead><tbody></tbody></table></div>
+        <div class="table-wrap cohort-roster"><table><thead><tr><th scope="col"><input type="checkbox" data-cohort-all aria-label="选择当前筛选结果"></th><th>参与编号</th><th>来源</th><th>场次</th><th>组别</th><th>进度</th><th>本轮数据</th></tr></thead><tbody></tbody></table></div>
+        <div class="study-selection-tools">
+          <span data-selection-count role="status">已选 0 条</span>
+          <button type="button" data-selection-locate class="btn btn-sm btn-outline" disabled>查看所选结果</button>
+          <button type="button" data-selection-clear class="btn btn-sm btn-outline" disabled>清空选择</button>
+        </div>
+        <section id="study-selection-summary" aria-label="所选学生汇总" tabindex="-1" hidden></section>
+        <section id="study-run-detail" class="chart-card" aria-label="本轮学习详情" hidden tabindex="-1"></section>
       </section>
       <details id="participant-access" class="chart-card">
         <summary>实验邀请码与账号恢复</summary>
@@ -120,6 +133,7 @@
         <pre id="participant-access-result" role="status"></pre>
         <button class="btn" id="clear-access-result" type="button">清除屏幕上的凭据</button>
       </details>
+      <h2 class="study-school-label">学生站教学概况</h2>
       <div class="metric-row" id="overview-metrics"></div>
       <div class="research-coverage" id="research-coverage"></div>
       <div class="chart-grid overview-grid">
@@ -456,6 +470,8 @@
 
     <!-- Tab: Users -->
     <div id="tab-users" class="tab-content hidden">
+      <div id="users-study-roster"></div>
+      <details id="legacy-student-data" class="chart-card" open><summary>学生站账号与学习数据</summary>
       <div class="user-search">
         <span id="user-total-count" style="font-size:0.85rem;color:var(--muted);align-self:center;"></span>
         <input id="user-search-input" type="text" placeholder="搜索昵称、邮箱或用户 ID..." />
@@ -550,6 +566,7 @@
           </div>
         </div>
       </div>
+      </details>
     </div>
 
     <!-- Tab: Feedback -->
@@ -842,7 +859,7 @@
 <script src="admin/login-credential.js?v=1"></script><script src="admin/csv.js?v=20260718-export-all-v1"></script>
 <script src="admin/presentation.js?v=20260909-analysis-v6"></script>
 <script src="lib/interaction-policy.js?v=20260813-platform-fixes-v1"></script>
-<script src="admin/study-data.js?v=1"></script><script src="admin/admin.js?v=20261123-data"></script>
+<script src="admin/study-selection.js?v=20261124-study-view"></script><script src="admin/study-run-detail.js?v=20261124-study-view"></script><script src="admin/study-data.js?v=20261124-study-view"></script><script src="admin/admin.js?v=20261124-study-view"></script>
 <script src="admin/error-monitoring.js?v=20260921-timeout-visibility-v1"></script>
 <script src="admin/announcements.js?v=20260831-local-admin-bypass-v1"></script>
 </body>

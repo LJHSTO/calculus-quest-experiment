@@ -11,13 +11,19 @@ const fileEnv = fs.existsSync(envPath) ? require('node:util').parseEnv(fs.readFi
 const proxyEnv = Object.fromEntries(['HTTP_PROXY','HTTPS_PROXY','NO_PROXY','NODE_USE_ENV_PROXY']
   .filter(key=>fileEnv[key]!==undefined).map(key=>[key,fileEnv[key]]));
 const build = crypto.createHash('sha256');
-for (const file of ['server.js','db.js','lib/three-arm-study.js','lib/llm.js','lib/agents/grading.js','lib/support-goals.js','assets/learning-runtime.js']) {
+const routeFile = 'data/multi-scene-learning-route.json';
+const chapter = require('../' + routeFile).chapters.find(chapter => chapter.id === 'V14-C1');
+const lessonFiles = chapter.modules.flatMap(module => module.knowledgePoints.flatMap(point => [
+  ...point.resourceCandidates.map(resource => path.join('resources', resource.root, resource.file)),
+  ...point.slide.pages.map(page => page.authoredHtml).filter(Boolean)
+]));
+for (const file of ['server.js','db.js','lib/three-arm-study.js','lib/llm.js','lib/learning-assistant.js','lib/courseware/quiz-scaffolds-r37.js','lib/assistant-prompt-r17.js','lib/agents/grading.js','lib/support-goals.js','lib/support-cycle.js','lib/regulation-transfer-session.js','lib/assisted-game-evidence.js','lib/openmaic-game-evidence.js','app/main/courseware-learning-evidence.js','app/main/courseware-space-status.js','app/main/courseware-task-support.js','app/main/courseware-inline-support.js','resources/open-maic/主动探索证据/free-exploration-runtime.js','lib/study-consent.js','lib/assessments/three-arm-measures-registry.js','lib/assessments/three-arm-measures-r39.js','lib/assessments/three-arm-measures-r40.js','assets/learning-runtime.js','assets/learning-runtime.css',routeFile,...lessonFiles]) {
   build.update(fs.readFileSync(path.join(root,file)));
 }
 for (const key of ['LLM_PROVIDER','OPENAI_COMPATIBLE_MODEL','OPENAI_COMPATIBLE_WIRE_API','LEARNING_ASSISTANT_MODEL','ASSESSMENT_MODEL','COACH_NARRATION_MODEL','GRADING_MODEL','GRADING_CONCURRENCY','LLM_MAX_CONCURRENT','LLM_MAX_PENDING','LLM_QUEUE_TIMEOUT_MS']) {
   build.update(JSON.stringify([key, process.env[key] ?? fileEnv[key] ?? '']));
 }
-const release = process.env.TEAM_TEST_RELEASE || 'r38-' + build.digest('hex').slice(0,10);
+const release = process.env.TEAM_TEST_RELEASE || 'r40-' + build.digest('hex').slice(0,10);
 const ports = { sequence: 8786, jump: 8787 };
 const children = [];
 let stopping = false;

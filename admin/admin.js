@@ -162,6 +162,7 @@ async function checkAuth() {
 }
 
 function showLogin() {
+  window.StudyDataCenter?.reset();
   clearAccessResult();
   document.getElementById("login-gate").classList.remove("hidden");
   document.getElementById("app").classList.add("hidden");
@@ -5145,6 +5146,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     document.querySelectorAll(".tab-content").forEach(c => c.classList.add("hidden"));
     const target = document.getElementById("tab-" + tab.dataset.tab);
     if (target) target.classList.remove("hidden");
+    window.StudyDataCenter?.placeRoster(tab.dataset.tab);
     revealActiveAdminTab(tab);
   });
 });

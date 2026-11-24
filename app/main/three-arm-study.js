@@ -662,10 +662,10 @@
     if(q.exclusiveOptions?.length)field.append(el('p','“'+q.exclusiveOptions.map(value=>q.options[value-1]).join('”“')+'”各自单独选择。'));
   }
 
-  function rating(parent,id,title,answers,choices=null,notApplicable=null){
+  function rating(parent,id,title,answers,choices=null,notApplicable=null,notApplicableValue='na'){
     const field=el('fieldset');field.dataset.studyQuestion=id;field.append(el('legend',title));const row=el('div');row.className='study-rating';
     const options=choices||['1','2','3','4','5'];
-    options.forEach((title,i)=>{const value=i+1;const label=el('label'),input=el('input');input.type='radio';input.required=true;input.name='study-'+id;input.value=String(value);input.checked=Object.hasOwn(answers,id)&&answers[id]===value;input.onchange=()=>answers[id]=value;label.append(input,document.createTextNode(title));row.append(label);});if(notApplicable){const label=el('label'),input=el('input');input.type='radio';input.name='study-'+id;input.value='na';input.checked=answers[id]==='na';input.onchange=()=>answers[id]='na';label.append(input,document.createTextNode(notApplicable));row.append(label);}field.append(row);parent.append(field);
+    options.forEach((title,i)=>{const value=i+1;const label=el('label'),input=el('input');input.type='radio';input.required=true;input.name='study-'+id;input.value=String(value);input.checked=Object.hasOwn(answers,id)&&answers[id]===value;input.onchange=()=>answers[id]=value;label.append(input,document.createTextNode(title));row.append(label);});if(notApplicable){const label=el('label'),input=el('input');input.type='radio';input.name='study-'+id;input.value=notApplicableValue;input.checked=answers[id]===notApplicableValue;input.onchange=()=>answers[id]=notApplicableValue;label.append(input,document.createTextNode(notApplicable));row.append(label);}field.append(row);parent.append(field);
   }
   function textQuestion(parent,q,answers){
     const field=el('fieldset');field.dataset.studyQuestion=q.id;field.className='study-text-question';
@@ -700,7 +700,10 @@
     const d=modal(stage==='baseline'?'学习前问卷':stage==='followup'?'三天后 · 简短随访':'当天结束 · 学习体验');
     if(consent?.receipt){const signed=el('details');signed.append(el('summary','1. 知情同意（已签署，可查看或保存副本）'));renderConsent(signed,consent.receipt.document,consent.receipt);d.append(signed,el('h3','2. 学习前问卷'));}
     if(stage==='baseline'&&run?.previousRunId)d.append(el('p','这是新开始的一轮学习。此前的答题、笔记与设置仍保留在上一轮记录中。'));
-    d.append(el('p',stage==='baseline'?'先回想你用过的 AI，再填写自己的预期和把握程度。最后三题只需选有多大把握；接下来的数学前测才需要解题。':stage==='followup'?'请回想这三天的额外学习，以及今天完成任务的情况。':'请回想今天这次学习，按每题的选项填写。'));
+    const baselineIntro=data.items.some(q=>q.code==='B07')
+      ?'请按现在的经验和想法填写。先回想过去 30 天使用 AI 的情况，再回答独立做题、借助 AI 学习时的把握，以及你对主动帮助的预期。'
+      :'请回想使用 AI 的经历，填写你对帮助的预期，以及独立完成数学任务的把握。';
+    d.append(el('p',stage==='baseline'?baselineIntro:stage==='followup'?'请回想这三天的额外学习，以及今天完成任务的情况。':'请回想今天这次学习，按每题的选项填写。'));
     d.append(el('p','请完成必答题；标注选填的内容可留空。填写会自动保存在当前浏览器，稍后可继续。'));
     let section=null;
     for(const q of data.items){
@@ -708,10 +711,22 @@
       if(q.type==='text'){textQuestion(d,q,answers);continue;}
       if(q.type==='multi_choice'){multiChoice(d,q,answers);continue;}
       const choices=q.type==='choice'?q.options:q.responseLabels||null;
-      rating(d,q.id,q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null);
+      rating(d,q.id,(q.code?q.code+'　':'')+q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null,q.notApplicableValue);
     }
-    const syncConditions=()=>{for(const q of data.items){if(q.showIf){const field=d.querySelector('[data-study-question="'+q.id+'"]');if(field)field.hidden=!(q.showIf.values||[q.showIf.value]).includes(answers[q.showIf.id]);}}};d.addEventListener('change',syncConditions);syncConditions();
-    d.append(button('保存并继续',async()=>{await request('survey',{stage,answers});clearDraft('survey:'+stage);dialog.close();if(stage==='baseline')await global.LearnerSetup.resumePreparation();else await openTasks();}),button('稍后继续',()=>{dialog.close();if(stage==='baseline'&&typeof switchView==='function')switchView('home');}));show();
+    const syncConditions=()=>{
+      for(const q of data.items.filter(q=>q.showIf)){
+        const field=d.querySelector('[data-study-question="'+q.id+'"]');
+        if(!field)continue;
+        const choice=answers[q.showIf.id];
+        field.hidden=!(q.showIf.values||[q.showIf.value]).includes(choice);
+        if(stage==='baseline'&&field.hidden&&choice!==undefined&&answers[q.id]!==undefined){
+          answers[q.id]=undefined;
+          field.querySelectorAll('input').forEach(input=>{input.checked=false;});
+        }
+      }
+    };
+    d.addEventListener('change',syncConditions);syncConditions();
+    d.append(button('保存并继续',async()=>{await request('survey',{stage,answers,instrumentVersion:(stage==='baseline'&&run.teamBaselineInstrumentVersion)||run.instrumentVersion});clearDraft('survey:'+stage);dialog.close();if(stage==='baseline')await global.LearnerSetup.resumePreparation();else await openTasks();}),button('稍后继续',()=>{dialog.close();if(stage==='baseline'&&typeof switchView==='function')switchView('home');}));show();
   }
   async function openTasks(){
     if(global.StudyEntry.arm==='assigned'&&!run){
