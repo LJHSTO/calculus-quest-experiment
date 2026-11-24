@@ -3,6 +3,10 @@
   const stageNames = {baseline:'学习前问卷',final:'当天体验问卷',followup:'随访问卷',pre:'前测',post:'后测',formative:'形成测',retention:'保持测',transfer:'近迁移'};
   const quizStates = {pending_review:'待评分',grading_unavailable:'待人工复核',correct:'答对',incorrect:'答错',partial:'部分得分'};
   const optionNames = {__unknown__:'我不会',__skip__:'暂不作答'};
+  const cycleEnd = {evidence_resolved:'系统根据后续作答撤回邀请',student_declined:'学生选择先自己试',
+    inquiry_postponed:'学生选择稍后再看',student_closed:'学生结束本轮帮助',student_stop:'学生选择停止帮助',
+    independent_check_finished:'独立检查已结束',scene_changed:'学习情境已切换',configuration_changed:'帮助设置已更改',
+    student_or_protocol_disabled:'已停用这项帮助',student_revised_need:'学生更新了求助需求'};
   function el(tag, value) {
     const node = document.createElement(tag);
     if (value !== undefined) node.textContent = value;
@@ -140,35 +144,38 @@
     });
     button.className='record-tree';host.append(button);
   }
-  function overview(host,packet,records,events,visible,cycles,interventions) {
+  function visibilityLabel(evidence) {
+    if(evidence?.status==='exact')return evidence.count+' 次';
+    if(evidence?.status==='at_least')return '至少 '+evidence.count+' 次';
+    return '尚无可核对记录';
+  }
+  function overview(host,packet,records,events,interventions) {
     const t=packet.tables||{},answers=t.quiz_results||[];
+    const course=packet.courseEvidence;
     const metric=el('div');metric.className='run-summary-grid';
     const surveyCount=records.filter(r=>r.kind==='survey').length;
     for(const [label,value] of [['已交实验问卷',t.three_arm_records?surveyCount+' 份':'记录不足'],
       ['数学作答记录',t.quiz_results?answers.length+' 条':'记录不足'],
-      ['知点主动帮助可见记录',visible.size?'已核实 '+visible.size+' 次':'无可见回执'],
+      ['本轮六节课可见帮助',visibilityLabel(course?.visibility)],
       ['知点对话消息',t.learning_assistant_messages?t.learning_assistant_messages.length+' 条':'记录不足']]){
       const tile=el('div');tile.append(el('span',label),el('strong',value));metric.append(tile);
     }
     host.append(metric);
-    const byPoint=new Map(lessons.map(([key])=>[key,{opened:false,attempts:new Set(),seen:0}]));
+    const byPoint=new Map(lessons.map(([key])=>[key,{attempts:new Set(),evidence:course?.lessons[key]}]));
     const point=id=>byPoint.get(String(id||'').replace(/-formative$/,''));
-    for(const {payload} of events){
-      const node=point(payload.unitId||payload.data?.scopeKey||payload.data?.unitId);
-      if(node && ['unit_enter','repeat_unit_enter','scene_entered'].includes(payload.eventType))node.opened=true;
+    for(const r of answers){
+      const node=point(r.unit_id),generation=r.learning_generation??1;
+      if(node&&generation===course?.generation&&r.phase==='formative'&&r.question_id)node.attempts.add(r.question_id);
     }
-    for(const r of answers){const node=point(r.unit_id);if(node&&r.phase==='formative'&&r.question_id)node.attempts.add(r.question_id);}
-    const scopes=new Map((t.proactive_decisions||[]).map(r=>[r.id,r.scope_key||r.unit_id]));
-    for(const {row,cycle} of cycles)if(cycle.inquiry?.exposure?.at)scopes.set(cycle.inquiry.decisionId||'cycle:'+row.id,row.scope);
-    for(const key of visible.keys()){const node=point(scopes.get(key));if(node)node.seen++;}
     host.append(el('h3','六节课的学习记录'));
     const grid=el('ol');grid.className='run-lessons';
     for(const [id,title] of lessons){
-      const l=point(id),item=el('li');if(l.opened||l.attempts.size||l.seen)item.className='lesson-started';
-      const label=l.opened||l.attempts.size||l.seen?'有学习记录':'暂无学习记录';
+      const l=point(id),item=el('li'),started=l.evidence||l.attempts.size;
+      if(started)item.className='lesson-started';
+      const label=started?'有学习记录':'暂无学习记录';
       item.append(el('strong',title),el('small',label));
       if(l.attempts.size)item.append(el('span','形成测已答 '+l.attempts.size+' 题'));
-      if(l.seen)item.append(el('mark','帮助可见 '+l.seen+' 次'));
+      if(l.evidence?.seen)item.append(el('mark','帮助可见 '+visibilityLabel(l.evidence)));
       grid.append(item);
     }
     host.append(grid);
@@ -188,8 +195,13 @@
     }
     for(const {payload,row} of events)if(payload.eventType==='proactive_surface_visible'&&[true,1].includes(payload.data?.qualifiedVisible))
       log(row.created_at,'帮助达到可见标准',payload.data.exposureKind==='offer'?'邀请':'提示正文');
+    for(const {payload,row} of events){
+      const reason=payload.data?.reason;
+      if(payload.eventType==='support_cycle_inquiry_retracted')log(row.created_at,'系统撤回邀请',cycleEnd[reason]||reason);
+      if(payload.eventType==='support_cycle_inquiry_exposed')log(row.created_at,'求助邀请达到可见标准',payload.unitId);
+    }
     timeline.sort((a,b)=>Date.parse(a[0])-Date.parse(b[0]));
-    section(host,'学习时间线',['时间','事件','内容'],timeline.map(([at,title,msg])=>[time(at),title,msg]),'尚无带时间的过程记录。');
+    section(host,'学习时间线 · 含历次学习记录',['时间','事件','内容'],timeline.map(([at,title,msg])=>[time(at),title,msg]),'尚无带时间的过程记录。');
   }
   function render(host,packet,protocol) {
     const t=packet.tables||{}, records=t.three_arm_records||[];
@@ -242,7 +254,7 @@
       if(!visible.has(d.decisionId))visible.set(d.decisionId,new Set());
       visible.get(d.decisionId).add(kind==='offer'?'邀请可见':'直接提示可见');
     }
-    overview(summary,packet,records,events,visible,cycles,intervention);
+    overview(summary,packet,records,events,intervention);
     const decisions=(t.proactive_decisions||[]).map(r=>{
       const offer=intervention.get(r.id),surface=parse(offer?.presentation), receipt=visible.get(r.id);
       return [time(r.created_at),r.scope_key||r.unit_id,
@@ -253,8 +265,9 @@
     section(host,'知点介入与静默决策',['时间','知识点','动作','系统决定','实际可见','学生回应','提示或依据'],decisions,'这轮尚无保存的系统介入决策。');
     const initiation={agent_initiated_confirmation:'知点先询问',student_confirmed_need:'学生先申请'};
     const cycleRows=cycles.map(({row,cycle})=>[time(row.created_at),row.scope,initiation[cycle.initiation]||cycle.initiation,
-      cycle.inquiry?.text||'—',cycle.inquiry?.exposure?.at?time(cycle.inquiry.exposure.at):'无邀请可见回执',cycle.inquiry?.response||'—']);
-    section(host,'求助与支架轮次',['开始时间','知识点','发起方式','困难线索','邀请可见时间','已保存的回应'],cycleRows,'这轮尚无求助或支架轮次记录。');
+      cycle.inquiry?.text||'—',cycle.inquiry?.exposure?.at?time(cycle.inquiry.exposure.at):'无邀请可见回执',
+      cycle.inquiry?.response||'—',cycleEnd[cycle.closeReason]||cycle.closeReason||'—']);
+    section(host,'求助与支架轮次',['开始时间','知识点','发起方式','困难线索','邀请可见时间','已保存的回应','本轮结束原因'],cycleRows,'这轮尚无求助或支架轮次记录。');
     const chats=(t.learning_assistant_messages||[]).map(r=>[time(r.created_at),r.unit_id,{user:'学生',assistant:'知点'}[r.role]||r.role,r.content||r.message]);
     section(host,'与知点的对话',['时间','知识点','发言人','内容'],chats,'这轮尚无对话记录。');
     const taskRows=[];

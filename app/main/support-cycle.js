@@ -163,6 +163,11 @@
     sync(next);const root=el("section");root.className="support-cycle";
     if(!next.researchControls?.enabled||next.unitType!=="knowledge"||next.locked||next.check||next.taskReady===false)return root;
     const c=next.supportCycle;
+    if(active(c)&&c.sceneType&&c.sceneType!==(next.sceneType||'slide')&&c.status!=='awaiting_check'){
+      const origin=c.sceneType==='slide'?'讲解':knowledgeSceneDisplayLabel(c.sceneType);
+      const source=el('small',`这轮帮助来自刚才的${origin}。`);
+      source.className='support-action-hint';root.append(source);
+    }
     if(c?.status==="awaiting_confirmation"){
       if(deferInquiry(c))return root;
       presentedInquiries.add(c.id);

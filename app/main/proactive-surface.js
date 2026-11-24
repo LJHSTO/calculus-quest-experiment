@@ -197,7 +197,7 @@
     if (!host) {stopExposure(); if(shell) shell.hidden = true; return;}
     toolbar.hidden = false;
     syncToolbarSettings(next);
-    if(!next.offer&&!next.prompt&&!next.check&&!next.feedback&&!next.muted&&!global.SupportCycleUI?.active(next.supportCycle)&&!global.SupportCycleUI?.manualOpen(next)&&!global.TaskSupport?.hasConversation(next)){if(shell)shell.hidden=true;return;}
+    if(!next.offer&&!next.prompt&&!next.returnScene&&!next.check&&!next.feedback&&!next.muted&&!global.SupportCycleUI?.active(next.supportCycle)&&!global.SupportCycleUI?.manualOpen(next)&&!global.TaskSupport?.hasConversation(next)){if(shell)shell.hidden=true;return;}
     const owns = next.researchControls?.enabled || next.view.placement === "inline" || next.view.modality !== "tip"
       || (next.view.format||"plain")!=="plain" || ["A1","A4"].includes(next.offer?.authority?.level);
     if (!owns) {stopExposure(); if(shell) shell.hidden = true; return;}
@@ -209,7 +209,7 @@
     const moved = shell.parentNode !== host;
     if (moved) host.prepend(shell);
     shell.hidden = false; shell.dataset.placement = next.view.placement; shell.dataset.modality = next.view.modality;
-    const key = JSON.stringify([next.scopeKey,next.sceneType,next.reply,next.taskError,global.TaskSupport?.conversationRevision, next.view, next.offer, next.check, next.checkSelection, next.prompt, next.feedback, next.busy, next.muted, next.policyState?.lifecycle,next.supportCycle,next.supportBusy,next.pilotRevision,global.SupportCycleUI?.deferInquiry(next.supportCycle),global.SupportCycleUI?.manualOpen(next)]);
+    const key = JSON.stringify([next.scopeKey,next.sceneType,next.reply,next.taskError,global.TaskSupport?.conversationRevision, next.view, next.offer, next.returnScene, next.check, next.checkSelection, next.prompt, next.feedback, next.busy, next.muted, next.policyState?.lifecycle,next.supportCycle,next.supportBusy,next.pilotRevision,global.SupportCycleUI?.deferInquiry(next.supportCycle),global.SupportCycleUI?.manualOpen(next)]);
     if (key === renderKey && !moved) {observeOffer(next); return;}
     if (busy) return;
     renderKey = key;
@@ -242,7 +242,7 @@
     content.append(global.KnowledgeAssistant.createSupportContent()); shell.append(content);
     global.TaskSupport?.appendConversation(content,next);
     const history=content.querySelector('.task-conversation-scroll');if(history){history.dataset.replyId=replyId;requestAnimationFrame(()=>{if(!history.isConnected)return;history.scrollTop=newReply?0:historyTop;});}
-    if (!next.offer && !next.prompt && !next.check && !next.feedback && !global.TaskSupport?.hasConversation(next) && !global.SupportCycleUI?.active(next.supportCycle) && next.view.modality === "tip") {
+    if (!next.offer && !next.prompt && !next.returnScene && !next.check && !next.feedback && !global.TaskSupport?.hasConversation(next) && !global.SupportCycleUI?.active(next.supportCycle) && next.view.modality === "tip") {
       shell.append(node("p", "support-quiet-state", "你可以继续独立探索。出现值得关注的学习证据时，知点才会提出建议。"));
     }
     // Supplements are explicitly learner-requested, never claimed to be the

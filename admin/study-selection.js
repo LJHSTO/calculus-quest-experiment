@@ -14,10 +14,7 @@
   ];
   const countKnown = (n) => Number.isFinite(n) && n >= 0;
   const groupLabel = (arm) => ({A:'A 组',B:'B 组',C:'C 组',pending:'待分组',control:'固定配置',configurable:'自主配置'}[arm] || arm || '待分组');
-  const visible = r => {
-    const a = r.activity;
-    return countKnown(a?.visibleInvites) && countKnown(a?.directHints) ? a.visibleInvites + a.directHints : null;
-  };
+  const receiptCount = (count, partial) => countKnown(count) ? (partial?'至少 ':'')+count+' 次' : '—';
   function proportion(n, d) { return d ? Math.round(n * 100 / d) + '%' : '—'; }
   function card(grid, label, value, note, accent) {
     const node = element('div', undefined, 'study-metric' + (accent ? ' featured' : ''));
@@ -49,16 +46,16 @@
   function render(host, data, onInspect) {
     host.replaceChildren();
     const people = data.participants, enrolled = people.filter(r=>r.type!=='registration');
-    const measured = enrolled.filter(r=>visible(r)!==null);
-    const seen = measured.filter(r=>visible(r)>0);
+    const coverage=data.visibility;
     const names = {team_test:'内部测试',human_pilot:'预实验',formal:'正式实验'};
     host.append(element('h3','所选记录汇总'),element('p',names[data.cohort]+' · 按学习轮次统计','study-scope'));
     const metrics=element('div',undefined,'study-metrics');
     card(metrics,'已入组',enrolled.length+' 轮','另有 '+(people.length-enrolled.length)+' 条待入组记录');
-    card(metrics,'实际出现过知点',seen.length+' / '+measured.length,'可核对轮次中占 '+proportion(seen.length,measured.length),true);
-    card(metrics,'可见帮助次数',measured.length?String(measured.reduce((n,r)=>n+visible(r),0)):'—',
-      '可见邀请与直接提示按次合计');
-    card(metrics,'有记录且零次',String(measured.length-seen.length),'另有 '+(enrolled.length-measured.length)+' 轮缺少可核对数据');
+    card(metrics,'实际出现过知点',coverage.observed?coverage.seenStudents+' / '+coverage.observed:'—',
+      coverage.observed?'能判断是否出现的轮次中占 '+proportion(coverage.seenStudents,coverage.observed):'尚无可判断的轮次',true);
+    card(metrics,'可见帮助次数',receiptCount(coverage.visibleTotal,coverage.partial>0),
+      '已核对 '+coverage.observed+' 轮，其中 '+coverage.partial+' 轮仅能确认部分次数');
+    card(metrics,'有记录且零次',coverage.observed?coverage.zero+' 轮':'—','另有 '+coverage.unknown+' 轮尚不能判断是否出现');
     host.append(metrics);
     const grid=element('div',undefined,'study-plots');host.append(grid);
     const progress=panel(grid,'任务完成情况');
@@ -72,15 +69,16 @@
     const metricsBySource=[['opportunities','系统发出帮助机会'],['visibleInvites','邀请实际可见'],['directHints','直接提示实际可见'],['ownChats','学生先发起对话'],['ownNeeds','学生先申请支架']];
     const counts=metricsBySource.map(([key,label])=>{
       const known=enrolled.filter(r=>countKnown(r.activity?.[key]));
-      return {label,n:known.length,sum:known.reduce((v,r)=>v+r.activity[key],0)};
+      const partial=['visibleInvites','directHints'].includes(key)&&known.some(r=>r.visibility.status==='at_least');
+      return {label,n:known.length,partial,sum:known.reduce((v,r)=>v+r.activity[key],0)};
     });
     const ceiling=Math.max(1,...counts.map(c=>c.sum));
-    counts.forEach((c,i)=>bar(exposure,c.label,c.sum,ceiling,c.n?c.sum+' 次 · '+c.n+' 轮有记录':'无可核对记录',i>=3));
+    counts.forEach((c,i)=>bar(exposure,c.label,c.sum,ceiling,c.n?receiptCount(c.sum,c.partial)+' · '+c.n+' 轮有记录':'无可核对记录',i>=3));
     exposure.append(element('small','各行分别统计。接受邀请后展开正文沿用同一次帮助。'));
     const byArm=panel(grid,'各组遇到主动帮助的情况');
-    for(const arm of [...new Set(enrolled.map(r=>r.arm || 'pending'))].sort()){
-      const group=enrolled.filter(r=>(r.arm||'pending')===arm), ok=group.filter(r=>visible(r)!==null), yes=ok.filter(r=>visible(r)>0);
-      bar(byArm,groupLabel(arm)+' · '+group.length+' 轮',yes.length,ok.length,ok.length?yes.length+' / '+ok.length+' 轮遇到':'无可核对记录');
+    for(const g of data.groups.filter(g=>g.study+g.pilot>0).sort((a,b)=>a.arm.localeCompare(b.arm))){
+      const detail=g.observed?g.seenStudents+' / '+g.observed+' 轮遇到':'无可核对记录';
+      bar(byArm,groupLabel(g.arm)+' · '+(g.study+g.pilot)+' 轮',g.seenStudents,g.observed,detail+(g.unknown?' · '+g.unknown+' 轮待核对':''));
     }
     if (!enrolled.length) byArm.append(element('p','所选记录尚未入组。'));
     const scores=panel(grid,'已定分的学习结果');
@@ -111,8 +109,7 @@
     for(const r of people){
       const tr=element('tr'),who=element('th');who.scope='row';
       const open=element('button',r.participant,'study-person-link');open.type='button';open.onclick=()=>onInspect(r);who.append(open);tr.append(who);
-      const n=visible(r);
-      for(const v of [groupLabel(r.arm),r.stage,countKnown(r.activity?.lessonCount)?r.activity.lessonCount+' / 6':'—',n===null?'—':n+' 次',
+      for(const v of [groupLabel(r.arm),r.stage,countKnown(r.activity?.lessonCount)?r.activity.lessonCount+' / 6':'—',receiptCount(r.visibility.count,r.visibility.status==='at_least'),
           scoreLabel(r.scores?.pre),scoreLabel(r.scores?.post),scoreLabel(r.scores?.regulation)]) tr.append(element('td',v));
       tbody.append(tr);
     }

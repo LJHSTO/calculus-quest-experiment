@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "5da59e7f9b6baa9d04ca",
+  "version": "52a593a8a259476a12f3",
   "indexSha256": "ee2d9812938201d077f802f4efc044c4000db28690633907137cdc9436620a2e",
   "scripts": [
     {
@@ -191,7 +191,7 @@
     {
       "tag": "<script src=\"app/main/knowledge-assistant.js?v=20261014-visible-v1\"></script>",
       "file": "app/main/knowledge-assistant.js",
-      "sha256": "0a43d7f61e276d4f90d4f6a20e5e92dcb3101ec80b4890b72d67364ac4e7ce95"
+      "sha256": "ab7b4559821a9408a03f1e1cb782c7c78fac18492f71f35ea5ac261890eab7f5"
     },
     {
       "tag": "<script src=\"app/main/openmaic-slide.js?v=20260909-loading-v2\"></script>",
@@ -231,7 +231,7 @@
     {
       "tag": "<script src=\"app/main/support-cycle.js?v=20261021-multi-goal\"></script>",
       "file": "app/main/support-cycle.js",
-      "sha256": "e449be7c574cd83eeb7ed76fe5c377e5dc54456cf758f9cd1028d9ab19ffac14"
+      "sha256": "02f70c13e6eec05da11e2ddf870f76db95cda232645c1ab801ded27fa2e4a107"
     },
     {
       "tag": "<script src=\"app/shared/learner-preferences.js?v=20261024\"></script>",
@@ -276,12 +276,12 @@
     {
       "tag": "<script src=\"app/main/task-support.js?v=20261018-task-support\"></script>",
       "file": "app/main/task-support.js",
-      "sha256": "ab38dc86d63a540b9fca98bebc8438bef1d84ca9f7282e94a7198fab45567c1e"
+      "sha256": "94757203f725a761192cde567fd7a1c400e88d5836fcfd19f72ee4c9093c17bc"
     },
     {
       "tag": "<script src=\"app/main/proactive-surface.js?v=20261018-task-support\"></script>",
       "file": "app/main/proactive-surface.js",
-      "sha256": "314242f62bf8a30ca356292eb1af4e48a2e6b76eaa394c9af1a22bd0c84a8e9c"
+      "sha256": "a4f3031bcdafcf745a98d2fa07cbd36499693b03671487df5259907c5188d125"
     },
     {
       "tag": "<script src=\"app/main/proactive-hud.js?v=20261017-comfort-v1\"></script>",

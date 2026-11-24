@@ -214,6 +214,10 @@
       ? proactiveDecision : null;
     const observation = proactiveStudy.observation?.scopeKey === proactiveScopeKey(meta)
       ? proactiveStudy.observation : null;
+    const sceneBound=proactiveDecision?.serverIssued?proactiveDecision:pendingProactivePrompt;
+    const returnScene=eligible&&meta.unitType==='knowledge'&&!global.FirstSessionBudget?.closed
+      &&sceneBound?.unitId===meta.unitId&&sceneBound.sceneType&&sceneBound.sceneType!==(meta.sceneType||'slide')
+      ?sceneBound.sceneType:'';
     return {
       scopeKey: proactiveScopeKey(meta), unitId: meta.unitId, unitLabel: meta.unitLabel,
       unitType: meta.unitType, chapterId: meta.chapterId, sceneType: meta.sceneType,
@@ -237,11 +241,12 @@
       assignment: proactiveStudy.assignment || null,
       researchControls: proactiveStudy.researchControls || null,
       agentRuntime: eligible ? proactiveStudy.agentRuntime || null : null,
-      supportCycle: eligible && !global.FirstSessionBudget?.closed ? (proactiveStudy.supportCycles||[]).find(c=>c.scope===proactiveScopeKey(meta)&&(!c.sceneType||c.sceneType===(meta.sceneType||'slide')||c.status==='awaiting_check')) || null : null,
+      supportCycle: eligible && meta.unitType==='knowledge' && !global.FirstSessionBudget?.closed ? (proactiveStudy.supportCycles||[]).find(c=>c.scope===proactiveScopeKey(meta)) || null : null,
       supportBusy: Boolean(global.SupportCycleUI?.busy),
       pilotRevision: global.PilotStudyUI?.revision || 0,
       policyState: proactiveScopeState(meta), observation,
       offer: offer ? { ...offer } : null,
+      returnScene,
       check: eligible && !global.FirstSessionBudget?.closed ? proactiveVerificationCheck(meta) : null,
       checkSelection: eligible ? proactiveCheckSelection : "",
       prompt: eligible && usableProactivePrompt(pendingProactivePrompt, meta)
@@ -912,6 +917,20 @@ const proactiveJustificationDrafts = new Map();
     );
   }
 
+  function mergeSupportCycles(incoming,known=proactiveStudy.supportCycles||[]) {
+    if(!Array.isArray(incoming))return known;
+    const byId=new Map(known.map(c=>[c.id,c]));
+    const merged=incoming.map(c=>{
+      const previous=byId.get(c.id);
+      byId.delete(c.id);
+      return previous?.revision>c.revision?previous:c;
+    });
+    merged.push(...byId.values());
+    merged.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    const protectedCheck=merged.some(c=>c.status==='awaiting_check');
+    return merged.slice(0,60).map(c=>protectedCheck&&c.content?{...c,content:null}:c);
+  }
+
   function applyProactiveStudy(data = {}, meta = courseMeta()) {
     // A slow status refresh must not roll back a newer check or acceptance.
     const latestState = incoming => {
@@ -931,6 +950,7 @@ const proactiveJustificationDrafts = new Map();
     proactiveStudy = {
       ...proactiveStudy,
       ...data,
+      supportCycles:data.agentAssistanceBlocked?[]:mergeSupportCycles(data.supportCycles),
       loaded: true,
       managed: data.managed !== false && meta.chapterId === String(
         data.chapterId || proactiveStudy.chapterId || PROACTIVE_STUDY_CHAPTER_ID
@@ -2768,6 +2788,7 @@ const proactiveJustificationDrafts = new Map();
     return Boolean(
       suggestion
       && suggestion.unitId === meta.unitId
+      && (!suggestion.sceneType||suggestion.sceneType===(meta.sceneType||'slide'))
       && meta.supported
       && meta.taskReady !== false
       && isSignedInNow()
@@ -3315,6 +3336,7 @@ const proactiveJustificationDrafts = new Map();
       queueProactiveResolution(presented, "ignored");
     }
     clearProactivePresentation();
+    if(proactiveStudyManaged(courseMeta())&&!presented?.decisionId)return false;
     track("knowledge_proactive_suggestion_ignored", {
       suggestionId: presented?.id || resolution.id || "",
       decisionId: presented?.decisionId || "",
@@ -3397,8 +3419,7 @@ const proactiveJustificationDrafts = new Map();
       || global.SupportCycleUI?.interactionBusy
     ) return false;
     if (proactiveCandidateId === candidate.id && (proactiveDecision || proactiveDecisionRequest)) return true;
-    if (proactiveDecision?.serverIssued && proactiveDecision.unitId===meta.unitId
-      && (!proactiveDecision.sceneType || proactiveDecision.sceneType===(meta.sceneType||'slide'))) return true;
+    if (proactiveDecision?.serverIssued && proactiveDecision.unitId===meta.unitId) return true;
     proactiveDecisionRequest?.abort();
     const controller = new AbortController();
     proactiveDecisionRequest = controller;
@@ -3625,11 +3646,10 @@ const proactiveJustificationDrafts = new Map();
     const pendingBoundaryCandidate = proactiveBoundaryCandidate(signal, meta);
     proactiveCoach.consume(signal);
     const resolution = proactiveCoach.takeResolution?.();
-    if (resolution?.resolution === "ignore") {
+    if (resolution?.resolution === "ignore" && (!proactiveStudyManaged(meta)||presented?.decisionId)) {
       // Continuing a courseware operation is not declining an on-screen offer.
       // Context changes and explicit dismissals still end it through their own paths.
-      if(presented?.serverIssued && presented.unitId===meta.unitId
-        && (!presented.sceneType || presented.sceneType===(meta.sceneType||'slide'))){
+      if(presented?.serverIssued && presented.unitId===meta.unitId){
         renderProactiveSuggestion();return;
       }
       if (presented?.serverIssued) {
@@ -6360,12 +6380,13 @@ const proactiveJustificationDrafts = new Map();
 
     if (sceneChanged) {
       cancelResponse('scene_changed');
-      if (proactiveDecision) ignoreProactiveSuggestion("scene-change");
       proactiveDecisionRequest?.abort();
       proactiveDecisionRequest = null;
-      proactiveDecision = null;
-      proactiveCandidateId = "";
-      pendingProactivePrompt = null;
+      if(!proactiveDecision?.serverIssued||meta.unitType!=='knowledge'){
+        if(proactiveDecision)ignoreProactiveSuggestion('scene-change');
+        proactiveDecision=null;proactiveCandidateId='';
+      }
+      if(meta.unitType!=='knowledge'||!pendingProactivePrompt?.interventionId)pendingProactivePrompt = null;
       if (pendingGeneratedDraft && els.input.value === pendingGeneratedDraft) {
         els.input.value = "";
         pendingAssistantIntent = "";
@@ -6721,8 +6742,7 @@ const proactiveJustificationDrafts = new Map();
       if(owner!==state.authToken)throw new Error("登录账号已变化。");
       if(s.generation!==designSpaceSnapshot().generation)throw new Error("学习轮次已变化，请重新读取。");
       if(!response.ok||!result.ok)throw new Error(result.message||"本次操作未保存，请重试。");
-      const known=new Map((proactiveStudy.supportCycles||[]).map(c=>[c.id,c]));
-      proactiveStudy.supportCycles=result.data.cycles.map(c=>known.get(c.id)?.revision>c.revision?known.get(c.id):c);
+      proactiveStudy.supportCycles=mergeSupportCycles(result.data.cycles);
       if(["report","start_check"].includes(action.action)){proactiveDecision=null;pendingProactivePrompt=null;}
       render();scheduleDesignSpaceSync();return result.data;
     },
@@ -6786,6 +6806,18 @@ const proactiveJustificationDrafts = new Map();
       const fragment = document.createDocumentFragment();
       if (!snapshot.signedIn || snapshot.locked || !snapshot.active) return fragment;
       if (snapshot.check) {fragment.appendChild(proactiveVerificationNode(snapshot.check));if(snapshot.feedback?.tone==='error')fragment.appendChild(proactiveCheckFeedbackNode(snapshot.feedback));return fragment;}
+      if(snapshot.returnScene&&!global.SupportCycleUI?.active(snapshot.supportCycle)){
+        const scene=snapshot.returnScene;
+        const back=document.createElement('button');back.type='button';
+        back.textContent=`回到${scene==='slide'?'讲解':'「'+knowledgeSceneDisplayLabel(scene)+'」'}继续这轮帮助`;
+        back.onclick=()=>{
+          const current=designSpaceSnapshot();
+          if(current.unitId!==snapshot.unitId||current.ownerKey!==snapshot.ownerKey||current.returnScene!==scene)return;
+          if(scene==='slide')global.LearningWorkspace?.showLecture();
+          else{setKnowledgeSceneType(snapshot.unitId,scene);global.LearningWorkspace?.showInteractive();}
+        };
+        fragment.append(back);
+      }
       if(snapshot.muted){
         const notice=document.createElement('div');notice.className='support-quiet-state';notice.append('本知识点的主动提醒已关闭，仍可自己提问。');
         const restore=document.createElement('button');restore.type='button';restore.textContent='恢复本知识点提醒';restore.disabled=snapshot.busy;restore.onclick=()=>updateProactiveScopePreference('standard');notice.append(restore);fragment.append(notice);

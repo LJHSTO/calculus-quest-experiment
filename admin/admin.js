@@ -168,6 +168,11 @@ function showLogin() {
   document.getElementById("app").classList.add("hidden");
 }
 
+function openLinkedUserTab() {
+  if (window.location.hash === "#users" && hasAdminAccess()) document.querySelector('.tab[data-tab="users"]')?.click();
+}
+window.addEventListener("hashchange", openLinkedUserTab);
+
 function showApp() {
   document.getElementById("login-gate").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
@@ -175,6 +180,7 @@ function showApp() {
   // Initial load — no debounce, but abort any stale requests
   if (loadController) loadController.abort();
   loadController = new AbortController();
+  openLinkedUserTab();
   loadAll(loadController.signal);
   window.StudyDataCenter?.refresh();
   window.CQAnnouncementAdmin?.load();

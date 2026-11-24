@@ -44,6 +44,9 @@ try{
  assert.equal(get('CQ-WITHDRAWN').counts,null);assert.equal(get('CQ-FORMAL'),undefined);
  assert.equal(get('CQ-OLD').counts.visibleInvites,null);assert.equal(get('CQ-0').counts.visibleInvites,0);
  assert.throws(()=>frequencies({sources,page:-1}),e=>e.status===400);
- db.exec('DROP TABLE events');assert.equal(get('CQ-USE').counts.visibleInvites,null);
+ // A stored cycle receipt remains valid when the event stream cannot support exact totals.
+ db.exec('DROP TABLE events');assert.equal(get('CQ-USE').counts.visibleInvites,1);
+ assert.deepEqual(get('CQ-USE').visibility,{status:'at_least',count:1,seen:true});
+ assert.deepEqual(get('CQ-0').visibility,{status:'unknown',count:null,seen:null});
  console.log('PASS team invitation frequency: course evidence, exclusions, distinct receipts, generations, missing instrumentation, entry states, and cohort isolation');
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

@@ -17,7 +17,7 @@ function coreFunction(name) {
 function harness(store, user = 'study-synthetic-a', generation = 1, study = true) {
   const shellClasses = new Set();
   const writes = [], events = [], node = () => ({ hidden: false, value: 0, textContent: '',
-    querySelector() { return {}; }, setAttribute() {}, before() {}, prepend() {},
+    querySelector() { return {}; }, setAttribute() {}, before() {}, prepend() {}, remove() {},
     classList: { contains() { return false; } }, clientWidth: 1200 });
   const nodes = new Map(), shell = { dataset: {}, querySelectorAll() { return []; },
     querySelector(selector) { if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector); },
@@ -28,7 +28,7 @@ function harness(store, user = 'study-synthetic-a', generation = 1, study = true
   const context = vm.createContext({ state, shell, currentUnitId: 'GH-01-K01', currentChapterId: 'V14-C1', currentView: 'learn',
     learningSnapshotReady: false, learningSnapshotGeneration: 0, learningSnapshotRevision: 0,
     learningSurfaceRestore: null, logoutGeneration: 0, lastSnapshotJson: '',
-    lastUnitId: '', lastScene: '', lastSurfaceOwner: '', canvasMode: 'slide', toolsCollapsed: true,
+    lastUnitId: '', lastScene: '', lastSurfaceOwner: '', cursorRestoredFor: '', lectureReadiness: () => ({ready: true}), canvasMode: 'slide', toolsCollapsed: true,
     focusRestore: null, compactLecturePrepared: false, document: { querySelector: () => shell },
     location: { search: study ? '?study=A' : '' }, AbortSignal, Set, Map, console,
     global: { innerHeight: 1000, StudyEntry: study ? { arm: 'A' } : null,
@@ -103,7 +103,7 @@ async function main() {
   assert.equal(store.current('study-synthetic-a', 'GH-01-K01', 1).id, cycle.id);
   assert.equal(store.current('study-synthetic-a', 'GH-01-K01', 1).status, 'engaged', '恢复及早期 snapshot 不得关闭同一支架');
   h.run('setCanvasMode("slide")');
-  assert.equal(store.current('study-synthetic-a', 'GH-01-K01', 1).closeReason, 'scene_changed', '真实主动切讲解仍结束旧 game 支架');
+  assert.equal(store.current('study-synthetic-a', 'GH-01-K01', 1).status, 'engaged', '同一知识点切换讲解时保留已接受的帮助');
   h.run('sync()');
   assert.equal(h.context.shell.dataset.classroomSurface, 'slide', '一次恢复不能覆盖后续用户明确切换');
 
@@ -120,7 +120,7 @@ async function main() {
   const scene = harness(store, 'study-scene'); await scene.hydrate(snapshot()); scene.run('sync()');
   scene.run('setKnowledgeSceneType("GH-01-K01", "simulation"); sync()');
   assert.equal(scene.context.shell.dataset.classroomSurface, 'interactive');
-  assert.equal(store.current('study-scene', 'GH-01-K01', 1).closeReason, 'scene_changed', '真实换互动场景仍结束旧 game 支架');
+  assert.equal(store.current('study-scene', 'GH-01-K01', 1).status, 'engaged', '同一知识点切换互动视图时保留已接受的帮助');
 
   for (const mutation of [
     x => { x.currentUnitId = 'GH-01-K02'; },
