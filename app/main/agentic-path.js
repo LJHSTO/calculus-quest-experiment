@@ -2020,6 +2020,21 @@ function agenticGuardNavigation(targetUnitId, { allowPrevious = false, silent = 
     return false;
   }
   if(typeof window!=='undefined'&&window.OperationGuide?.canPreview(target))return true;
+  const stages=globalThis.StudyStages;
+  if (globalThis.StudyEntry && stages?.followsTableCore?.(target.id)
+    && window.LearningWorkspace?.hasCommonTableTask?.(getUnit('GH-02-K01'))
+    && !(state.submittedQuizzes || []).includes(stages.tableCheckUnit)) {
+    if (!silent) {
+      const dock=document.querySelector('#learning-action-dock');
+      if (dock && !dock.querySelector('[data-table-core-notice]')) {
+        const note=document.createElement('span');
+        note.dataset.tableCoreNotice=''; note.setAttribute('role','status');
+        note.textContent='先完成第四课的读表检测，再进入这节课。';
+        dock.prepend(note);
+      }
+    }
+    return false;
+  }
   const current = getUnit(currentUnitId);
   const path = ensureAgenticPath();
 

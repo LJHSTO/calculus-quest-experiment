@@ -1,10 +1,13 @@
 // Quiz answer handling, review, scoring, and quiz navigation.
+function assessmentFigureUrl(figure) {
+  return /^[a-f0-9]{64}$/.test(figure.sha256 || '') ? figure.src + '?v=' + figure.sha256 : figure.src;
+}
 function renderAssessmentFigure(figure = {}) {
   if (!figure || !/^assets\/assessment\/functions-limits-(?:r(?:11|13)\/[a-z0-9-]+\.svg|r(?:34|37)\/[a-z0-9-]+\.(?:png|svg))$/.test(String(figure.src || ''))) return '';
   const width = Math.max(100, Math.min(1600, Number(figure.width) || 640));
   const height = Math.max(80, Math.min(1200, Number(figure.height) || 360));
   const alt = String(figure.alt || '题目图示').slice(0, 2400);
-  return `<figure class="assessment-figure"><img src="${escapeHtml(figure.src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" decoding="async">${figure.caption ? `<figcaption>${escapeHtml(String(figure.caption).slice(0, 1200))}</figcaption>` : ''}</figure>`;
+  return `<figure class="assessment-figure"><img src="${escapeHtml(assessmentFigureUrl(figure))}" alt="${escapeHtml(alt)}" width="${width}" height="${height}" decoding="async">${figure.caption ? `<figcaption>${escapeHtml(String(figure.caption).slice(0, 1200))}</figcaption>` : ''}</figure>`;
 }
 
 function quizResponseIsOmitted(response) {
@@ -248,13 +251,16 @@ function renderQuestionReview({ question, result, index, unit }) {
     `;
   }
 
+  if (quizReviewIsPending(result) || quizAiReviewFailed(result)) {
+    return '<div class="question-review pending" data-question-review>回答已保存，等待评分。</div>';
+  }
   const correct = result.isCorrect === true;
   const correctAnswer = result.answer ?? question.answer ?? [];
   const analysis = questionReviewAnalysis(question, result);
   return `
     <div class="question-review ${correct ? "correct" : "incorrect"}" data-question-review>
       <div class="review-heading">
-        <span class="status-pill ${correct ? "done" : "todo"}">${correct ? "正确" : "需复盘"}</span>
+        <span class="status-pill ${correct ? "answer-verdict-correct" : "todo"}">${correct ? "✓ 回答正确" : "需复盘"}</span>
         <strong>第 ${index + 1} 题解析</strong>
       </div>
       ${correct ? '' : renderReviewBlock("正确答案", formatAnswerValuesHtml(question, correctAnswer), "correct-answer")}
@@ -673,12 +679,13 @@ async function submitQuiz(unitId) {
   }
   state.submittedQuizzes = state.submittedQuizzes || [];
   if (!state.submittedQuizzes.includes(unit.id)) state.submittedQuizzes.push(unit.id);
-  if(unit.assessmentPhase==='pre'||unit.assessmentPhase==='post')await window.PilotStudyUI?.reload?.();
   if (!state.completed.includes(unit.id)) {
     state.completed.push(unit.id);
     addLog(`提交并完成「${unit.label}」。`);
   }
   saveState();
+  renderLessons();
+  if(unit.assessmentPhase==='pre'||unit.assessmentPhase==='post')await window.PilotStudyUI?.reload?.()?.catch(err=>console.warn('预试进度刷新失败',err.message));
   if (unit.adaptiveFormative && typeof syncLearningSnapshot === "function") {
     await syncLearningSnapshot("adaptive_formative_completed");
   }

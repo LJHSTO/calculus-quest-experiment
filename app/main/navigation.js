@@ -365,7 +365,7 @@ async function completeAndAdvanceCurrentUnit(event) {
 
   if (unit.type === 'knowledge' && window.LearningWorkspace?.advanceKnowledge?.(unit)) return true;
 
-  if (unit.type === "knowledge" && !selectedKnowledgeSceneType(unit)) {
+  if (unit.type === "knowledge" && !window.LearningWorkspace?.hasCommonTableTask?.(unit) && !selectedKnowledgeSceneType(unit)) {
     addLog("请先选择一个互动场景，再完成本节。");
     if (typeof focusKnowledgeSceneChoicePanel === "function") focusKnowledgeSceneChoicePanel();
     return false;

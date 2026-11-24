@@ -18,6 +18,53 @@
   });
   globalScope.OpenMaicLearningEvidence = client;
 
+  if (client.contract.chapter_id === "V14-C1") {
+    const doc = globalScope.document;
+    let badge, observedFeedback, verdictVersion = 0;
+    const clearVerdict = () => {
+      verdictVersion++;
+      observedFeedback?.disconnect();
+      badge?.remove();
+    };
+    globalScope.addEventListener("openmaic:learning-evidence", ({ detail }) => {
+      if (detail?.event_type !== "challenge_result" || !["openmaic_game_attempt", "native_construction_r10"].includes(detail.evidence_scope)) return;
+      clearVerdict();
+      if (detail.is_correct !== true || detail.counts_as_student_evidence === false) return;
+      const game = detail.evidence_scope === "openmaic_game_attempt";
+      const submittedScreen = game ? doc.querySelector(".screen.active") : null;
+      const version = verdictVersion;
+      // Some games advance immediately after a correct answer.
+      queueMicrotask(() => {
+        if (version !== verdictVersion) return;
+        const screen = game ? doc.querySelector(".screen.active") : null;
+        const nativeFeedback = !game && doc.querySelector(".r8-guidance .r9-feedback");
+        const gameFeedback = screen && [...screen.querySelectorAll('[id*="feedback"], .feedback')].find(
+          node => node.textContent.trim() && node.getClientRects().length
+        );
+        const target = nativeFeedback || gameFeedback || screen?.querySelector("form, button") || doc.querySelector("#cq-course-actions");
+        if (!target) return;
+        badge = doc.createElement("strong");
+        badge.className = "cq-correct-verdict";
+        badge.dataset.scope = detail.evidence_scope;
+        badge.setAttribute("role", "status");
+        badge.textContent = screen && screen !== submittedScreen ? "上一步 ✓ 回答正确" : "✓ 回答正确";
+        Object.assign(badge.style, { display:"table", margin:"6px 0", padding:"3px 9px", borderRadius:"6px",
+          backgroundColor:"#e7f5ed", color:"#17603e", font:"bold 15px/1.5 system-ui, sans-serif" });
+        if (target.id === "cq-course-actions") target.append(badge);
+        else target.before(badge);
+        if (nativeFeedback) {
+          const explanation = nativeFeedback.textContent;
+          observedFeedback = new MutationObserver(() => { if (nativeFeedback.textContent !== explanation) clearVerdict(); });
+          observedFeedback.observe(nativeFeedback, { childList:true, subtree:true, characterData:true });
+        }
+      });
+    });
+    doc.addEventListener("input", clearVerdict, true);
+    doc.addEventListener("click", event => {
+      if (badge?.dataset.scope === "openmaic_game_attempt" && event.target.closest("button, [role=button], select, label")) clearVerdict();
+    }, true);
+  }
+
   const announceScene = () => client.emit("scene_entered", {
     phase: "enter",
     completed: false
@@ -170,7 +217,7 @@
         } : {
           hint_count: pendingHintCount,
           reset_count: pendingResetCount,
-          independent: pendingHintCount === 0 && pendingResetCount === 0
+          independent: false
         }),
         ...payload
       };
@@ -230,10 +277,12 @@
       delete attemptPayload.result;
       recordAttempt(attemptPayload);
       const result = post(eventBase("challenge_result", payload, activeAttempt));
-      post(eventBase("independent_check_completed", {
-        ...payload,
-        verification_source: "courseware_game"
-      }, activeAttempt));
+      if (contract.chapter_id !== "V14-C1" || activeAttempt.independent) {
+        post(eventBase("independent_check_completed", {
+          ...payload,
+          verification_source: "courseware_game"
+        }, activeAttempt));
+      }
       lastAttempt = { ...activeAttempt };
       activeAttempt = null;
       pendingHintCount = 0;

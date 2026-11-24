@@ -354,27 +354,46 @@ html,body{overflow-x:clip}</style></head>
         <p>观察规则，预测当输入靠近 1 时，左右两侧的输出分别靠向哪个数？</p>
         <p><strong>当前规则：</strong>x &lt; 1 时，y = x + 1；x &gt; 1 时，y = x + 3；f(1) = 2。</p>
         <div class="input-group">
-            <label>左侧极限 (x → 1⁻):</label>
+            <label for="pred-left">左侧极限 (x → 1⁻):</label>
             <input type="number" id="pred-left" placeholder="输入数字">
-            <label>右侧极限 (x → 1⁺):</label>
+            <label for="pred-right">右侧极限 (x → 1⁺):</label>
             <input type="number" id="pred-right" placeholder="输入数字">
         </div>
         <button class="btn" onclick="submitPrediction()">提交预测</button>
+        <button type="button" class="btn btn-secondary" onclick="showHint()">看一条线索</button>
+        <p id="prediction-hint" role="status" hidden></p>
     </div>
 
     <!-- Step 2: Experiment -->
     <div id="step2" class="screen">
         <h1>第二步：实验观察</h1>
-        <p>预测结果已生成。现在尝试修改 x=1 处的取值，观察两侧数据是否变化。</p>
+        <p>对照自己的预测和两侧的数据，再试着改变 f(1)，观察哪些位置会移动。</p>
+        <p id="prediction-feedback" role="status"></p>
+        <svg id="limit-comparison-graph" viewBox="0 0 380 200" style="display:block;width:min(100%,380px);height:auto;margin:0 auto" role="img" aria-label="在输入 1 的两侧，蓝线和橙线靠近不同的高度，红点是该处实际取值。">
+          <path d="M45 164H349 M65 178V17" fill="none" stroke="#667788" stroke-width="1.5"/>
+          <g fill="#34485a" font-size="12">
+            <text x="54" y="180">0</text><text x="192" y="180">1</text><text x="323" y="180">2</text>
+            <text x="44" y="122">2</text><text x="44" y="78">4</text><text x="44" y="34">6</text>
+            <text x="344" y="180">x</text><text x="72" y="20">y</text>
+          </g>
+          <path d="M195 31V163" stroke="#b1bdc5" stroke-dasharray="3 4"/>
+          <path d="M65 142L195 120" stroke="#2166a6" stroke-width="3"/>
+          <path d="M195 76L325 54" stroke="#995314" stroke-width="3"/>
+          <circle cx="195" cy="120" r="5" fill="white" stroke="#2166a6" stroke-width="2"/>
+          <circle cx="195" cy="76" r="5" fill="white" stroke="#995314" stroke-width="2"/>
+          <circle id="point-marker" cx="195" cy="120" r="4" fill="#b62350"/>
+          <text id="offscreen-marker" x="204" fill="#9b1841" font-size="13"></text>
+        </svg>
         <div class="data-card" id="data-display">
             左侧: f(0.9)=1.9, f(0.99)=1.99<br>
             右侧: f(1.1)=4.1, f(1.01)=4.01
         </div>
         <div class="input-group">
-            <label>修改 x=1 处的取值:</label>
+            <label for="val-x1">修改 x=1 处的取值:</label>
             <input type="number" id="val-x1" value="2">
         </div>
         <button class="btn btn-secondary" onclick="applyValue()">应用修改</button>
+        <p id="point-feedback" role="status"></p>
         <button class="btn btn-success" style="margin-top: 8px;" onclick="goToStep3()">进入诊断</button>
     </div>
 
@@ -405,7 +424,7 @@ html,body{overflow-x:clip}</style></head>
     </div>
 
     <!-- Result Screen -->
-    <div id="transfer-screen" class="screen"><h2>第二轮：极限与原点值分开记录</h2><p>x&lt;2 时 y=x+1；x&gt;2 时 y=2x−1；f(2)=7。</p><p>左侧：1.9→2.9，1.99→2.99；右侧：2.1→3.2，2.01→3.02。</p><label>左侧趋向 <input id="new-left" type="number" step="any"></label><label>右侧趋向 <input id="new-right" type="number" step="any"></label><label>原式在x=2处的点值 <input id="new-fix" type="number" step="any"></label><p><select id="new-reason"><option value="">选择理由</option><option value="A">共同极限为3；原点值7不改变两侧趋势</option><option value="B">因为原点值是7，所以双侧极限也必须是7</option></select></p><button class="btn" onclick="finishGame()">提交第二轮</button><p id="transfer-feedback"></p></div>
+    <div id="transfer-screen" class="screen"><h2>第二轮：极限与原点值分开记录</h2><p>x&lt;2 时 y=x+1；x&gt;2 时 y=2x−1；f(2)=7。</p><p>左侧：1.9→2.9，1.99→2.99；右侧：2.1→3.2，2.01→3.02。</p><label>左侧趋向 <input id="new-left" type="number" step="any"></label><label>右侧趋向 <input id="new-right" type="number" step="any"></label><label>原式在x=2处的点值 <input id="new-fix" type="number" step="any"></label><p><select id="new-reason"><option value="">选择理由</option><option value="A">先比较两侧的趋势，再单独读取该点的值</option><option value="B">先读出该点的值，再用它确定两侧的趋势</option></select></p><button class="btn" onclick="finishGame()">提交第二轮</button><p id="transfer-feedback"></p></div>
     <div id="result-screen" class="screen">
         <h1 id="result-title">挑战成功！</h1>
         <p id="result-desc">你已区分两侧趋势与点值；下一知识点再判断什么时候能够修复连续性。</p>
@@ -481,6 +500,22 @@ document.addEventListener('DOMContentLoaded', function() {
         updateProgress(20);
     };
 
+    window.showHint = function() {
+        state.usedHint = true;
+        const hint = document.getElementById('prediction-hint');
+        hint.hidden = false;
+        hint.textContent = '从左侧挑一个略小于 1 的输入，从右侧挑一个略大于 1 的输入。分别代入对应的式子，再让输入更靠近 1。';
+    };
+    function comparePrediction() {
+        const {left, right} = state.prediction;
+        const feedback = document.getElementById('prediction-feedback');
+        if (!Number.isFinite(left) || !Number.isFinite(right)) { feedback.textContent = ''; return; }
+        const direction = left === 2 && right === 4 ? '两侧都和数表的走势吻合。'
+            : left === 2 ? '左侧吻合。把右侧两行读数与你预测的右侧值再比较一次。'
+            : right === 4 ? '右侧吻合。把左侧两行读数与你预测的左侧值再比较一次。'
+            : '分别比较左右两组读数，看它们更靠近哪个数。';
+        feedback.textContent = '你的预测是左侧 ' + left + '、右侧 ' + right + '。' + direction;
+    }
     window.submitPrediction = function() {
         const left = parseFloat(document.getElementById('pred-left').value);
         const right = parseFloat(document.getElementById('pred-right').value);
@@ -491,18 +526,32 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         state.prediction = { left, right }; CQ.attempt(left===2&&right===4,"左右趋近预测",{task:"limits",round:0,values:[left,right]});
+        comparePrediction();
         showScreen('step2');
         updateProgress(40);
     };
 
+    let displayedPoint = 2;
+    function drawPoint(value) {
+        displayedPoint = value;
+        const marker = document.getElementById('point-marker');
+        const offscreen = document.getElementById('offscreen-marker');
+        const visible = value >= 0 && value <= 6;
+        marker.style.display = visible ? '' : 'none';
+        if (visible) marker.setAttribute('cy', 164 - 22 * value);
+        offscreen.setAttribute('y', value > 6 ? 25 : 161);
+        offscreen.textContent = visible ? '' : (value > 6 ? '↑ ' : '↓ ') + '点值 ' + value;
+    }
     window.applyValue = function() {
-        const val = document.getElementById('val-x1').value;
-        const display = document.getElementById('data-display');
-        display.innerHTML = `修改后 f(1) = ${val}<br>左侧: f(0.9)=1.9, f(0.99)=1.99<br>右侧: f(1.1)=4.1, f(1.01)=4.01<br><strong style="color:var(--danger)">两侧数据未变</strong>`;
-        
-        // Visual feedback
-        display.style.transform = "scale(1.02)";
-        setTimeout(() => display.style.transform = "scale(1)", 200);
+        const input = document.getElementById('val-x1');
+        const feedback = document.getElementById('point-feedback');
+        if (!Number.isFinite(input.valueAsNumber)) {
+            feedback.textContent = '先填一个数，再观察该点的位置。';
+            input.focus();
+            return;
+        }
+        drawPoint(input.valueAsNumber);
+        feedback.textContent = '现在 f(1) = ' + displayedPoint + '。两侧的数据保持原样。';
     };
 
     window.goToStep3 = function() {
@@ -511,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     window.selectOption = function(step, choice, event) {
-        CQ.attempt(choice==="A",step===3?"跳跃原因":"修复方式",{task:"reason",round:0,values:[choice]});
+        CQ.attempt(choice==="A",step===3?"跳跃原因":"修复方式",{task:"reason",round:0,step,values:[choice]});
         const options = document.querySelectorAll(`#${step === 3 ? 'step3' : 'step4'} .option`);
         options.forEach(opt => opt.classList.remove('selected'));
         event.currentTarget.classList.add('selected');
@@ -549,7 +598,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     window.startTransfer=function() { if(state.solution!=='A') return; CQ.complete(); CQ.start('第二轮：共同极限与单点取值'); showScreen('transfer-screen'); };
-    window.resetGame=function() { CQ.start('第一轮'); state.prediction={left:null,right:null}; state.diagnosis=null; state.solution=null; document.querySelectorAll('input').forEach(el=>el.value=''); document.getElementById('new-reason').value=''; document.querySelectorAll('.option').forEach(el=>el.classList.remove('selected')); ['feedback3','feedback4'].forEach(id=>document.getElementById(id).className='feedback'); ['submit3','submit4'].forEach(id=>document.getElementById(id).style.display='none'); showScreen('start-screen'); };
+    window.resetGame=function() { CQ.start('第一轮'); drawPoint(2); state.usedHint=false; document.getElementById('prediction-hint').hidden=true; document.getElementById('prediction-hint').textContent=''; document.getElementById('prediction-feedback').textContent=''; document.getElementById('point-feedback').textContent=''; state.prediction={left:null,right:null}; state.diagnosis=null; state.solution=null; document.querySelectorAll('input').forEach(el=>el.value=''); document.getElementById('val-x1').value='2'; document.getElementById('new-reason').value=''; document.querySelectorAll('.option').forEach(el=>el.classList.remove('selected')); ['feedback3','feedback4'].forEach(id=>document.getElementById(id).className='feedback'); ['submit3','submit4'].forEach(id=>document.getElementById(id).style.display='none'); showScreen('start-screen'); };
     window.finishGame = function() {
 const l=Number(document.getElementById('new-left').value),r=Number(document.getElementById('new-right').value),f=Number(document.getElementById('new-fix').value),reason=document.getElementById('new-reason').value;
    if(['new-left','new-right','new-fix'].some(id=>!document.getElementById(id).value.trim())||![l,r,f].every(Number.isFinite)||!reason){document.getElementById('transfer-feedback').textContent='请分别记录两侧趋近值和原点值，再选择理由。';return;}
@@ -569,65 +618,20 @@ const l=Number(document.getElementById('new-left').value),r=Number(document.getE
         document.getElementById('progress-bar').style.width = percent + '%';
     }
 
-    // Draw a simple graph on the step 2 screen
-    function drawGraph() {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        canvas.width = 400;
-        canvas.height = 200;
-        
-        // Draw axes
-        ctx.strokeStyle = '#ccc';
-        ctx.beginPath();
-        ctx.moveTo(50, 150); ctx.lineTo(350, 150); // X
-        ctx.moveTo(100, 180); ctx.lineTo(100, 20); // Y
-        ctx.stroke();
-
-        // Draw Left Part (y = x + 1)
-        ctx.strokeStyle = '#4a90e2';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(100, 140); ctx.lineTo(180, 100);
-        ctx.stroke();
-        // Open circle at (1, 2)
-        ctx.fillStyle = 'white';
-        ctx.strokeStyle = '#4a90e2';
-        ctx.beginPath();
-        ctx.arc(180, 100, 4, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-
-        // Draw Right Part (y = x + 3)
-        ctx.strokeStyle = '#e67e22';
-        ctx.beginPath();
-        ctx.moveTo(185, 40); ctx.lineTo(260, 0);
-        ctx.stroke();
-        // Open circle at (1, 4)
-        ctx.fillStyle = 'white';
-        ctx.strokeStyle = '#e67e22';
-        ctx.beginPath();
-        ctx.arc(185, 40, 4, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-
-        // Draw Point at (1, 2) - the modifiable one
-        ctx.fillStyle = '#e74c3c';
-        ctx.beginPath();
-        ctx.arc(180, 100, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        return canvas;
-    }
-
-    // Add graph to step 2
-    const graphCanvas = drawGraph();
-    document.getElementById('step2').insertBefore(graphCanvas, document.getElementById('data-display'));
-
     CQGameProgress.register('GH-02-K02',{
-      get:()=>({prediction:{...state.prediction},diagnosis:state.diagnosis,solution:state.solution,usedHint:state.usedHint}),
+      get:()=>({prediction:{...state.prediction},displayedPoint,diagnosis:state.diagnosis,solution:state.solution,usedHint:state.usedHint}),
       set:(s,saved)=>{state.prediction={left:Number.isFinite(s.prediction?.left)?s.prediction.left:null,right:Number.isFinite(s.prediction?.right)?s.prediction.right:null};state.diagnosis=['A','B','C'].includes(s.diagnosis)?s.diagnosis:null;state.solution=['A','B','C'].includes(s.solution)?s.solution:null;state.usedHint=s.usedHint===true;
+        if (state.usedHint) window.showHint();
+        comparePrediction();
+        // Earlier drafts stored the last applied point in the observation card.
+        const oldCard = saved.feedback?.find?.(f => f.id === 'data-display')?.text || '';
+        const oldPoint = oldCard.match(/修改后 f\(1\)\s*=\s*([-+\d.eE]+)/);
+        const value = Number.isFinite(s.displayedPoint) ? s.displayedPoint : oldPoint ? Number(oldPoint[1]) : 2;
+        drawPoint(Number.isFinite(value) ? value : 2);
         for(const [id,choice] of [['step3',state.diagnosis],['step4',state.solution]]){[...document.querySelectorAll('#'+id+' .option')].forEach((n,i)=>n.classList.toggle('selected',i===['A','B','C'].indexOf(choice)));document.getElementById(id==='step3'?'submit3':'submit4').style.display=choice==='A'?'block':'none';}
         updateProgress(({'start-screen':0,step1:20,step2:40,step3:60,step4:80,'transfer-screen':80,'result-screen':100})[saved.screen]||0);
       }
-    },['feedback3','feedback4','data-display','transfer-feedback','final-score','finish-type']);
+    },['feedback3','feedback4','point-feedback','transfer-feedback','final-score','finish-type']);
 });
 </script>
 

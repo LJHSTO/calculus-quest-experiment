@@ -32,7 +32,7 @@ let sessionStorage = window.__openMaicSessionStorage;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>坐标点与函数图像</title>
-<script type="application/json" id="openmaic-semantic-contract" data-openmaic-semantic-contract="1">{"schema_version":"openmaic.semantic-contract.v1","contract_revision":"functions-limits-integrated-r10-20261106","course_version":"functions-limits-integrated-r10-20261106","chapter_id":"V14-C1","chapter_title":"函数与极限","module_id":"GH-01","module_title":"函数、坐标与图像读法入门","knowledge_point_id":"GH-01-K02","concept_tag":"坐标点与函数图像","scene_type":"simulation","resource_id":"GH-01-K02:simulation","resource_title":"坐标点与函数图像：拖动实验","learning_objective":"按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。","misconception":"有序对先横后纵；图像上的点还必须满足 y=f(x)，不能只看点在哪里。","observable_evidence":"先选一种函数，代入一两个横坐标算出应有的高度，再启动并拖动橙点验证。吸附容差只是操作辅助；点是否属于图像，仍由公式决定。","evidence_events":["scene_entered","scene_completed","exploration_observed"],"capabilities":{"widget_type":"simulation","controls":["slider","button","drag","canvas"],"reports_attempt":false,"reports_challenge":false,"reports_hint":false,"reports_reset":false,"judges_correctness":false,"requires_webgl":false,"requires_network":false,"keeps_local_state":true},"safe_entry_points":{"open_at_start":true,"deep_link_supported":false,"resume_supported":true,"reentry_after_help":"resume_or_restart"},"assessment_restrictions":{"independent_evidence_allowed":false,"independent_requires":"该场景不判定对错，不能作为独立掌握证据","counts_toward_mastery":false,"mastery_source":"platform_verification_items"},"completion_semantics":{"success_requires":"产生与本知识点目标一致的可观察交互变化","failure_is_evidence":false},"free_exploration":{"version":"free-exploration-20261027-v1","role":"observation_not_need_or_mastery"},"independent_evidence_allowed":false}</script>
+<script type="application/json" id="openmaic-semantic-contract" data-openmaic-semantic-contract="1">{"schema_version":"openmaic.semantic-contract.v1","contract_revision":"functions-limits-integrated-r10-20261106","course_version":"functions-limits-integrated-r10-20261106","chapter_id":"V14-C1","chapter_title":"函数与极限","module_id":"GH-01","module_title":"函数、坐标与图像读法入门","knowledge_point_id":"GH-01-K02","concept_tag":"坐标点与函数图像","scene_type":"simulation","resource_id":"GH-01-K02:simulation","resource_title":"坐标点与函数图像：拖动实验","learning_objective":"按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。","misconception":"有序对先横后纵；图像上的点还必须满足 y=f(x)，不能只看点在哪里。","observable_evidence":"先把横坐标 2 代入 y = 2x + 1，拖动橙点或填入你算出的纵坐标。还想试别的规则时，展开“更多函数与拖动设置”。","evidence_events":["scene_entered","scene_completed","exploration_observed"],"capabilities":{"widget_type":"simulation","controls":["slider","button","drag","canvas"],"reports_attempt":false,"reports_challenge":false,"reports_hint":false,"reports_reset":false,"judges_correctness":false,"requires_webgl":false,"requires_network":false,"keeps_local_state":true},"safe_entry_points":{"open_at_start":true,"deep_link_supported":false,"resume_supported":true,"reentry_after_help":"resume_or_restart"},"assessment_restrictions":{"independent_evidence_allowed":false,"independent_requires":"该场景不判定对错，不能作为独立掌握证据","counts_toward_mastery":false,"mastery_source":"platform_verification_items"},"completion_semantics":{"success_requires":"产生与本知识点目标一致的可观察交互变化","failure_is_evidence":false},"free_exploration":{"version":"free-exploration-20261027-v1","role":"observation_not_need_or_mastery"},"independent_evidence_allowed":false}</script>
 <script type="application/json" id="widget-config">
 {
   "type": "simulation",
@@ -66,7 +66,7 @@ let sessionStorage = window.__openMaicSessionStorage;
   ],
   "presets": [
     {
-      "name": "简单：直线 y=2x+1",
+      "name": "直线 y=2x+1",
       "variables": {
         "num_dots": 5,
         "snap_tolerance": 50,
@@ -75,7 +75,7 @@ let sessionStorage = window.__openMaicSessionStorage;
       "function": "linear"
     },
     {
-      "name": "中等：抛物线 y=x²",
+      "name": "抛物线 y=x²",
       "variables": {
         "num_dots": 6,
         "snap_tolerance": 40,
@@ -84,7 +84,7 @@ let sessionStorage = window.__openMaicSessionStorage;
       "function": "quadratic"
     },
     {
-      "name": "挑战：正弦 y=sin(x)",
+      "name": "正弦 y=sin(x)",
       "variables": {
         "num_dots": 8,
         "snap_tolerance": 30,
@@ -215,6 +215,14 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] .prediction-toggle{margin:0;}
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] :is(.prediction-btn,#submit-point-btn){min-height:40px;padding:7px;margin:0;}
 }
+</style><style>
+#height-task{margin:0 0 12px;color:inherit}#height-task p{margin:5px 0;line-height:1.5}#height-question{font-weight:700}
+#height-task input{min-width:0;width:6em;padding:6px;font-size:1rem}
+.height-entry{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#height-task button,#back-to-height,#placement-options summary{cursor:pointer;padding:7px;font:inherit}
+#placement-options summary{margin-bottom:6px}#height-feedback:not(:empty){padding:6px 0}
+body[data-coordinate-core] :is(#hud,#instructions,.r8-primary-controls,.r8-actions,#message-overlay,#main-btn,#reset-btn){display:none!important}
+body[data-coordinate-core] .r8-guidance .r7-guide{display:none!important}
 </style></head>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -447,6 +455,15 @@ body{display:block!important;overflow:auto!important;max-height:none!important}
 <div id="app-container">
   <div id="controls">
     <div class="section-title">🎯 坐标点与函数图像</div>
+    <form id="height-task">
+      <p id="height-question">当 x = 2 时，按 y = 2x + 1，点该放在哪个高度？</p>
+      <p>拖动图上的橙点，或直接填入纵坐标。</p>
+      <label for="height-answer">纵坐标 y</label>
+      <div class="height-entry"><input id="height-answer" type="number" step="any" required><button type="submit" data-primary-control="true">核对高度</button></div>
+      <p id="height-feedback" role="status"></p>
+    </form>
+    <button id="back-to-height" type="button" hidden>回到坐标练习</button>
+    <details id="placement-options"><summary>更多函数与拖动设置</summary>
     <div class="btn-row">
       <button id="main-btn" class="btn" onclick="handleMainBtn()">启动</button>
       <button id="reset-btn" class="btn" onclick="resetSimulation()">重置</button>
@@ -456,26 +473,27 @@ body{display:block!important;overflow:auto!important;max-height:none!important}
       <input type="range" id="num_dots-slider" min="3" max="12" value="6" step="1" oninput="onSliderChange('num_dots', this.value)">
     </div>
     <div class="control-group">
-      <label>容差范围 <span class="val" id="snap_tolerance-display">35</span></label>
+      <label>吸附距离（像素） <span class="val" id="snap_tolerance-display">35</span></label>
       <input type="range" id="snap_tolerance-slider" min="10" max="80" value="35" step="5" oninput="onSliderChange('snap_tolerance', this.value)">
     </div>
     <div class="control-group">
       <label>显示提示线 <span class="val" id="show_hints-display">是</span></label>
       <input type="range" id="show_hints-slider" min="0" max="1" value="1" step="1" oninput="onSliderChange('show_hints', this.value)">
     </div>
-    <div class="section-title" style="margin-top:14px;">预设场景</div>
+    <div class="section-title" style="margin-top:14px;">换函数，继续练习</div>
     <button class="preset-btn active" onclick="applyPreset('linear', this)">
-      <div><div class="preset-name">简单：直线 y=2x+1</div><div class="preset-desc">5个点，容差大，有提示线</div></div>
+      <div><div class="preset-name">直线 y=2x+1</div><div class="preset-desc">5个点，容差大，有提示线</div></div>
     </button>
     <button class="preset-btn" onclick="applyPreset('quadratic', this)">
-      <div><div class="preset-name">中等：抛物线 y=x²</div><div class="preset-desc">6个点，中等容差</div></div>
+      <div><div class="preset-name">抛物线 y=x²</div><div class="preset-desc">6个点，中等容差</div></div>
     </button>
     <button class="preset-btn" onclick="applyPreset('sine', this)">
-      <div><div class="preset-name">挑战：正弦 y=sin(x)</div><div class="preset-desc">8个点，小容差，无提示</div></div>
+      <div><div class="preset-name">正弦 y=sin(x)</div><div class="preset-desc">8个点，小容差，无提示</div></div>
     </button>
     <button class="preset-btn" onclick="applyPreset('cubic', this)">
-      <div><div class="preset-name">高手：三次函数 y=x³/5</div><div class="preset-desc">7个点，最小容差</div></div>
+      <div><div class="preset-name">三次函数 y=x³/5</div><div class="preset-desc">7个点，最小容差</div></div>
     </button>
+    </details>
   </div>
   <div id="canvas-container">
     <canvas id="canvas"></canvas>
@@ -517,6 +535,7 @@ body{display:block!important;overflow:auto!important;max-height:none!important}
  };
 })();
 
+let coordinateCore = true;
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const container = document.getElementById('canvas-container');
@@ -609,14 +628,14 @@ function recalcCoords() {updateCoordinateSystem();}
 
 function initDots() {
   const fn = functions[state.functionType];
-  const numDots = config.numDots;
+  const numDots = coordinateCore ? 1 : config.numDots;
   const xMin = fn.xRange[0], xMax = fn.xRange[1];
   state.dots = [];
   state.lockedCount = 0;
 
   for (let i = 0; i < numDots; i++) {
     const t = numDots === 1 ? 0.5 : i / (numDots - 1);
-    const mx = xMin + t * (xMax - xMin);
+    const mx = coordinateCore ? 2 : xMin + t * (xMax - xMin);
     const correctMy = fn.fn(mx);
     const canvasPos = m2c(mx, correctMy);
 
@@ -1069,10 +1088,64 @@ function resetSimulation() {
   draw();
 }
 
+function setCoreMode(active) {
+  coordinateCore = active;
+  document.body.toggleAttribute('data-coordinate-core',active);
+  document.getElementById('height-task').hidden = !active;
+  document.getElementById('back-to-height').hidden = active;
+}
+function reportHeight(method, value, matched) {
+  const parameters = {task_id:'coordinate-height', x:2, height:value, method, aligned:matched};
+  const payload = {evidence_scope:'coordinate_height_practice', task_version:'coordinate-height-v1',
+    challenge_id:'GH-01-K02-height', independent:false, emission_source:'student', parameters};
+  if (method==='number' || matched) {
+    window.OpenMaicLearningEvidence?.recordChallenge({...payload,is_correct:matched});
+  } else {
+    window.OpenMaicLearningEvidence?.emit('exploration_observed',payload);
+  }
+}
+function updateHeightFeedback(text) {
+  document.getElementById('height-feedback').textContent=text;
+}
+function finishCore(dot) {
+  dot.my=dot.correctMy;dot.locked=true;state.lockedCount=1;state.ended=true;state.running=false;
+  document.getElementById('height-answer').disabled=true;
+  document.querySelector('#height-task button').disabled=true;
+  updateHeightFeedback('点在 (2, 5)。把 2 代入规则，2 × 2 + 1 = 5。');
+  updateProgress();updateStateDisplay();draw();
+}
+document.getElementById('height-task').addEventListener('submit',event=>{
+  event.preventDefault();
+  const input=document.getElementById('height-answer'),value=input.valueAsNumber;
+  if(!coordinateCore || state.ended || !Number.isFinite(value)) return;
+  const dot=state.dots[0],matched=value===dot.correctMy;
+  reportHeight('number',value,matched);
+  if(matched) finishCore(dot);
+  else updateHeightFeedback('横坐标已经是 2。先算 2 × 2，再加上 1，重新核对纵坐标。');
+});
+function openCore() {
+  setCoreMode(true); state.functionType='linear';
+  document.getElementById('height-answer').disabled=false;
+  document.getElementById('height-answer').value='';
+  document.querySelector('#height-task button').disabled=false;
+  document.getElementById('placement-options').open=false;
+  document.getElementById('func-display').textContent=functions.linear.label;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick').includes("'linear'")));
+  updateHeightFeedback('');updateCoordinateSystem();startSimulation();
+}
+document.getElementById('back-to-height').addEventListener('click',openCore);
+
 function checkLock(dot) {
   const dist = Math.abs(dot.my - dot.correctMy);
   const threshold = config.snapTolerance / scaleY;
 
+  if (coordinateCore) {
+    const aligned=dist<=Math.min(threshold,0.5);
+    reportHeight('drag',Number(dot.my.toFixed(3)),aligned);
+    if (aligned) finishCore(dot);
+    else updateHeightFeedback('点现在约在 y = '+dot.my.toFixed(1)+'。可以继续拖，也可以填入你算出的高度。');
+    return;
+  }
   if (dist < threshold && !dot.locked) {
     dot.locked = true;
     dot.my = dot.correctMy;
@@ -1208,6 +1281,7 @@ function onSliderChange(name, value) {
 
 // Presets
 function applyPreset(type, btnEl) {
+  setCoreMode(false);
   state.functionType = type;
   const fn = functions[type];
   document.getElementById('func-display').textContent = fn.label;
@@ -1238,10 +1312,12 @@ function applyPreset(type, btnEl) {
   document.getElementById('show_hints-display').textContent = preset.showHints ? '是' : '否';
 
   resetSimulation();
+  startSimulation();
 }
 
 // Keyboard shortcuts
 document.addEventListener('keydown', (e) => {
+  if(coordinateCore || e.target.closest('input,select,button,summary,textarea')) return;
   if (e.code === 'Space') {
     e.preventDefault();
     handleMainBtn();
@@ -1318,12 +1394,13 @@ new ResizeObserver(resizeCanvas).observe(container);
 // Init
 document.getElementById('func-display').textContent = functions.linear.label;
 resizeCanvas();
+openCore();
 animationLoop();
 
 
 CQSimulationState.install('GH-01-K02',{
- get:()=>({functionType:state.functionType,numDots:config.numDots,tolerance:config.snapTolerance,hints:config.showHints,started:state.running||state.paused||state.ended,ended:state.ended,dots:state.dots.slice(0,12).map(d=>({x:d.mx,y:d.my,locked:d.locked}))}),
- set:s=>{const num=CQSimulationState.number;if(!Object.hasOwn(functions,s.functionType))return;state.functionType=s.functionType;config.numDots=Math.round(num(s.numDots,6,3,12));config.snapTolerance=num(s.tolerance,35,10,80);config.showHints=[0,1].includes(s.hints)?s.hints:1;const fn=functions[state.functionType];state.dots=(Array.isArray(s.dots)?s.dots:[]).slice(0,12).filter(d=>typeof d.x==='number'&&Number.isFinite(d.x)&&d.x>=fn.xRange[0]&&d.x<=fn.xRange[1]&&typeof d.y==='number'&&Number.isFinite(d.y)&&d.y>=fn.yRange[0]&&d.y<=fn.yRange[1]).map(d=>({mx:d.x,my:d.y,correctMy:fn.fn(d.x),locked:d.locked===true&&Math.abs(d.y-fn.fn(d.x))<1e-7,glowIntensity:0,color:'#f97316'}));state.lockedCount=state.dots.filter(d=>d.locked).length;state.ended=s.ended===true&&state.dots.length>0&&state.lockedCount===state.dots.length;state.running=s.started===true&&!state.ended;state.paused=state.running;state.dragging=null;state.particles=[];if(state.animationId)cancelAnimationFrame(state.animationId);document.getElementById('func-display').textContent=fn.label;document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',(b.getAttribute('onclick')||'').includes("'"+state.functionType+"'")));for(const [key,value] of [['num_dots',config.numDots],['snap_tolerance',config.snapTolerance],['show_hints',config.showHints]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-display').textContent=key==='show_hints'?(value?'是':'否'):value;}document.getElementById('main-btn').textContent=state.ended?'重新开始':state.running?'继续':'启动';document.getElementById('main-btn').classList.toggle('ended',state.ended);document.getElementById('message-overlay').classList.remove('show');updateCoordinateSystem();updateStateDisplay();updateProgress();draw();}
+ get:()=>({coordinateCore,heightDraft:document.getElementById('height-answer').value,heightFeedback:document.getElementById('height-feedback').textContent,functionType:state.functionType,numDots:config.numDots,tolerance:config.snapTolerance,hints:config.showHints,started:state.running||state.paused||state.ended,ended:state.ended,dots:state.dots.slice(0,12).map(d=>({x:d.mx,y:d.my,locked:d.locked}))}),
+ set:s=>{const num=CQSimulationState.number;if(!Object.hasOwn(functions,s.functionType))return;setCoreMode(s.coordinateCore===true&&s.functionType==='linear');document.getElementById('placement-options').open=!coordinateCore;state.functionType=s.functionType;config.numDots=Math.round(num(s.numDots,6,3,12));config.snapTolerance=num(s.tolerance,35,10,80);config.showHints=[0,1].includes(s.hints)?s.hints:1;const fn=functions[state.functionType];state.dots=(Array.isArray(s.dots)?s.dots:[]).slice(0,12).filter(d=>typeof d.x==='number'&&Number.isFinite(d.x)&&d.x>=fn.xRange[0]&&d.x<=fn.xRange[1]&&typeof d.y==='number'&&Number.isFinite(d.y)&&d.y>=fn.yRange[0]&&d.y<=fn.yRange[1]).map(d=>({mx:d.x,my:d.y,correctMy:fn.fn(d.x),locked:d.locked===true&&Math.abs(d.y-fn.fn(d.x))<1e-7,glowIntensity:0,color:'#f97316'}));state.lockedCount=state.dots.filter(d=>d.locked).length;state.ended=s.ended===true&&state.dots.length>0&&state.lockedCount===state.dots.length;state.running=s.started===true&&!state.ended;state.paused=state.running&&!coordinateCore;if(coordinateCore){if(state.dots.length!==1||state.dots[0].mx!==2){initDots();state.ended=false;}state.running=!state.ended;document.getElementById('height-answer').value=s.heightDraft||'';document.getElementById('height-answer').disabled=state.ended;document.querySelector('#height-task button').disabled=state.ended;updateHeightFeedback(String(s.heightFeedback||'').slice(0,250));}state.dragging=null;state.particles=[];if(state.animationId)cancelAnimationFrame(state.animationId);document.getElementById('func-display').textContent=fn.label;document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',(b.getAttribute('onclick')||'').includes("'"+state.functionType+"'")));for(const [key,value] of [['num_dots',config.numDots],['snap_tolerance',config.snapTolerance],['show_hints',config.showHints]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-display').textContent=key==='show_hints'?(value?'是':'否'):value;}document.getElementById('main-btn').textContent=state.ended?'重新开始':state.running?'继续':'启动';document.getElementById('main-btn').classList.toggle('ended',state.ended);document.getElementById('message-overlay').classList.remove('show');updateCoordinateSystem();updateStateDisplay();updateProgress();draw();}
 });
 </script>
 <script id="openmaic-audit-repair-shim-v5">
@@ -1457,9 +1534,9 @@ CQSimulationState.install('GH-01-K02',{
  const guides={
  simulation:[
   '先猜输入增加1时，输出会增加多少，再用滑块比较2x、x+3和x²。每次先固定一条规则，用图上的点和计算过程核对自己的预测。',
-  '先选一种函数，代入一两个横坐标算出应有的高度，再启动并拖动橙点验证。吸附容差只是操作辅助；点是否属于图像，仍由公式决定。',
+  '先把横坐标 2 代入 y = 2x + 1，拖动橙点或填入你算出的纵坐标。还想试别的规则时，展开“更多函数与拖动设置”。',
   '先关闭趋势指示器，按横坐标从小到大的顺序观察，再打开提示核对。试着反向拖动：鼠标的移动方向变了，函数在该区间的增减是否改变？',
-  '先预测初始函数的输出趋近哪个数，再分别从左右靠近2并减小步长。利用原有数表与预测框验证；最后用x≠2时的规则x+2解释观察，而不只看最后一行。',
+  '先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。',
   '先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。',
   '先判断紫点应移到哪里，再拖动并检查连续性；随后故意移开一点，观察哪一项条件失效。空心圈的大小只影响显示，不删除邻近输入。'
  ],

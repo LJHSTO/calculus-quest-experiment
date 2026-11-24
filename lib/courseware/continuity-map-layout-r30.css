@@ -4,3 +4,14 @@ html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sideba
 html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sidebar.collapsed{display:none!important}
 html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] #sidebar .r8-guidance{font-size:14px}
 html body[data-activity-point="GH-02-K03"][data-activity-type="mindMap"] .funnel-bg{display:none}
+@media (max-width:700px) {
+  body[data-activity-point="GH-02-K03"] #sidebar {
+    flex-direction:column!important;
+    align-items:stretch;
+  }
+  body[data-activity-point="GH-02-K03"] #sidebar > .r8-guidance {
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+}

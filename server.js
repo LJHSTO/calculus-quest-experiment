@@ -29,6 +29,7 @@ const zlib = require("zlib");
 
 const rehearsal=require('./lib/rehearsal-mode');
 const teamTest=require('./lib/team-test');
+const teamInvitations=require('./lib/team-participant-invitations');
 const registrationLinksEnabled=process.env.STUDY_REGISTRATION_LINKS_ENABLED!=='false';
 const errorMonitoring = require("./lib/error-monitoring").init();
 const db = require("./db");
@@ -495,6 +496,7 @@ const proactiveStoppingRules = Object.freeze({
       coursewareBridge: protocolSourceDigest("app/main/courseware-bridge.js"),
       coursewareContext: protocolSourceDigest("app/main/courseware-context.js"),
       coursewareEvidenceClient: protocolSourceDigest("app/main/courseware-learning-evidence.js"),
+      spaceSceneStatus: protocolSourceDigest("app/main/courseware-space-status.js"),
       conceptExploration: protocolSourceDigest("resources/open-maic/主动探索证据/exploration-model.js"),
       conceptExplorationUI: protocolSourceDigest("resources/open-maic/主动探索证据/exploration-runtime.js"),
       freeExploration: protocolSourceDigest("resources/open-maic/主动探索证据/free-exploration.js"),
@@ -631,11 +633,23 @@ function isSameOriginAdminRequest(req) {
   return Boolean(requestHostname(req));
 }
 
-function isLocalDevelopmentRequest(req) {
+function isDirectLocalDevelopmentRequest(req) {
   return ["development", "test"].includes(process.env.NODE_ENV)
     && isLoopbackHost(host) && isLoopbackHost(req.socket.remoteAddress)
-    && isLoopbackHost(requestHostname(req)) && isSameOriginAdminRequest(req)
+    && isLoopbackHost(requestHostname(req))
     && !Object.keys(req.headers).some(name => name === "forwarded" || name.startsWith("x-forwarded-") || name === "x-real-ip");
+}
+
+function isLocalDevelopmentRequest(req) {
+  return isDirectLocalDevelopmentRequest(req) && isSameOriginAdminRequest(req);
+}
+
+function isLocalTeamPortalNavigation(req) {
+  if (teamTest.access.origin || teamTest.channel !== 'jump' || req.method !== 'GET' || !isDirectLocalDevelopmentRequest(req)) return false;
+  if (req.headers.host !== '127.0.0.1:'+teamTest.ports.jump || req.headers['sec-fetch-mode'] !== 'navigate') return false;
+  try {
+    return new URL(req.headers.referer).origin === new URL(teamTest.portal(basePath)).origin;
+  } catch { return false; }
 }
 
 function canUseTestChannel(req) {
@@ -2915,7 +2929,7 @@ function proactiveEvidenceForRequest({
     if(opportunity){families.add('process');if(evidence.naturalBoundary)families.add('task');refs.push(...opportunity.sources);}
   }
   if(signal.kind === "task_difficulty") {
-    const practice=require('./lib/assisted-game-evidence').collect(rows,resolved.unit.knowledgePointId||resolved.unit.id,now);
+    const practice=require('./lib/assisted-game-evidence').collect(rows,resolved.unit.knowledgePointId||resolved.unit.id,now,resolved.scene?.type||resolved.contextRef?.sceneType);
     evidence.assistedTaskFailures=practice.failures.length;
     evidence.sceneAttemptFailures=practice.failures.length;
     evidence.sceneAttemptCount=practice.attempts.length;
@@ -4340,7 +4354,7 @@ async function generateAssistantTurn({
     return {
       provider: providerInfo.id,
       modelAudit:{contextAudit:prompt.contextAudit,promptVersion:assistantPrompt.version},
-      text: prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation||learningAssistant.mockAssistantAnswer({
+      text: prompt.responseGuard.firstReadingCue||prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation||learningAssistant.mockAssistantAnswer({
         resolved,
         question,
         quizSubmitted,
@@ -4379,8 +4393,10 @@ async function generateAssistantTurn({
     const scopeValidation=resolved.isQuiz&&quizSubmitted&&!supportContext?.lastCompletedCheck?pointCheck.validateQuestionScope(originalText):{valid:true,issues:[]};
     const arithmeticValidation=pointCheck.validateArithmetic(originalText);
     const stepValidation=authoredMath.validateGuidedStep(prompt.responseGuard?.guidedStep,originalText);
-    const validation={version:'course-response-guard-r20',valid:pointValidation.valid&&authoredValidation.valid&&scopeValidation.valid&&arithmeticValidation.valid&&stepValidation.valid,issues:[...authoredValidation.issues,...pointValidation.issues,...scopeValidation.issues,...arithmeticValidation.issues,...stepValidation.issues]};
-    const text=validation.valid?originalText:prompt.responseGuard?.guidedStep?.correction||(pointFacts?pointCheck.explanation(pointFacts):(prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation)||authoredMath.correctionForQuestion(prompt.guidance.focusQuestionId,validation.issues)||authoredMath.forQuestion(prompt.guidance.focusQuestionId,supportContext?.scaffoldLevel||'L3')?.text||'先把这一小步的算式写出来，我们核对各个数值，再继续。');
+    const readingCueIssue=prompt.responseGuard.firstReadingCue && authoredMath.readingCueRevealsTarget?.(originalText)
+      ? 'first_table_hint_supplies_target' : '';
+    const validation={version:'course-response-guard-r20',valid:pointValidation.valid&&authoredValidation.valid&&scopeValidation.valid&&arithmeticValidation.valid&&stepValidation.valid&&!readingCueIssue,issues:[...(readingCueIssue?[readingCueIssue]:[]),...authoredValidation.issues,...pointValidation.issues,...scopeValidation.issues,...arithmeticValidation.issues,...stepValidation.issues]};
+    const text=validation.valid?originalText:prompt.responseGuard.firstReadingCue||prompt.responseGuard?.guidedStep?.correction||(pointFacts?pointCheck.explanation(pointFacts):(prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation)||authoredMath.correctionForQuestion(prompt.guidance.focusQuestionId,validation.issues)||authoredMath.forQuestion(prompt.guidance.focusQuestionId,supportContext?.scaffoldLevel||'L3')?.text||'先把这一小步的算式写出来，我们核对各个数值，再继续。');
     return {
       provider: validation.valid?(result.provider || providerInfo.id):'course-math-guard',
       modelAudit: { ...result.modelInfo,
@@ -4409,7 +4425,7 @@ async function generateAssistantTurn({
         promptVersion:assistantPrompt.version,
         failureCode:error.code||error.name,httpStatus:error.status||null,retryAfterMs:error.retryAfterMs||null,reportedModel:error.reportedModel||null,...error.modelTiming,
         promptHash:crypto.createHash('sha256').update(prompt.system+'\n'+prompt.user).digest('hex'),latencyMs:Date.now()-generationStarted},
-      text: prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation||learningAssistant.mockAssistantAnswer({
+      text: prompt.responseGuard.firstReadingCue||prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation||learningAssistant.mockAssistantAnswer({
         resolved,
         question,
         quizSubmitted,
@@ -5151,6 +5167,12 @@ async function handleApi(req, res, url) {
         sendJson(res, 200, { ok: true, eventId, flushed,
           message: "测试事件已处理；Sentry接收情况请按事件编号到项目中核对。", data: errorMonitoring.status() });
       } else sendJson(res, 200, { ok: true, data: errorMonitoring.status() });
+      return;
+    }
+    if(req.method==='POST'&&url.pathname==='/api/team-test/participant-invitation'){
+      if(!teamInvitations.bridgeAuthorized(req)){sendJson(res,403,{ok:false});return;}
+      try {sendJson(res,200,{ok:true,data:teamInvitations.issue(threeArmStudy,db,await readJsonBody(req),basePath)});}
+      catch(e){sendJson(res,e.status||500,{ok:false,message:e.message});}
       return;
     }
     if(req.method==='POST'&&url.pathname==='/api/team-test/start'){
@@ -6055,7 +6077,12 @@ async function handleApi(req, res, url) {
       if(!checkAdmin(req)){sendJson(res,403,{ok:false,message:'需要管理员身份'});return;}
       res.setHeader('Cache-Control','no-store');
       try{let data;
-        if(req.method==='POST'&&url.pathname==='/api/admin/three-arm/wjx-code')data=threeArmStudy.issueConsentCode(await readJsonBody(req));
+        if(req.method==='POST'&&url.pathname==='/api/admin/three-arm/team-invitation'){
+          const input=await readJsonBody(req);
+          if(teamTest.channel==='jump')throw Object.assign(new Error('请从团队顺序测试或学校管理员页面发链接。'),{status:400});
+          data=teamTest.channel==='sequence'?teamInvitations.issue(threeArmStudy,db,input,basePath):await teamInvitations.issueFromSchool(input);
+        }
+        else if(req.method==='POST'&&url.pathname==='/api/admin/three-arm/wjx-code')data=threeArmStudy.issueConsentCode(await readJsonBody(req));
         else if(req.method==='POST'&&url.pathname==='/api/admin/three-arm/registration-link'&&registrationLinksEnabled){
           const consent=threeArmStudy.issueConsentCode(await readJsonBody(req));
           if(consent.claimed)throw Object.assign(new Error('该 CQ 编号已绑定账号，不能再次生成注册链接。'),{status:409});
@@ -6064,15 +6091,15 @@ async function handleApi(req, res, url) {
           data={...consent,expiresAt:new Date(expiresMs).toISOString(),registrationUrl:`${basePath}/?study=assigned&registration=${encodeURIComponent(token)}`};
         }
         else if(req.method==='GET'&&url.pathname==='/api/admin/three-arm/consents')data=threeArmStudy.consentRecords();
-        else if(req.method==='GET'&&url.pathname.endsWith('/catalog'))data=require('./lib/admin-study-catalog').build(db.getDbSync(),threeArmStudy.protocol());
+        else if(req.method==='GET'&&url.pathname.endsWith('/catalog'))data=require('./lib/admin-study-catalog').build(db.getDbSync(),threeArmStudy.protocol(),Boolean(teamTest.channel));
         else if(req.method==='GET'&&url.pathname.endsWith('/regulation-export'))data=regulationTransfer.exportRecords();
-        else if(req.method==='GET'&&url.pathname.endsWith('/data-summary')){const bundle=threeArmStudy.exportData();data={...require('./lib/admin-study-catalog').build(db.getDbSync(),bundle.protocol),manifest:bundle.manifest};}
+        else if(req.method==='GET'&&url.pathname.endsWith('/data-summary')){const bundle=threeArmStudy.exportData();data={...require('./lib/admin-study-catalog').build(db.getDbSync(),bundle.protocol,bundle.dataUse==='team_test'),manifest:bundle.manifest};}
         else if(req.method==='GET'&&url.pathname.endsWith('/data-table')){
           const mode=url.searchParams.get('mode'),fingerprint=url.searchParams.get('fingerprint'),table=url.searchParams.get('table');
           if(!['formal','preview','human_pilot'].includes(mode)||!fingerprint)throw Object.assign(new Error('请选择正式或体验记录以及协议版本'),{status:400});
           const bundle=threeArmStudy.exportData();
           if(!bundle.protocols.some(p=>p.fingerprint===fingerprint)||!Object.hasOwn(bundle.tables,table))throw Object.assign(new Error('找不到所选协议或数据表'),{status:404});
-          const ids=new Set(bundle.runs.filter(r=>(mode==='preview'?r.mode==='preview':require('./lib/study-cohorts').forRun(r)===mode)&&r.protocolFingerprint===fingerprint).map(r=>r.id));data=bundle.tables[table].filter(r=>ids.has(r.user_id));
+          const ids=new Set(bundle.runs.filter(r=>require('./lib/study-cohorts').matchesSource(r,mode,bundle.dataUse==='team_test')&&r.protocolFingerprint===fingerprint).map(r=>r.id));data=bundle.tables[table].filter(r=>ids.has(r.user_id));
         }
         else if(req.method==='GET'&&url.pathname.endsWith('/export'))data={...threeArmStudy.exportData(),regulationTransfer:regulationTransfer.exportRecords(),mathRatings:studyMathRatings.exportRecords(),scenarioRatings:studyScenarioRatings.exportRecords()};
         else if(req.method==='GET'&&url.pathname.endsWith('/analysis'))data=require('./lib/three-arm-analysis').build({...threeArmStudy.exportData(),regulationTransfer:regulationTransfer.exportRecords(),mathRatings:studyMathRatings.exportRecords(),scenarioRatings:studyScenarioRatings.exportRecords()},{mode:url.searchParams.get('mode')||'formal',protocolFingerprint:url.searchParams.get('fingerprint')||undefined});
@@ -9557,6 +9584,12 @@ async function handleApi(req, res, url) {
         sendJson(res,409,{ok:false,code:'study_phase_effort_required',message:'请先完成第二阶段的心理努力评分。'});return;
       }
       if(studyRun&&!rehearsal.is(studyRun)&&studyStages.reviews.some(s=>studyStages.crosses(s,unitId)&&!(studyRun.reviewedStages||[]).includes(s.id))){sendJson(res,409,{ok:false,code:'study_review_required',message:'请先完成上一段学习回顾，再继续下一段。'});return;}
+      if (studyRun && !rehearsal.is(studyRun) && phase==='formative' && studyStages.followsTableCore(unitId)) {
+        const core=studyStages.tableCoreQuestion(mathInstruments.formative(3,mathVersionFor(auth.participant.id)));
+        if (core && !db.getQuizResultsByUserUnit(auth.participant.id, studyStages.tableCheckUnit).some(row=>row.question_id===core.id)) {
+          sendJson(res,409,{ok:false,code:'study_table_core_required',message:'先完成第四课的读表检测，再提交这节课的检测。'});return;
+        }
+      }
       if(studyRun&&!rehearsal.is(studyRun)&&phase==='post'){
         const results=db.getQuizResultsByUser(auth.participant.id);
         const pending=studyStages.stages.some(s=>!studyStages.completed(s,results))||studyStages.reviews.some(s=>!(studyRun.reviewedStages||[]).includes(s.id));
@@ -10600,7 +10633,9 @@ const server = http.createServer({ keepAliveTimeout: 130000 }, (req, res) => {
     rawUrl = rest || "/";
   }
   const url = new URL(rawUrl, `http://${req.headers.host || "localhost"}`);
-  if (teamTest.access.guard(req,res,url.pathname,send)) return;
+  if (teamInvitations.join(req,res,url.pathname,{db,send,readJsonBody})) return;
+  const internalIssue=url.pathname==='/api/team-test/participant-invitation'&&teamInvitations.bridgeAuthorized(req);
+  if (!internalIssue && teamTest.access.guard(req,res,url.pathname,send,teamInvitations.learnerRequest)) return;
   if (teamTest.access.origin && teamTest.channel==='sequence' && url.pathname===teamTest.access.root+'/'){
     send(res,200,teamTest.page(basePath),'text/html; charset=utf-8');return;
   }
@@ -10721,14 +10756,15 @@ const server = http.createServer({ keepAliveTimeout: 130000 }, (req, res) => {
 
       let responseData = bridgeCourseware ? injectCoursewareBridge(data, filePath)
         : filePath === path.join(root, "index.html") && learningRuntimeHtml ? learningRuntimeHtml : data;
-      if(canUseTestChannel(req)&&rehearsal.local(req)&&filePath===path.join(root,'index.html'))responseData=Buffer.from(String(responseData).replace('<head>',"<head><script>window.LOCAL_REVIEW=true;var reviewArm=new URLSearchParams(location.search).get('study');if(!['A','B','C'].includes(reviewArm))location.replace('?study=B');var reviewRoundKey='teacher-rehearsal-round:'+reviewArm;window.LOCAL_REVIEW_ROUND=sessionStorage.getItem(reviewRoundKey)||crypto.randomUUID();sessionStorage.setItem(reviewRoundKey,window.LOCAL_REVIEW_ROUND);</script>"));
+      if(filePath===path.join(root,'index.html')&&rehearsal.local(req)&&(canUseTestChannel(req)||isLocalTeamPortalNavigation(req)))responseData=Buffer.from(String(responseData).replace('<head>',"<head><script>window.LOCAL_REVIEW=true;var reviewArm=new URLSearchParams(location.search).get('study');if(!['A','B','C'].includes(reviewArm))location.replace('?study=B');var reviewRoundKey='teacher-rehearsal-round:'+reviewArm;window.LOCAL_REVIEW_ROUND=sessionStorage.getItem(reviewRoundKey)||crypto.randomUUID();sessionStorage.setItem(reviewRoundKey,window.LOCAL_REVIEW_ROUND);</script>"));
       if(teamTest.channel&&[path.join(root,'index.html'),path.join(root,'flow-test.html')].includes(filePath)){
         responseData=Buffer.from(String(responseData).replace('<head>', '<head><script>window.CQ_TEAM_CHANNEL='+JSON.stringify(teamTest.channel)+';window.CQ_TEAM_BASE='+JSON.stringify(basePath)+'</script><script src="'+basePath+'/app/shared/team-storage.js"></script>'));
       }
       if(teamTest.channel&&filePath===path.join(root,'index.html')){
         const link=teamTest.portal(basePath);
         const loginCode=teamTest.channel==='sequence'?'<span data-team-login-code></span>':'';
-        responseData=Buffer.from(String(responseData).replace(/<body\b[^>]*>/i, match=>match+'<aside class="team-test-notice">团队内测 · 记录单独保存　<a href="'+link+'">返回内测入口</a>'+loginCode+'</aside>'));
+        const back=teamInvitations.learnerRequest(req,url.pathname)?'':'　<a href="'+link+'">返回内测入口</a>';
+        responseData=Buffer.from(String(responseData).replace(/<body\b[^>]*>/i, match=>match+'<aside class="team-test-notice">内部学习测试 · 进度单独保存'+back+loginCode+'</aside>'));
       }
       if (req.method === "HEAD") {
         res.writeHead(200, {

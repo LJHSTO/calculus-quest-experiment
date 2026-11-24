@@ -332,7 +332,7 @@ document.addEventListener("DOMContentLoaded", function() {
   window.CQ = {
     start(label) { if(window.__cqRestoringProgress)return; current=label; entry(); render(); },
     hint() { if(window.__cqRestoringProgress)return; entry().hints++; render(); },
-    attempt(correct,detail,parameters) { if(window.__cqRestoringProgress)return !!correct; if(parameters) window.OpenMaicLearningEvidence?.recordChallenge({challenge_id:"GH-01-K02"+"-maic-"+parameters.task+"-"+parameters.round,knowledge_point_id:"GH-01-K02",is_correct:!!correct,independent:false,evidence_scope:"openmaic_game_attempt",feedback_version:"openmaic-games-20261102-v1",parameters}); entry().attempts.push({correct:!!correct,detail:String(detail||''),time:new Date().toISOString()}); render(); return !!correct; },
+    attempt(correct,detail,parameters) { if(window.__cqRestoringProgress)return !!correct; if(parameters) window.OpenMaicLearningEvidence?.recordChallenge({challenge_id:"GH-01-K02"+"-maic-"+parameters.task+"-"+parameters.round,knowledge_point_id:"GH-01-K02",is_correct:!!correct,independent:false,evidence_scope:"openmaic_game_attempt",feedback_version:"openmaic-coordinate-audit-r39-v2",parameters}); entry().attempts.push({correct:!!correct,detail:String(detail||''),time:new Date().toISOString()}); render(); return !!correct; },
     complete() { if(window.__cqRestoringProgress)return category(entry()); const e=entry(); e.completed=true; render(); return category(e); },
     getProgress() { return {current,rounds:Array.from(rounds.values()).slice(-8).map(e=>({round:e.round,hints:e.hints,count:(e.restoredAttempts||0)+e.attempts.length,incorrect:Boolean(e.restoredIncorrect||e.attempts.some(a=>!a.correct)),completed:e.completed}))}; },
     restoreProgress(saved) { if(!saved||!Array.isArray(saved.rounds))return;rounds.clear();for(const s of saved.rounds.slice(-8)){if(typeof s.round!=='string')continue;rounds.set(s.round.slice(0,64),{round:s.round.slice(0,64),hints:Number.isFinite(s.hints)?Math.max(0,Math.min(10000,Math.trunc(s.hints))):0,attempts:[],restoredAttempts:Number.isFinite(s.count)?Math.max(0,Math.min(10000,Math.trunc(s.count))):0,restoredIncorrect:s.incorrect===true,completed:s.completed===true});}current=rounds.has(saved.current)?saved.current:'第一轮';entry();render(); },
@@ -586,6 +586,18 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     window.submitTask = function() {
+        for (let i = 0; i < state.points.length; i++) {
+            const number = document.getElementById(`calc-${i}`);
+            const on = document.getElementById(`on-${i}`);
+            const hasAnswer = on.classList.contains('active') || on.nextElementSibling.classList.contains('active');
+            if (number.value === '' || !hasAnswer) {
+                const feedback = document.getElementById('feedback');
+                feedback.textContent = `第 ${i+1} 个点还需要${number.value === '' ? '填写计算结果' : '选择是否在图像上'}。`;
+                feedback.style.display = 'block';
+                (number.value === '' ? number : on).focus();
+                return;
+            }
+        }
         let allCorrect = true;
         let hasWrongPoint = false;
 

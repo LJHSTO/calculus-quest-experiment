@@ -113,3 +113,27 @@
   .core-learning-workspace .multi-scene-scene-option > .scene-choice-state { flex-wrap: wrap; height: auto; gap: 2px; }
   .core-learning-workspace .workspace-canvas-toolbar .multi-scene-scene-option :is(.coach-recommendation-badge, .scene-selection-badge) { font-size: 10px; padding: 0 4px; }
 }
+
+/* Both responses express the learner's decision about the same invitation. */
+[role="group"][aria-label="回应知点邀请"],
+#learn-view [role="group"][aria-label="回应知点邀请"] {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:8px;
+}
+[role="group"][aria-label="回应知点邀请"] > button:is(:first-child,:last-child),
+#learn-view [role="group"][aria-label="回应知点邀请"] > button:is(:first-child,:last-child) {
+  width:100%; min-width:0; min-height:44px; margin:0; padding:8px 10px;
+  border:1px solid #796b9d; border-radius:8px; background:#fff; color:#40315e;
+  box-shadow:none; font-family:inherit; font-size:15px; font-weight:600; line-height:1.45;
+  white-space:normal; cursor:pointer;
+}
+[role="group"][aria-label="回应知点邀请"] > button:is(:hover,:focus-visible),
+#learn-view [role="group"][aria-label="回应知点邀请"] > button:is(:hover,:focus-visible) {
+  background:#f2eef9; border-color:#634e88; color:#352452;
+}
+[role="group"][aria-label="回应知点邀请"] > button:focus-visible,
+#learn-view [role="group"][aria-label="回应知点邀请"] > button:focus-visible {
+  outline:2px solid #694990; outline-offset:2px;
+}

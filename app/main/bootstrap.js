@@ -75,6 +75,12 @@ function renderBottomNextButton() {
   const pending = typeof agenticIsCurrentPending === "function" && agenticIsCurrentPending(unit.id);
   const returningToQuiz = typeof quizResourceReviewContext === "function"
     && Boolean(quizResourceReviewContext(unit.id));
+  // The form owns submission and points out any missing answers.
+  if (globalThis.StudyEntry && needsQuizSubmit && !outcomeAction && !returningToQuiz) {
+    wrapper.hidden = !wrapper.childElementCount;
+    scheduleLearningActionDockPosition();
+    return;
+  }
   const cta = typeof agenticCompletionCta === "function"
     ? agenticCompletionCta(unit)
     : { label: state.completed.includes(unit.id) ? "复习并跳到下一节" : "完成本节并跳到下一节", disabled: false };

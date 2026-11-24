@@ -177,8 +177,16 @@ function sanitizeCoursewareLearningEvent(raw = {}) {
   return result;
 }
 
+function coursewareAssetUrl(path) {
+  // Sandboxed courseware loads its scripts, fonts and images without the team cookie.
+  const teamBase = window.CQ_TEAM_BASE || '';
+  const publicBase = teamBase.replace(/\/team-test\/(?:sequence|jump)$/, '/');
+  const base = publicBase !== teamBase ? new URL(publicBase, location.origin) : document.baseURI;
+  return new URL(path, base).href;
+}
+
 function coursewareFrameUrl(path) {
-  const url = resourceUrl(path);
+  const url = coursewareAssetUrl(resourceUrl(path));
   const version = typeof CoursewareContextCore !== "undefined"
     ? CoursewareContextCore.BRIDGE_VERSION
     : "";
@@ -344,6 +352,15 @@ function setupLearningCanvasLayoutSync() {
       player.querySelectorAll("iframe.embed-frame, iframe[data-courseware-frame]")
     ).find((candidate) => candidate.contentWindow === event.source);
     if (!frame) return;
+    if (event.data?.type === "cq:space-alternative") {
+      const unitId = getUnit()?.id;
+      if (unitId === event.data.unitId && frame.dataset.contextSceneType === "visualization3d" && frame.getClientRects().length) {
+        const simulation = Array.from(player.querySelectorAll('[data-knowledge-scene="simulation"]'))
+          .find(button => button.dataset.unit === unitId && !button.disabled && button.getClientRects().length);
+        simulation?.click();
+      }
+      return;
+    }
     if (event.data?.type === "cq:bridge-ready") {
       scheduleLearningCanvasLayoutSync("courseware-bridge-ready");
       return;
@@ -1256,7 +1273,7 @@ function renderAssessmentBanner(unit) {
   if (!unit.assessmentPhase) return "";
   return `
     <div class="assessment-banner ${unit.assessmentPhase}">
-      <p>${phaseGoal(unit.assessmentPhase)}</p>
+      <p>${unit.assessmentPhase === "pre" && unit.chapterId === "V14-C1" && globalThis.StudyEntry ? "预计 10 分钟。" : ""}${phaseGoal(unit.assessmentPhase)}</p>
     </div>
   `;
 }
@@ -2205,7 +2222,7 @@ function renderLessonTimelineCard(unit, index) {
     ? agenticUnitCompletionAllowed(unit.id)
     : typeof agenticIsUnitUnlocked !== "function" || agenticIsUnitUnlocked(unit.id);
   const isLocked = !isUnlocked && !isSkipped;
-  const isDone = state.completed.includes(unit.id);
+  const isDone = state.completed.includes(unit.id) || (unit.type === "quiz" && (state.submittedQuizzes || []).includes(unit.id));
   const isRecommended = isUnlocked && !isSkipped && !isDone && !isPendingReview;
   const cls = [
     "lesson-card",
@@ -2356,14 +2373,15 @@ function renderKnowledgeSceneEntry(unit, types) {
     'GH-02-K02': ['分别从左、从右靠近，比较趋近值。', '判断修改点值能否改变两侧的趋近结果。', '填写左右两侧的结果，沿图检查判断过程。', '换一个视角，比较左右两侧真正的高度。'],
     'GH-02-K03': ['拖动点值，让它与附近图像接上。', '选择可修补的间断，并尝试修补。', '逐个检查点值、共同极限及两者关系。', '只改中间的点，观察能否接上两边的图像。']
   }[pointId] || [];
+  const commonTable = window.LearningWorkspace?.hasCommonTableTask?.(unit);
   return `<section class="multi-scene-scene-awaiting" aria-label="选择互动方式">
-    <h2>选一个方式，马上试一试</h2>
-    <p>都围绕当前知识点。先选你想做的一项，之后可以随时切换。</p>
+    <h2>${commonTable ? '想多看一个例子？' : '选一个方式，马上试一试'}</h2>
+    <p>${commonTable ? '下方课件可自由探索。准备好后，进入本节检测，读表判断输入靠近目标时输出的变化。' : '都围绕当前知识点。先选你想做的一项，之后可以随时切换。'}</p>
     <div class="scene-entry-grid">${['simulation','game','mindMap','visualization3d'].map((id, index) => {
       const type=types.find(t=>t.id===id), resource=type&&knowledgeResourceCandidate(unit,id);
       if(!resource)return '';
       const meta=sceneChoiceMeta(type), recommended=recommendation.recommended?.typeId===id;
-      return `<button type="button" class="scene-entry-card" data-knowledge-scene="${id}" data-unit="${escapeHtml(unit.id)}"><span class="scene-entry-title">${escapeHtml(meta.title)}${recommended?'<em>系统推荐</em>':''}</span><span>${escapeHtml(tasks[index] || resource.teachingContext?.task || '打开课件，跟着操作提示探索。')}</span><small>开始体验 →</small></button>`;
+      return `<button type="button" class="scene-entry-card" data-knowledge-scene="${id}" data-unit="${escapeHtml(unit.id)}"><span class="scene-entry-title">${escapeHtml(meta.title)}${recommended?'<em>系统推荐</em>':''}</span><span>${escapeHtml(tasks[index] || resource.teachingContext?.task || '打开课件，跟着操作提示探索。')}</span>${recommended && recommendation.recommended.reasonLabels?.length ? '<small class="coach-recommendation-reason">推荐理由：'+escapeHtml(recommendation.recommended.reasonLabels.slice(0,2).join('、'))+'</small>' : ''}<small>开始体验 →</small></button>`;
     }).join('')}</div>
   </section>`;
 }
@@ -2543,7 +2561,7 @@ function syncAgenticPlayerCta(unit) {
     els.completeLesson.disabled = false;
     els.completeLesson.setAttribute("aria-controls", "knowledge-transition-choice");
     els.completeLesson.dataset.focusKnowledgeTransition = "true";
-  } else if (unit.type === "knowledge" && !selectedKnowledgeSceneType(unit)) {
+  } else if (unit.type === "knowledge" && !window.LearningWorkspace?.hasCommonTableTask?.(unit) && !selectedKnowledgeSceneType(unit)) {
     els.completeLesson.disabled = false;
     els.completeLesson.textContent = "先选择一个互动场景";
     els.completeLesson.dataset.scrollKnowledgeScene = "true";

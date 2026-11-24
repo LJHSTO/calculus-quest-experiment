@@ -2,7 +2,15 @@
   'use strict';
   if(!global.LOCAL_REVIEW)return;
   const labels={A:'A · 固定配置',B:'B · 自主配置＋关联回顾',C:'C · 自主配置＋自行回顾'};
-  const destinations=[['GH-01-K01','课程学习'],['baseline','学习前问卷'],['V14-C1-pre','数学前测'],['guide','操作指引'],['settings','帮助设置'],['review-mid','中段回顾'],['GH-02-K01','第二阶段学习'],['V14-C1-post','数学后测'],['review-final','最终回顾'],['final','当天体验问卷'],['retention','三天后 · 保持测验'],['transfer','三天后 · 近迁移测验'],['regulation','三天后 · 调节任务'],['followup','三天后 · 随访问卷'],['answers','统一答案反馈']];
+  const destinations=[
+    ['baseline','学习前问卷'],['V14-C1-pre','数学前测'],['guide','操作指引'],['settings','帮助设置'],
+    ['GH-01-K01','第一课 · 函数规则'],['GH-01-K02','第二课 · 坐标与图像'],['GH-01-K03','第三课 · 变化方向'],
+    ['review-mid','中段回顾'],
+    ['GH-02-K01','第四课 · 从数表观察趋近'],['GH-02-K02','第五课 · 左右极限'],['GH-02-K03','第六课 · 连续'],
+    ['V14-C1-post','数学后测'],['review-final','最终回顾'],['final','当天体验问卷'],
+    ['retention','三天后 · 保持测验'],['transfer','三天后 · 近迁移测验'],['regulation','三天后 · 调节任务'],
+    ['followup','三天后 · 随访问卷'],['answers','统一答案反馈']
+  ];
   const element=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   async function enter(){
     const arm=global.StudyEntry?.arm||'B';
@@ -26,7 +34,7 @@
       await global.KnowledgeAssistant?.reloadLearnerPolicy();
     }
     if(destination==='answers')return global.ThreeArmStudyUI.openFinalFeedback();
-    if(destination==='guide')return global.OperationGuide.open();
+    if(destination==='guide')return global.OperationGuide.open({previewStudyTour:true});
     if(destination==='settings')return global.LearnerSetup.open();
     if(['baseline','final','followup'].includes(destination))return global.ThreeArmStudyUI.openSurvey(destination);
     if(destination.startsWith('review-'))return global.ThreeArmStudyUI.openReview();

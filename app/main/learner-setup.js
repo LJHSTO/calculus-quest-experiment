@@ -78,7 +78,12 @@
     if(!isCurrent())return;const d=await request();if(!isCurrent())return;applyData(d);
     if(preparation?.required&&preparation.stage==='entry'){await global.PilotStudyUI.open();return;}
     if(study&&preparation?.stage==='baseline'){dialog?.close();await global.ThreeArmStudyUI.openSurvey('baseline');return;}
-    if(study&&preparation?.stage==='orientation'){dialog?.close();const complete=await global.OperationGuide.open();if(complete)await open(isCurrent);return;}
+    if(study&&preparation?.stage==='orientation'){
+      dialog?.close();
+      if(!await global.OperationGuide.open({required:true})||!isCurrent())return;
+      const refreshed=await request();if(!isCurrent())return;applyData(refreshed);
+      if(preparation?.stage==='orientation')return;
+    }
     if(!global.LOCAL_REVIEW&&(preparation?.stage==='configuration'||pilot?.enrollment?.stage==='configuration')){
       dialog?.close();const toured=await global.OperationGuide?.open({required:true});if(!toured||!isCurrent())return;
     }
@@ -279,7 +284,7 @@
         select.onchange=()=>{a.reason=select.value;noteMode();if(a.reason==='other')note.focus({preventScroll:true});savePreferenceDraft();logJourney('configuration_reason_selected',{dimension:d.id,reason:a.reason});};
       }else{body.append(el('h3',hasSavedPreferences()?'已保存的学习偏好':'核对你的选择'),el('p',hasSavedPreferences()?'点击下方“修改”调整任意一项，保存后用于之后的帮助。已有作答和历史设置会保留。':'这些设置只影响之后的帮助，不替你作答，也不改变测验评分。'));for(const d of C.dimensions){const row=el('div');row.className='learner-review-row';const a=answers[d.id];row.dataset.dimension=d.id;row.append(el('strong',d.short),el('span',d.options.find(o=>o[0]===a.value)?.[1]),el('small',C.reasonLabel(d.id,a.reason)||'尚未选择理由'),button('修改'+d.short,()=>{step=C.dimensions.indexOf(d);draw();}));const effect=el('p',C.behaviorSummary(answers).find(([id])=>id===d.id)[1]);effect.className='learner-review-effect';row.append(effect);body.append(row);}}
       dialog.append(body);const footer=el('footer');footer.className='learner-setup-footer';
-      const defaultsInfo=el('details');defaultsInfo.className='learner-defaults-info';defaultsInfo.append(el('summary','默认设置是什么？'),el('p',C.configurationPolicy.defaultRationale));body.append(defaultsInfo);if(step===6){const limits=el('p','输入、拖动和独立测验时保持安静。设置只影响之后的帮助；间隔到期不会自动触发，未回应不算同意。');limits.className='learner-review-limits';body.append(limits);}
+      if(step===6){const limits=el('p','输入、拖动和独立测验时保持安静。设置只影响之后的帮助；间隔到期不会自动触发，未回应不算同意。');limits.className='learner-review-limits';body.append(limits);}
       footer.append(button('先使用全部默认设置',()=>{logJourney('configuration_defaults_chosen');answers=C.defaults();for(const a of Object.values(answers))a.reason='default';selectionSource='defaults_button';step=6;draw();}));
       if(step>0)footer.append(button('上一步',()=>{step--;draw();}));
       footer.append(button(step<5?'下一项':step===5?'核对选择':hasSavedPreferences()?'保存修改并返回学习':'保存并开始学习',async()=>{if(step<6){const d=C.dimensions[step],a=answers[d.id];if(!a.reason||(a.reason==='other'&&!a.note.trim()))throw new Error('请选择理由；其他原因需要补充说明');step++;draw();return;}

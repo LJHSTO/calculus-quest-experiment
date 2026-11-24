@@ -1017,7 +1017,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] .prediction-toggle{margin:0;}
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] :is(.prediction-btn,#submit-point-btn){min-height:40px;padding:7px;margin:0;}
 }
-</style></head>
+</style><style>.message-banner.observed{color:#edf5ff;background:#223952;border:1px solid #6083a8}</style></head>
 <body>
 
 <script type="application/json" id="widget-config">
@@ -1646,17 +1646,9 @@ function animate(timestamp) {
     state.leftLimitY = leftL;
     state.rightLimitY = rightL;
 
-    const sameLimit = (typeof leftL === 'number' && typeof rightL === 'number' && Math.abs(leftL - rightL) < 0.01);
-    
     updateReadingPanel();
-
-    if (sameLimit) {
-      showMessage('🎉 会师成功！左极限 = 右极限，极限存在！', 'success');
-      updateStatus('ended-meet');
-    } else {
-      showMessage('❌ 会师失败！左极限 ≠ 右极限，极限不存在！', 'fail');
-      updateStatus('ended-miss');
-    }
+    showMessage(limitObservation(leftL, rightL).message, 'observed');
+    updateStatus('ended');
 
     document.getElementById('mainBtn').innerHTML = '▶ 启动';
   }
@@ -1687,8 +1679,8 @@ function updateReadingPanel() {
   const rightL = getLimitY(a, 'right', type);
   const fa = f_at_a(a, type);
 
-  document.getElementById('leftLimitVal').textContent = (leftL !== null && isFinite(leftL)) ? (Number.isFinite(Number(leftL)) ? Number(leftL) : 0).toFixed(3) : '∞';
-  document.getElementById('rightLimitVal').textContent = (rightL !== null && isFinite(rightL)) ? (Number.isFinite(Number(rightL)) ? Number(rightL) : 0).toFixed(3) : '∞';
+  document.getElementById('leftLimitVal').textContent = (leftL !== null && isFinite(leftL)) ? (Number.isFinite(Number(leftL)) ? Number(leftL) : 0).toFixed(3) : '+∞';
+  document.getElementById('rightLimitVal').textContent = (rightL !== null && isFinite(rightL)) ? (Number.isFinite(Number(rightL)) ? Number(rightL) : 0).toFixed(3) : '+∞';
   document.getElementById('fAtAVal').textContent = (fa !== null && isFinite(fa)) ? (Number.isFinite(Number(fa)) ? Number(fa) : 0).toFixed(3) : '无定义';
 
   const leftY = f_eval(state.leftAntX, a, type);
@@ -1697,15 +1689,19 @@ function updateReadingPanel() {
   document.getElementById('rightYVal').textContent = (rightY !== null && isFinite(rightY)) ? (Number.isFinite(Number(rightY)) ? Number(rightY) : 0).toFixed(3) : '—';
 
   if (state.ended) {
-    const same = (typeof leftL === 'number' && typeof rightL === 'number' && Math.abs(leftL - rightL) < 0.01);
-    if (same) {
-      document.getElementById('conclusionVal').textContent = '极限存在 ✓';
-      document.getElementById('conclusionVal').style.color = '#6ee7b7';
-    } else {
-      document.getElementById('conclusionVal').textContent = '极限不存在 ✗';
-      document.getElementById('conclusionVal').style.color = '#fca5a5';
-    }
+    document.getElementById('conclusionVal').textContent = limitObservation(leftL, rightL).label;
+    document.getElementById('conclusionVal').style.color = '#c4ddff';
   }
+}
+
+function limitObservation(left, right) {
+  if (left === Infinity && right === Infinity) {
+    return { label:'两侧都趋向正无穷', message:'从左边和右边靠近时，函数值都越来越大，没有趋近某个有限的数。' };
+  }
+  if (left === right) {
+    return { label:'两侧趋向同一个数', message:'从两侧靠近时，函数值都趋向 ' + left + '，这就是该处的极限。' };
+  }
+  return { label:'两侧趋向不同的数', message:'左侧趋向 ' + left + '，右侧趋向 ' + right + '。两侧不同，没有共同的极限。' };
 }
 
 function updateStatus(type) {
@@ -1715,8 +1711,7 @@ function updateStatus(type) {
     case 'idle': badge.textContent = '等待启动'; break;
     case 'running': badge.textContent = '趋近中…'; break;
     case 'paused': badge.textContent = '已暂停'; break;
-    case 'ended-meet': badge.textContent = '会师成功 ✓'; break;
-    case 'ended-miss': badge.textContent = '会师失败 ✗'; break;
+    case 'ended': badge.textContent = '观察完成'; break;
   }
 }
 
@@ -1941,7 +1936,7 @@ animId = requestAnimationFrame(animate);
 
 CQSimulationState.install('GH-02-K02',{
  get:()=>({functionType:state.functionType,a:state.breakpoint,left:state.leftAntX,right:state.rightAntX,leftStart:state.leftAntStartX,rightStart:state.rightAntStartX,speed:state.speed,directionLock:state.directionLock,readingSync:state.readingSync,epsilon:state.epsilon,started:state.running||state.paused||state.ended,ended:state.ended,leftReached:state.leftLimitReached,rightReached:state.rightLimitReached,leftY:Number.isFinite(state.leftLimitY)?state.leftLimitY:state.leftLimitY===Infinity?'infinity':null,rightY:Number.isFinite(state.rightLimitY)?state.rightLimitY:state.rightLimitY===Infinity?'infinity':null,message:document.getElementById('messageBanner').textContent.slice(0,300)}),
- set:s=>{const num=CQSimulationState.number;state.functionType=[0,1,2,3].includes(s.functionType)?s.functionType:0;state.breakpoint=num(s.a,0,-10,10);state.leftAntStartX=num(s.leftStart,-4,-10,10);state.rightAntStartX=num(s.rightStart,4,-10,10);state.leftAntX=num(s.left,state.leftAntStartX,-20,20);state.rightAntX=num(s.right,state.rightAntStartX,-20,20);state.speed=num(s.speed,1,.01,10);state.directionLock=s.directionLock===true;state.readingSync=s.readingSync!==false;state.epsilon=num(s.epsilon,.1,.000001,10);state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.leftLimitReached=s.leftReached===true;state.rightLimitReached=s.rightReached===true;state.leftLimitY=s.leftY==='infinity'?Infinity:typeof s.leftY==='number'&&Number.isFinite(s.leftY)?s.leftY:null;state.rightLimitY=s.rightY==='infinity'?Infinity:typeof s.rightY==='number'&&Number.isFinite(s.rightY)?s.rightY:null;document.querySelectorAll('.preset-btn').forEach((b,i)=>b.classList.toggle('active',i===state.functionType));document.getElementById('direction_lock-toggle').classList.toggle('active',state.directionLock);document.getElementById('reading_panel_sync-toggle').classList.toggle('active',state.readingSync);for(const [key,value]of [['approach_speed',state.speed],['breakpoint',state.breakpoint],['leftStart',state.leftAntStartX],['rightStart',state.rightAntStartX],['epsilon',state.epsilon]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-slider-val').textContent=value;}document.getElementById('mainBtn').textContent=state.ended?'▶ 重新开始':state.paused?'▶ 继续':'▶ 启动';updateHUD();updateReadingPanel();updateStatus(state.ended?(state.leftLimitY===state.rightLimitY?'ended-meet':'ended-miss'):state.paused?'paused':'idle');validateStartConfiguration();if(typeof s.message==='string')document.getElementById('messageBanner').textContent=s.message.slice(0,300);draw();}
+ set:s=>{const num=CQSimulationState.number;state.functionType=[0,1,2,3].includes(s.functionType)?s.functionType:0;state.breakpoint=num(s.a,0,-10,10);state.leftAntStartX=num(s.leftStart,-4,-10,10);state.rightAntStartX=num(s.rightStart,4,-10,10);state.leftAntX=num(s.left,state.leftAntStartX,-20,20);state.rightAntX=num(s.right,state.rightAntStartX,-20,20);state.speed=num(s.speed,1,.01,10);state.directionLock=s.directionLock===true;state.readingSync=s.readingSync!==false;state.epsilon=num(s.epsilon,.1,.000001,10);state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.leftLimitReached=s.leftReached===true;state.rightLimitReached=s.rightReached===true;state.leftLimitY=s.leftY==='infinity'?Infinity:typeof s.leftY==='number'&&Number.isFinite(s.leftY)?s.leftY:null;state.rightLimitY=s.rightY==='infinity'?Infinity:typeof s.rightY==='number'&&Number.isFinite(s.rightY)?s.rightY:null;document.querySelectorAll('.preset-btn').forEach((b,i)=>b.classList.toggle('active',i===state.functionType));document.getElementById('direction_lock-toggle').classList.toggle('active',state.directionLock);document.getElementById('reading_panel_sync-toggle').classList.toggle('active',state.readingSync);for(const [key,value]of [['approach_speed',state.speed],['breakpoint',state.breakpoint],['leftStart',state.leftAntStartX],['rightStart',state.rightAntStartX],['epsilon',state.epsilon]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-slider-val').textContent=value;}document.getElementById('mainBtn').textContent=state.ended?'▶ 重新开始':state.paused?'▶ 继续':'▶ 启动';updateHUD();updateReadingPanel();updateStatus(state.ended?'ended':state.paused?'paused':'idle');validateStartConfiguration();if(state.ended)showMessage(limitObservation(getLimitY(state.breakpoint,'left',state.functionType),getLimitY(state.breakpoint,'right',state.functionType)).message,'observed');draw();}
 });
 </script>
 <script id="openmaic-audit-repair-shim-v5">

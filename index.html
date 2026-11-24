@@ -11,11 +11,11 @@
     <link rel="icon" href="data:," />
     <script>
       (function(){
-        var params=new URLSearchParams(location.search),value=params.get('study'),registrationToken=params.get('registration')||'';
+        var params=new URLSearchParams(location.search),value=params.get('study'),registrationToken=params.get('registration')||new URLSearchParams(location.hash.slice(1)).get('registration')||'';
         if(registrationToken)value='assigned';
         if(!['A','B','C','assigned'].includes(value))return;
         window.StudyEntry=Object.freeze({arm:value,storageSuffix:':study:'+value,registrationToken});
-        if(registrationToken){params.delete('registration');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);}
+        if(registrationToken){params.delete('registration');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:''));}
         var originalFetch=window.fetch;
         window.fetch=function(input,init){
           var url=new URL(input instanceof Request?input.url:input,document.baseURI);
@@ -331,7 +331,7 @@
           <div class="workspace-mobile-nav" role="tablist" aria-label="学习工作区">
             <button type="button" role="tab" data-workspace-pane="path" aria-selected="false">课程路径</button>
             <button type="button" role="tab" data-workspace-pane="course" aria-selected="true">课件</button>
-            <button type="button" role="tab" data-workspace-pane="assistant" aria-selected="false">学习助手</button>
+            <button type="button" role="tab" data-workspace-pane="assistant" aria-selected="false">知点助教</button>
           </div>
           <aside class="chapter-rail collapsed" aria-label="大章节" aria-hidden="true" id="chapter-rail" hidden>
             <div class="rail-header">
@@ -401,7 +401,7 @@
                 <button class="button soft" type="button" id="pilot-entry-button">预试</button>
                 <button class="button soft" type="button" id="learner-preferences-button">学习偏好</button>
                 <button class="button soft" id="workspace-coach-toggle" type="button" aria-controls="agentic-coach-panel" aria-expanded="false" hidden>待确认选择</button>
-                <button class="classroom-icon-button" id="workspace-tools-toggle" type="button" aria-controls="workspace-tools-body" aria-expanded="true" aria-label="收起知点" title="收起知点"><span>知点</span><img src="assets/classroom-icons/PanelRightClose.svg" alt="" /></button>
+                <button class="classroom-icon-button" id="workspace-tools-toggle" type="button" aria-controls="workspace-tools-body" aria-expanded="true" aria-label="收起知点" title="收起知点"><span>知点 AI</span><img src="assets/classroom-icons/PanelRightClose.svg" alt="" /></button>
               </div>
             </div>
             <div id="agentic-coach-panel" class="agentic-coach-panel" aria-live="polite"></div>

@@ -173,8 +173,8 @@
       const focuses={'GH-01-K01':'输入与输出的对应关系','GH-01-K02':'横坐标和纵坐标的位置','GH-01-K03':'从左到右的上升、下降方向','GH-02-K01':'输入靠近时输出的趋势','GH-02-K02':'左边和右边分别趋向哪里','GH-02-K03':'函数值与极限是否相等'};
       const focus=focuses[next.scopeKey]||'这一步的解法';
       body.append(el('p',reflection?`你已经比较了几个不同状态。我可以带你整理${focus}。`:c.inquiry.basis==='repeated_task_failures'?`刚才连续两次尝试还没成功。我可以带你检查${focus}。`:`前面的检测里还有需要巩固的地方。我可以带你看懂${focus}。`));
-      body.append(el('p','这条邀请会留在当前任务中；你准备好再选，不用赶时间。'));
-      const actions=el('footer'),start=button(reflection?'请知点带我整理':'请知点讲一下',()=>request({action:'report',confirmed:true,need:reflection?'reflection':'concept',inquiryId:c.id}));start.className='support-primary-action';
+      const actions=el('footer'),start=button(reflection?'请知点带我整理':'请知点讲一下',()=>request({action:'report',confirmed:true,need:reflection?'reflection':'concept',inquiryId:c.id}));
+      actions.setAttribute('role','group');actions.setAttribute('aria-label','回应知点邀请');
       actions.append(start,button('我先自己试',()=>request({action:'decline',id:c.id})));
       const more=checkin(next,false,c.id);more.querySelector('summary').textContent='我需要其他帮助';
       more.append(button('暂时收起邀请',()=>request({action:'postpone',id:c.id})));

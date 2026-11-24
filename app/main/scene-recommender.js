@@ -11,6 +11,15 @@
     modeling: { simulation: 1.2, game: 2.2, mindMap: 1, visualization3d: 2.2 },
     concept: { simulation: 1.8, game: 1.2, mindMap: 1.6, visualization3d: 1 }
   };
+  // Match the opening activity to the specific work in each lesson.
+  const lessonActivities = {
+    'GH-01-K01': ['game', '两条规则在已有样本上的结果相同，需要新输入才能分辨'],
+    'GH-01-K02': ['simulation', '这一节要把点的位置和规则算出的高度对应起来'],
+    'GH-01-K03': ['game', '自己构造一段负值上升或正值下降的图像，可以区分数值的正负和变化方向'],
+    'GH-02-K01': ['simulation', '并排看两侧数值的变化，比较容易发现趋势'],
+    'GH-02-K02': ['mindMap', '分开整理左右两侧，有助于判断它们是否趋向同一个值'],
+    'GH-02-K03': ['mindMap', '判断连续时需要把三个条件放在一起核对']
+  };
   const REASON_LABELS = {
     definition_match: "适合先建立直观定义",
     method_match: "适合梳理方法与步骤",
@@ -97,9 +106,16 @@
       addScore(item, 1.8, "review_unseen");
     }
 
+    if (context.lessonActivity?.[0] === typeId && !context.reviewMode && context.masteryLevel === null) {
+      item.score += 3;
+      item.reasons.push('lesson_task_match');
+    }
     item.score = Math.round(item.score * 100) / 100;
     item.reasons = Array.from(new Set(item.reasons));
-    item.reasonLabels = item.reasons.map((reason) => REASON_LABELS[reason]).filter(Boolean);
+    const learnerReasons = item.reasons.filter(reason => /^(low_mastery_|high_mastery_|review_)/.test(reason));
+    const orderedReasons = [...new Set([...learnerReasons, ...item.reasons])];
+    item.reasonLabels = orderedReasons.map(reason => REASON_LABELS[reason]).filter(Boolean);
+    if (item.reasons.includes('lesson_task_match')) item.reasonLabels.unshift(context.lessonActivity[1]);
     return item;
   }
 
@@ -128,6 +144,7 @@
       if (typeId && !available.has(typeId)) available.set(typeId, candidate);
     });
     const context = {
+      lessonActivity:lessonActivities[knowledgePoint.id],
       conceptKind,
       masteryLevel: normalizedMastery,
       experienced,

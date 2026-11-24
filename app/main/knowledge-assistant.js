@@ -324,7 +324,7 @@ const proactiveJustificationDrafts = new Map();
           <small data-knowledge-proactive-eyebrow>知点留意到</small>
           <strong data-knowledge-proactive-title></strong>
           <p data-knowledge-proactive-body></p>
-          <div class="knowledge-proactive-actions" data-knowledge-proactive-actions>
+          <div class="knowledge-proactive-actions" role="group" aria-label="回应知点邀请" data-knowledge-proactive-actions>
             <button type="button" data-knowledge-proactive-accept>带我看看</button>
             <button type="button" data-knowledge-proactive-snooze>稍后</button>
           </div>
@@ -1835,7 +1835,7 @@ const proactiveJustificationDrafts = new Map();
     const node = document.createElement("figure");
     node.className = "knowledge-outcome-figure";
     const image = document.createElement("img");
-    image.src = figure.src;
+    image.src = typeof assessmentFigureUrl === 'function' ? assessmentFigureUrl(figure) : figure.src;
     image.alt = String(figure.alt || "");
     image.width = 640;
     image.height = 300;
@@ -1886,9 +1886,10 @@ const proactiveJustificationDrafts = new Map();
       number.textContent = `第 ${index + 1} 题`;
       const result = document.createElement("strong");
       result.textContent = review.answersReleased
-        ? itemScored ? item.isCorrect ? "回答正确" : "需要复盘"
+        ? itemScored ? item.isCorrect ? "✓ 回答正确" : "需要复盘"
           : item.responseKind === "skipped" || item.response === "skip" ? "已跳过，未计分" : "暂未计分"
         : "作答已记录";
+      if (review.answersReleased && item.isCorrect === true) result.className = 'answer-verdict-correct';
       itemHeading.append(number, result);
       const prompt = document.createElement("p");
       setQuestionMathContent(prompt, item.prompt || "");
@@ -2892,6 +2893,7 @@ const proactiveJustificationDrafts = new Map();
   }
 
   function renderProactiveSuggestion() {
+    if (proactiveDecision) proactiveCoach?.markPresented?.(proactiveDecision.id);
     scheduleDesignSpaceSync();
     const suggestion = proactiveDecision;
     const visible = !supportSurfaceOwnsContent() && proactiveSuggestionVisible(suggestion);
@@ -4290,8 +4292,8 @@ const proactiveJustificationDrafts = new Map();
 
   function quizQuestionContextNode(context) {
     if(!context?.questionId||!courseMeta().quizSubmitted)return null;
-    const section=document.createElement('section');section.className='support-question-context';
-    const title=document.createElement('strong');title.textContent=`正在讲解：本次检测第 ${context.position} 题`;
+    const section=document.createElement('details');section.className='support-question-context';
+    const title=document.createElement('summary');title.textContent=`查看第 ${context.position} 题和我的作答`;
     const question=document.createElement('p');setQuestionMathContent(question,context.question||'');
     const response=document.createElement('p');setQuestionMathContent(response,'你提交的回答：'+(context.studentResponse||'未作答'));
     const locate=document.createElement('button');locate.type='button';locate.className='support-question-locate';locate.textContent='定位到这道题';
@@ -4305,11 +4307,10 @@ const proactiveJustificationDrafts = new Map();
     article.dataset.proactivePromptId = prompt?.id || "";
     const heading = document.createElement("div");
     const label = document.createElement("strong");
-    label.textContent = "一起看这一步";
-    const badge = document.createElement("small");
-    badge.textContent = "学习帮助";
+    label.textContent = "知点的提示";
     heading.append(label);
     const body = document.createElement("p");
+    body.className = "study-agent-prompt-body";
     setQuestionMathContent(body, prompt?.content || "");
     if(activePromptDecision(prompt)){
       body.dataset.supportBody=prompt.interventionId;
@@ -4318,7 +4319,7 @@ const proactiveJustificationDrafts = new Map();
         valid:()=>syncProactiveExposureOwner()===ownerKey&&designSpaceSnapshot().prompt?.id===prompt.id});
     }
     article.append(heading, body);
-    const questionContext=quizQuestionContextNode(prompt?.questionContext);if(questionContext)article.insertBefore(questionContext,body);
+    const questionContext=quizQuestionContextNode(prompt?.questionContext);if(questionContext)article.append(questionContext);
     if (prompt?.contextSummary && !global.StudyEntry) {
       const evidence = document.createElement("div");
       evidence.className = "knowledge-proactive-evidence";
@@ -4331,7 +4332,7 @@ const proactiveJustificationDrafts = new Map();
       replyOptions.className = "knowledge-proactive-reply-options";
       replyOptions.setAttribute("aria-label", "选择一个回答起点");
       const optionsHint = document.createElement("span");
-      optionsHint.textContent = "点击发送你的想法；也可以在下面自己写";
+      optionsHint.textContent = "选择一个想讨论的问题";
       replyOptions.appendChild(optionsHint);
       prompt.replyOptions.slice(0, 4).forEach((item) => {
         const option = String(item || "").trim();
@@ -4399,7 +4400,8 @@ const proactiveJustificationDrafts = new Map();
     const heading = document.createElement("div");
     const label = document.createElement("strong");
     const resultStatus=feedback.status || (feedback.tone==='success'?'correct':feedback.tone==='warning'?'incorrect':'');
-    label.textContent = ({correct:'这道检查题答对了',incorrect:'这道检查题还需要再看看',skipped:'已跳过本次检查',declined:'已跳过本次检查'})[resultStatus] || feedback.title || "本次帮助";
+    label.textContent = ({correct:'✓ 回答正确',incorrect:'这道检查题还需要再看看',skipped:'已跳过本次检查',declined:'已跳过本次检查'})[resultStatus] || feedback.title || "本次帮助";
+    if (resultStatus === 'correct') label.className = 'answer-verdict-correct';
     heading.className='support-check-verdict';
     article.dataset.checkResult=resultStatus;
     heading.appendChild(label);
@@ -4529,6 +4531,8 @@ const proactiveJustificationDrafts = new Map();
       update();wrapper.append(toggle,detail);content=wrapper;
     }
     const actions = document.createElement("footer");
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", "回应知点邀请");
     const accept = document.createElement("button");
     accept.type = "button";
     accept.textContent = suggestion.followupConfirmationRequired?'还没弄懂，继续讲解':suggestion.action==='switch_representation'?(suggestion.actionLabel||'打开推荐课件'):suggestion.authority?.level==='A2'?'我想继续提问':'看看知点的提示';
@@ -4559,12 +4563,12 @@ const proactiveJustificationDrafts = new Map();
       const back=document.createElement('button');back.type='button';back.className='is-primary';back.textContent='回课件试一试';
       accept.classList.remove('is-primary');dismiss.textContent='收起这条提示';
       back.addEventListener('click',()=>{track('proactive_return_to_task',{decisionId:suggestion.decisionId,scopeKey:proactiveScopeKey(courseMeta())});global.TaskSupport?.returnToTask();});
-      actions.prepend(back);
+      actions.removeAttribute('aria-label');actions.prepend(back);
     }
     const actionHelp=document.createElement('small');actionHelp.className='support-action-explanation';actionHelp.textContent='接受后可继续提问或回课件尝试；这次先不看会收起本条，之后只在新的学习需要出现时再提醒。';
     article.append(heading, content, justify, actions);
     const reasoning=proactiveOfferReasoning(suggestion);if(reasoning)article.append(reasoning);
-    const questionContext=quizQuestionContextNode(suggestion.questionContext);if(questionContext)article.insertBefore(questionContext,content);
+    const questionContext=quizQuestionContextNode(suggestion.questionContext);if(questionContext)article.append(questionContext);
     if(suggestion.authority?.autoExpanded && suggestion.authority.receiptId) {
       const undo=document.createElement("button");undo.type="button";undo.textContent="撤销自动展开";
       undo.addEventListener("click",async()=>{
@@ -5005,7 +5009,7 @@ const proactiveJustificationDrafts = new Map();
     const panel=document.createElement('section');panel.className='task-message-actions';panel.setAttribute('aria-label','选择下一步帮助');
     const questionId=message.contextRef?.questionId||message.guidance?.focusQuestionId||s.replyQuestionId;
     const profile=s.researchControls?.profile||{},level=s.supportCycle?.plan?.knowledgeScaffoldLevel||(s.policyState?.lifecycle?.phase==='accepted_pending_response'?s.policyState.lifecycle.supportLevel:profile.initialSupportLevel);
-    const label=document.createElement('p');label.className='task-message-actions-label';label.textContent='下一步需要什么？也可以直接回课件尝试。';panel.append(label);
+    const label=document.createElement('p');label.className='task-message-actions-label';label.textContent='接下来想怎么做？';panel.append(label);
     const actions=document.createElement('div');actions.className='task-help-choices';
     const actionStatus=document.createElement('p');actionStatus.className='task-response-status';actionStatus.setAttribute('role','status');
     const add=(text,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(error){actionStatus.textContent=error.message||'暂未完成，请重试。';}finally{b.disabled=disabled;}};actions.append(b);return b;};
@@ -5021,9 +5025,6 @@ const proactiveJustificationDrafts = new Map();
       else await global.KnowledgeAssistant.startTaskCheck();
     });check.className='task-check-action';check.dataset.taskCheckAction='';check.title='一道同知识点的新小题；作答时帮助先收起，只记录一次，不计成绩。';}
     panel.append(actions,actionStatus);
-    const note=document.createElement('small');note.textContent=cycleCheck||policyCheck
-      ?'想看看自己是否掌握了？点击“用一道题独立检验”，独立作答后就能看到结果。'
-      :'可以说说你现在的判断和理由，让知点帮你核对；也可以回课件继续尝试。';panel.append(note);
     return panel;
   }
 
@@ -5035,6 +5036,10 @@ const proactiveJustificationDrafts = new Map();
     const heading = document.createElement("div");
     const label = document.createElement("strong");
     label.textContent = message.role === "user" ? "你" : "知点";
+    if (options.latestReply) {
+      label.textContent = "知点 · 最近一次回复";
+      article.dataset.latestReply = "";
+    }
     heading.appendChild(label);
     if (message.role === "assistant" && message.provider) {
       const badge = document.createElement("small");
@@ -5188,6 +5193,7 @@ const proactiveJustificationDrafts = new Map();
           }));
         }
         els.messages.appendChild(messageNode(message, {
+          latestReply: message === latestAssistantMessage,
           quizReviewActionable: message.id === latestAssistantMessage?.id
         }));
       });
@@ -5990,7 +5996,7 @@ const proactiveJustificationDrafts = new Map();
       assistantMessage.assistantIntent = event.message?.assistantIntent || "";
       assistantMessage.fallback = event.fallback === true;
       assistantMessage.streaming = false;
-      if (!assistantMessage.content) assistantMessage.content = event.message?.content || "";
+      if (typeof event.message?.content === "string") assistantMessage.content = event.message.content;
       if (event.fallback) {
         provider = {
           id: "fallback",
@@ -6683,8 +6689,8 @@ const proactiveJustificationDrafts = new Map();
       await loadProactiveStudy(courseMeta(),{force:true});render();return true;
     },
     refreshSupportSurface() { scheduleDesignSpaceSync(); },
-    createTaskMessage(message,{actionable=false}={}) {
-      return messageNode(messages.find(item=>item.id===message.id)||message,{task:true,actionable,quizReviewActionable:actionable});
+    createTaskMessage(message,{actionable=false,latestReply=false}={}) {
+      return messageNode(messages.find(item=>item.id===message.id)||message,{task:true,actionable,latestReply,quizReviewActionable:actionable});
     },
     createQuestionContext(questionId) {
       if(!questionId||!courseMeta().quizSubmitted)return null;
@@ -6796,7 +6802,7 @@ const proactiveJustificationDrafts = new Map();
       if(snapshot.prompt&&!snapshot.taskMessages.some(m=>m.role==='assistant')){const actions=taskMessageActions({contextRef:{questionId:snapshot.prompt.questionId}});if(actions)fragment.append(actions);}
       if (snapshot.check) fragment.appendChild(proactiveVerificationNode(snapshot.check));
       if (snapshot.feedback && (!snapshot.feedback.questionId||!global.TaskSupport?.selectedQuestion||snapshot.feedback.questionId===global.TaskSupport.selectedQuestion)) fragment.appendChild(proactiveCheckFeedbackNode(snapshot.feedback));
-      if (supportView.modality === "chat") {
+      if (supportView.modality === "chat" && !global.TaskSupport?.hasConversation(snapshot) && !snapshot.prompt) {
         messages.slice(-4).forEach(message => fragment.appendChild(messageNode(message, { quizReviewActionable: false })));
       }
       return fragment;

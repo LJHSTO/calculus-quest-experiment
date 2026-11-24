@@ -687,6 +687,11 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
+        if (outA === "" || outB === "") {
+            showFeedback("先填好甲、乙两个输出，再比较。", "error");
+            document.getElementById(outA === "" ? "out-a" : "out-b").focus();
+            return;
+        }
         const trueA = calculateRule(0,selectedInput);
         const trueB = calculateRule(1,selectedInput);
 

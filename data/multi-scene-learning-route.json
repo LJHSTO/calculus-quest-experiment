@@ -452,17 +452,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">再看定义域和值域：g(x)=x² 的定义域是负二到二，是可以使用的输入；值域是实际取到的输出，因为平方不超过四，所以是零到四。两个集合说的不是一件事。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-01-K01-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -868,17 +857,6 @@
                         "height": 115,
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">再看定义域和值域：g(x)=x² 的定义域是负二到二，是可以使用的输入；值域是实际取到的输出，因为平方不超过四，所以是零到四。两个集合说的不是一件事。</p>",
-                        "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-01-K01-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
                         "defaultFontName": "Microsoft YaHei"
                       }
                     ],
@@ -2529,17 +2507,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">还要注意：有限个点不能唯一确定函数。把三个输入读清楚：输入零、一、二。规则 2x 加一，与 2x 加一再加上 x 乘以括号 x 减一、再乘以括号 x 减二，在这三个输入上都给出 1、3、5，取值完全相同；其余位置可能不同，所以点只提供线索。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-01-K02-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -3750,17 +3717,6 @@
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">还要注意：有限个点不能唯一确定函数。把三个输入读清楚：输入零、一、二。规则 2x 加一，与 2x 加一再加上 x 乘以括号 x 减一、再乘以括号 x 减二，在这三个输入上都给出 1、3、5，取值完全相同；其余位置可能不同，所以点只提供线索。</p>",
                         "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-01-K02-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                        "defaultFontName": "Microsoft YaHei"
                       }
                     ],
                     "background": {
@@ -3784,12 +3740,12 @@
                   "widgetType": "simulation",
                   "sceneOrder": 8,
                   "score": 100,
-                  "description": "刚才我们说到，函数图像就像一本坐标故事书，每个点都在讲述一个输入x和输出f(x)的故事。现在，我们亲手来描摹这个故事。 你看，右侧会提示一个具体的x值。你的任务就是思考这个x对应的f(x)是多少，然后把那个闪闪发光的点拖到准确的(x, f(x))位置。",
+                  "description": "算出指定横坐标对应的高度，拖动圆点或填入纵坐标，在图像上核对。",
                   "teachingContext": {
                     "objective": "按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。",
                     "fact": "按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。",
-                    "task": "先选一种函数，代入一两个横坐标算出应有的高度，再启动并拖动橙点验证。吸附容差只是操作辅助；点是否属于图像，仍由公式决定。",
-                    "controls": "启动、拖动橙色点、预设场景、点数、容差范围、显示提示线、重置",
+                    "task": "先把横坐标 2 代入 y = 2x + 1，拖动橙点或填入你算出的纵坐标。还想试别的规则时，展开“更多函数与拖动设置”。",
+                    "controls": "直接输入纵坐标或拖动橙点、更多函数与拖动设置（含点数、吸附距离、提示线）",
                     "lesson": {
                       "id": "GH-01-K02",
                       "title": "坐标点与函数图像",
@@ -4598,17 +4554,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">严格上升要求区间里任意两个输入：x₁ 小于 x₂ 时，f(x₁) 必须小于 f(x₂)。图上 x 从零点八到一点二，输出从约二点二七零二降到约一点七二九八，一个反例就否定了整段上升。连续只保证图像不断开，推不出方向。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-01-K03-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -5000,17 +4945,6 @@
                         "height": 115,
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">严格上升要求区间里任意两个输入：x₁ 小于 x₂ 时，f(x₁) 必须小于 f(x₂)。图上 x 从零点八到一点二，输出从约二点二七零二降到约一点七二九八，一个反例就否定了整段上升。连续只保证图像不断开，推不出方向。</p>",
-                        "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-01-K03-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
                         "defaultFontName": "Microsoft YaHei"
                       }
                     ],
@@ -6444,17 +6378,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">换一条规则：f(x) 等于二加三倍的 x 减一，输出与二的距离是输入距离的三倍。同样零点零一的误差要求，输入就要满足零小于 x 减一的绝对值小于零点零一除以三；这个界约等于零点零零三三，取更小的窗口也足够。所以靠近的保证来自距离关系，不是表里那几行数。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-02-K01-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -7023,17 +6946,6 @@
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">换一条规则：f(x) 等于二加三倍的 x 减一，输出与二的距离是输入距离的三倍。同样零点零一的误差要求，输入就要满足零小于 x 减一的绝对值小于零点零一除以三；这个界约等于零点零零三三，取更小的窗口也足够。所以靠近的保证来自距离关系，不是表里那几行数。</p>",
                         "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-02-K01-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                        "defaultFontName": "Microsoft YaHei"
                       }
                     ],
                     "background": {
@@ -7059,8 +6971,8 @@
                   "teachingContext": {
                     "objective": "区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。",
                     "fact": "区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。",
-                    "task": "先预测初始函数的输出趋近哪个数，再分别从左右靠近2并减小步长。利用原有数表与预测框验证；最后用x≠2时的规则x+2解释观察，而不只看最后一行。",
-                    "controls": "选择函数、目标点、x位置、步长、从左侧趋近、从右侧趋近、启动、重置",
+                    "task": "先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。",
+                    "controls": "初猜与提交判断、x 位置、从左侧趋近、从右侧趋近、数表、更换函数与步长、自动演示与重置",
                     "lesson": {
                       "id": "GH-02-K01",
                       "title": "从数表观察趋近",
@@ -7958,17 +7870,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">极限和点值要分开写。如果左侧趋向一、右侧趋向二，两侧不相等，双侧极限就不存在，这时无论把 f(1) 改成什么数都补不上。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-02-K02-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -8426,17 +8327,6 @@
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">极限和点值要分开写。如果左侧趋向一、右侧趋向二，两侧不相等，双侧极限就不存在，这时无论把 f(1) 改成什么数都补不上。</p>",
                         "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-02-K02-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                        "defaultFontName": "Microsoft YaHei"
                       }
                     ],
                     "background": {
@@ -8464,7 +8354,7 @@
                   "teachingContext": {
                     "objective": "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。",
                     "fact": "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。",
-                    "task": "先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。",
+                    "task": "先比较跳跃情形的左右读数，再观察可去间断或无穷间断。区分两侧靠近不同的数、靠近同一个数，以及两侧的值都越来越大。δ表示输入离目标的位置有多远。",
                     "controls": "函数设置、断点位置、趋近速度、起始位置、趋近精度、启动、重置",
                     "lesson": {
                       "id": "GH-02-K02",
@@ -8616,9 +8506,9 @@
                   "teachingContext": {
                     "objective": "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。",
                     "fact": "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。",
-                    "task": "先诊断为什么只改点值不能改变跳跃。第二轮分别记录左右极限和原点值，只判断共同极限，不提前做下一知识点的连续修复。",
+                    "task": "第一轮改变点值后，比较图像两侧的趋势。第二轮读数表，分别填写左右趋向和题目给出的点值，再选择自己的判断依据。",
                     "example": "另看一个例子：目标点两侧分别趋向五和七，只把目标点值改为六，两侧规则仍没改变。回到当前关卡，你会比较哪些数据？",
-                    "controls": "预测左右极限、修改点值并应用、诊断、修改分段规则",
+                    "controls": "左右预测、修改点值、诊断跳跃、填写两侧趋向和点值、选择判断依据",
                     "lesson": {
                       "id": "GH-02-K02",
                       "title": "图像上的左右极限",
@@ -9526,17 +9416,6 @@
                           "rotate": 0,
                           "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">两条边界：如果两侧趋向不同的数，极限不存在，改点值也补不上；另外，一张截图只显示这一处，不能据此说函数在其他位置也连续。</p>",
                           "defaultFontName": "Microsoft YaHei"
-                        },
-                        {
-                          "id": "GH-02-K03-pro-r11-example-fallback",
-                          "type": "text",
-                          "left": 55,
-                          "top": 515,
-                          "width": 890,
-                          "height": 30,
-                          "rotate": 0,
-                          "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                          "defaultFontName": "Microsoft YaHei"
                         }
                       ],
                       "background": {
@@ -10123,17 +10002,6 @@
                         "rotate": 0,
                         "content": "<p style=\"font-size:20px;line-height:1.5;color:#334155\">两条边界：如果两侧趋向不同的数，极限不存在，改点值也补不上；另外，一张截图只显示这一处，不能据此说函数在其他位置也连续。</p>",
                         "defaultFontName": "Microsoft YaHei"
-                      },
-                      {
-                        "id": "GH-02-K03-pro-r11-example-fallback",
-                        "type": "text",
-                        "left": 55,
-                        "top": 515,
-                        "width": 890,
-                        "height": 30,
-                        "rotate": 0,
-                        "content": "<p style=\"font-size:14px;color:#64748b\">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>",
-                        "defaultFontName": "Microsoft YaHei"
                       }
                     ],
                     "background": {
@@ -10271,46 +10139,22 @@
                       "narrationProvider": "cogevol_maas_tts"
                     },
                     {
-                      "id": "action_O7m6bIxx",
-                      "text": "任务一要求你先预测。根据规则，输入小于1时输出等于输入加1，大于1时输出等于输入加3。请在输入框中分别填入左侧靠近1时输出的数，以及右侧靠近1时输出的数。",
+                      "id": "continuity-repair-instructions-r40",
                       "type": "speech",
-                      "audioRef": "audio/原音色讲解-7838a968648da79e.mp3",
-                      "narrationRevision": "openmaic-serena-reviewed-20261102-v3",
-                      "narrationTextSha256": "a418d9288d673cc835039ebebad61c8fbd76f9cb5f3b4e25ddb3cc84f7e9ce01",
-                      "narrationVoice": "serena",
-                      "narrationModel": "OpenMAIC 服务配置",
-                      "narrationProvider": "cogevol_maas_tts"
-                    },
-                    {
-                      "id": "action_6MkOajCH",
-                      "text": "提交预测后，页面会展示具体输入值对应的输出证据。接着在任务二中，判断只改这一点的取值能否让函数连续，并选择最合理的解释作为理由。",
-                      "type": "speech",
-                      "audioRef": "audio/原音色讲解-954e17134f201646.mp3",
-                      "narrationRevision": "openmaic-serena-reviewed-20261102-v3",
-                      "narrationTextSha256": "3bb6c52bfcd9f0baf048fdf20fd3af054338e249588f0bd584428d2230337076",
-                      "narrationVoice": "serena",
-                      "narrationModel": "OpenMAIC 服务配置",
-                      "narrationProvider": "cogevol_maas_tts"
-                    },
-                    {
-                      "id": "action_MoH-8Oyh",
-                      "text": "任务四会换成一个可修的情况，你需要再次预测并填写应改成的数值。最后，完成对照判断，总结可修性的条件。注意：对于不可修的情形，选出正确判断就能通过，不要求把点值凑成某一侧。",
-                      "type": "speech",
-                      "audioRef": "audio/原音色讲解-466089191216ca08.mp3",
-                      "narrationRevision": "openmaic-serena-reviewed-20261102-v3",
-                      "narrationTextSha256": "1c94d78259e6af73ea5a3b4a8bf3742ffbe556a9c656880d0066601f0af1be18",
-                      "narrationVoice": "serena",
-                      "narrationModel": "OpenMAIC 服务配置",
-                      "narrationProvider": "cogevol_maas_tts"
+                      "text": "第一组把左右两侧趋向的数填好，一起提交你的判断。第二组换一条规则，再看中间的点应该放在哪里。",
+                      "audioRef": "audio/连续性两步挑战-r40.m4a",
+                      "narrationTextSha256": "90b24038ad780774bb6635b0e9586c8ef136a6662efe6914a9cc37302eec5c5c",
+                      "narrationVoice": "Tingting",
+                      "narrationProvider": "macOS"
                     }
                   ],
                   "audioRoot": "open-maic/函数极限-OpenMAIC修订",
                   "teachingContext": {
                     "objective": "依次核对点值、共同有限极限与相等关系，在给定修改权限下决定能否修复。",
                     "fact": "依次核对点值、共同有限极限与相等关系，在给定修改权限下决定能否修复。",
-                    "task": "先判断能否只改点值，再说明依据。换一组规则后重新检查三项连续条件，避免照搬前一轮结论。",
+                    "task": "第一组填入两侧趋近值，一起判断只改点值能否接上图像。第二组换一条规则，比较两侧的高度，再填写修复后的点值。",
                     "example": "另看一个例子：两侧都趋向七，而点值为九，把点值改为七能修复；若两侧分别趋向七和八，只改点值不够。当前关卡属于哪一种？",
-                    "controls": "预测左右极限、判断可修性、选择理由、填写修复点值",
+                    "controls": "左侧与右侧趋近值、能否只改点值、提交判断、修复点值、提交修复方案、看一条线索",
                     "lesson": {
                       "id": "GH-02-K03",
                       "title": "连续就是不跳断",

@@ -46,8 +46,14 @@
     // normal-flow task footer, keeping the full original interactive viewport.
     if(type === "game" || type === "visualization3d") return null;
     if (type === "simulation") {
+      if (kp === "GH-01-K02" && visible(document.querySelector('#height-answer'))) {
+        return {el:document.querySelector('#height-task'),after:true,name:'#height-answer'};
+      }
       const nativeInput = kp === "GH-02-K01" && document.querySelector("#prediction-input");
-      if (visible(nativeInput) && (document.activeElement === nativeInput || host?.parentElement?.id === "pred-unlocked")) return { el: nativeInput.closest(".prediction-input-row"), after: true, name: "#prediction-input" };
+      if (visible(nativeInput) && (document.activeElement === nativeInput || host?.parentElement?.id === "pred-unlocked"
+        || host && host.previousElementSibling === nativeInput.closest("form#prediction-panel"))) {
+        return {el:nativeInput.closest("form#prediction-panel") || nativeInput.closest(".prediction-input-row"),after:true,name:"#prediction-input"};
+      }
       const spec = simulation[kp], el = spec && document.querySelector(spec[0])?.closest(spec[1]);
       return visible(el) ? { el, after: true, name: spec[0] } : null;
     }
@@ -102,12 +108,13 @@
       host = document.createElement("section"); host.dataset.cqEmbeddedHelp = "task"; host.tabIndex = -1; host.setAttribute("aria-label","当前任务的学习帮助");
       host.style.cssText = "display:block;position:static;flex:0 0 auto;box-sizing:border-box;width:100%;min-width:0;grid-column:1/-1;margin:12px 0;clear:both;";
       const shadow = host.attachShadow({mode:"open"}), style = document.createElement("style");
-      style.textContent = ":host{font:14px/1.6 'Microsoft YaHei',sans-serif;color:#293345;color-scheme:light}*{box-sizing:border-box}[hidden]{display:none!important}.card{padding:12px;background:#faf9ff;border:1px solid #ddd8ee;border-left:3px solid #7565d6;border-radius:8px;overflow-wrap:anywhere}article{margin:0 0 12px}p{margin:8px 0}header,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}strong{font-size:14px}small{display:block;color:#697386;font-size:12px}button{font:inherit;line-height:1.5;min-height:40px;max-width:100%;padding:7px 10px;margin:4px 5px 4px 0;border:1px solid #d8d3eb;border-radius:5px;background:white;color:#5143b4;cursor:pointer;white-space:normal}button:hover{background:#f0edff}button:disabled{opacity:.6;cursor:wait}label{display:block}textarea{display:block;width:100%;min-height:94px;resize:vertical;background:#fff;color:#26394a;border:1px solid #d8d3eb;border-radius:5px;padding:10px;font:inherit;margin:10px 0}input{max-width:100%;font:inherit}button:focus-visible,textarea:focus-visible{outline:3px solid #8b79d4;outline-offset:2px}";
+      style.textContent = ":host{font:16px/1.65 'Microsoft YaHei',sans-serif;color:#293345;color-scheme:light}*{box-sizing:border-box}[hidden]{display:none!important}.card{padding:12px;background:#faf9ff;border:1px solid #ddd8ee;border-left:3px solid #7565d6;border-radius:8px;overflow-wrap:anywhere}article{margin:0 0 12px}p{margin:8px 0}header,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}strong{font-size:16px}small{display:block;color:#697386;font-size:14px}button{font:inherit;line-height:1.5;min-height:40px;max-width:100%;padding:7px 10px;margin:4px 5px 4px 0;border:1px solid #d8d3eb;border-radius:5px;background:white;color:#5143b4;cursor:pointer;white-space:normal}button:hover{background:#f0edff}button:disabled{opacity:.6;cursor:wait}label{display:block}textarea{display:block;width:100%;min-height:94px;resize:vertical;background:#fff;color:#26394a;border:1px solid #d8d3eb;border-radius:5px;padding:10px;font:inherit;margin:10px 0}input{max-width:100%;font:inherit}button:focus-visible,textarea:focus-visible{outline:3px solid #8b79d4;outline-offset:2px}";
       style.textContent += '[role="note"]{padding:12px 16px;border-radius:16px 16px 16px 4px;background:#f1eeff;border:1px solid #ddd8ee}';
       style.textContent += 'button[aria-pressed="true"]{background:#eeebff;border-color:#7565d6}summary{cursor:pointer;padding:8px 0}details{margin:6px 0}';
       style.textContent += '[data-pilot-probe]{max-height:340px;overflow:auto;overscroll-behavior:contain;scroll-padding:8px}fieldset{min-width:0;margin:12px 0;padding:8px;border:1px solid #ddd8ee;border-radius:6px}legend{font-weight:600;max-width:100%;padding:0 4px}';
       style.textContent += ':host{color:var(--support-text,#293345)}.card{background:var(--support-bg,#faf9ff);border-color:var(--support-border,#ddd8ee);border-left:2px solid var(--support-accent,#7565d6)}button,textarea,input{background:var(--support-control,#fff);color:var(--support-text,#293345);border-color:var(--support-border,#ddd8ee)}small{color:var(--support-muted,#697386)}button:hover,button[aria-pressed="true"]{background:var(--support-hover,#eeebff)}summary{min-height:40px}';
       style.textContent += 'form{max-width:480px}select{display:block;max-width:100%;width:100%;font:inherit;min-height:40px;padding:6px;margin:5px 0 10px;border:1px solid var(--support-border,#ddd8ee);border-radius:5px;background:var(--support-control,#fff);color:var(--support-text,#293345)}details{margin:6px 0}textarea{min-height:64px}';
+      style.textContent += '[role="group"][aria-label="回应知点邀请"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}[aria-label="回应知点邀请"]>button{width:100%;min-width:0;min-height:44px;margin:0;padding:8px 10px;font-weight:600}';
       content = document.createElement("div"); content.className = "card"; shadow.append(style, content);
       intersection = new IntersectionObserver(entries => {visibleRatio=entries[0].intersectionRatio;geometry();},{threshold:[0,.5,1]}); intersection.observe(host);
     }

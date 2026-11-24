@@ -516,7 +516,8 @@ document.addEventListener('DOMContentLoaded', function() {
     window.showHint = function() {
         hintUsed = true;
         const feedback = document.getElementById('feedback');
-        feedback.className = 'feedback success';
+        feedback.className = 'feedback';
+        feedback.style.display = 'block';
         feedback.innerHTML = '<strong>提示：</strong> 观察纵坐标的变化。如果 y1 > y0，说明第一段是上升的。位置（正负）只决定在轴哪边，不决定升降。';
     };
 

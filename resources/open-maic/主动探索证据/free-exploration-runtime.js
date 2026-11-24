@@ -18,7 +18,7 @@
    for(const item of [document.querySelector('#speed-slider')?.closest('.control-group'),document.querySelector('.trace-table')])if(item)extra.append(item);
    host.append(extra);
   }
-  if(point==='GH-02-K01'&&scene==='simulation'){
+  if(point==='GH-02-K01'&&scene==='simulation'&&!host.querySelector('form#prediction-panel')){
    const extra=document.createElement('details');extra.className='course-extra-controls';const label=document.createElement('summary');label.textContent='数据记录与趋势预测';extra.append(label);
    for(const item of [document.querySelector('#table-container'),document.querySelector('#prediction-panel')])if(item){const heading=item.previousElementSibling;if(heading?.classList.contains('section-title'))extra.append(heading);extra.append(item);}
    host.insertBefore(extra,host.querySelector('.concept-exploration'));

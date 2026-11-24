@@ -5,6 +5,26 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function createProactiveLearningCore() {
   "use strict";
 
+  function practiceAnswerKey(data) {
+    const p = data.parameters || {};
+    const ordered = obj => Object.entries(obj || {}).sort(([a], [b]) => a.localeCompare(b));
+    switch (data.evidence_scope) {
+      case "coordinate_height_practice":
+        return JSON.stringify([data.challenge_id,p.method,p.height]);
+      case "openmaic_game_attempt":
+        return JSON.stringify([data.knowledge_point_id, p.task, p.round, p.step, p.values]);
+      case "guided_courseware_r7":
+        return JSON.stringify([p.task_id, ordered(p.context), ordered(p.answers)]);
+      case "native_construction_r9":
+      case "native_construction_r10":
+        return JSON.stringify([p.task_id, ordered(p.state)]);
+      case "concept_exploration_attempt":
+        return JSON.stringify([data.task_version, data.challenge_id, data.response]);
+      default:
+        return data.attempt_id || JSON.stringify([data.challenge_id, data.attempt_number]);
+    }
+  }
+
   const DEFAULTS = Object.freeze({
     repeatCount: 3,
     repeatWindowMs: 45 * 1000,
@@ -150,12 +170,14 @@
     let enteredAt = 0;
     let lastMeaningfulAt = 0;
     let activeSuggestion = null;
+    let presentedId = "";
     let lastResolution = null;
     let suggestionSequence = 0;
     const onSuppressed=typeof options.onSuppressed==='function'?options.onSuppressed:()=>{};
     const suppressionTimes=new Map();
 
     function enterUnit(event, at) {
+      practiceFailures.clear();
       currentUnit = unitFromEvent(event);
       enteredAt = at;
       lastMeaningfulAt = at;
@@ -173,6 +195,7 @@
 
     function enterScene(event, at) {
       const sceneType = compactText(event.sceneType || event.data?.sceneType, 80);
+      if (currentUnit.sceneType !== sceneType) practiceFailures.clear();
       currentUnit = { ...currentUnit, sceneType };
       enteredAt = at;
       lastMeaningfulAt = at;
@@ -420,6 +443,7 @@
         lastMeaningfulAt = at;
         if (
           activeSuggestion
+          && activeSuggestion.id !== presentedId
           && !["quiz_review", "formative_outcome"].includes(activeSuggestion.kind)
           && !continuesActiveSuggestion(eventType)
         ) {
@@ -435,14 +459,16 @@
         "courseware_formative_check_submitted"
       ].includes(eventType)) {
         const data=event.data||{};
+        if (data.counts_as_student_evidence === false || data.source === "authored_playback" || data.emission_source === "authored_playback") return null;
         if(eventType==='courseware_challenge_result' && data.independent===false
-          && ['assisted_game_attempt','concept_exploration_attempt','openmaic_game_attempt','guided_courseware_r7','native_construction_r9','native_construction_r10'].includes(data.evidence_scope) && typeof data.is_correct==='boolean') {
+          && ['coordinate_height_practice','assisted_game_attempt','concept_exploration_attempt','openmaic_game_attempt','guided_courseware_r7','native_construction_r9','native_construction_r10'].includes(data.evidence_scope) && typeof data.is_correct==='boolean') {
           const key=currentUnit.unitId;
           const recent=(practiceFailures.get(key)||[]).filter(x=>at-x.at<=300000);
           if(data.is_correct)practiceFailures.set(key,[]);
           else {
-            const id=['native_construction_r9','native_construction_r10'].includes(data.evidence_scope)?JSON.stringify([data.parameters?.task_id,Object.keys(data.parameters?.state||{}).sort().map(k=>[k,data.parameters.state[k]])]):data.evidence_scope==='concept_exploration_attempt'?`${data.task_version}:${data.challenge_id}:${data.response}`:data.attempt_id||`${data.challenge_id}:${data.attempt_number}`;
-            if(!recent.some(x=>x.id===id))recent.push({id,at});
+            const id=practiceAnswerKey(data);
+            if (recent.some(x=>x.id===id)) return null;
+            recent.push({id,at});
             practiceFailures.set(key,recent);
             if(recent.length>=2)return createSuggestion('task_difficulty',at,{
               attemptId:id,sourceEventType:eventType,contextMode:'unit',
@@ -557,6 +583,9 @@
       tick,
       resolve,
       reset,
+      markPresented(id) {
+        if (activeSuggestion?.id === id) presentedId = id;
+      },
       getSuggestion() {
         return activeSuggestion;
       },
@@ -583,7 +612,8 @@
 
   // A navigation reminder, not a difficulty score or an agent intervention.
   function createHelpEntryObserver() {
-    let key='',lastTick=0,elapsed=0,moves=[],lastMove=0,shown=new Set();
+    let key='',lastTick=0,elapsed=0,moves=[],lastMove=0;
+    const shown = new Set();
     function resetActivity(at){elapsed=0;moves=[];lastMove=0;lastTick=at;}
     return {
       activity(kind,at=Date.now()) {
@@ -598,16 +628,15 @@
         const delta=at-lastTick;lastTick=at;
         if(delta<0||delta>15000){resetActivity(at);return null;}
         elapsed+=delta;
-        if(shown.has(key))return null;
-        // shortcut: conservative engineering timers; revise only after labeled local pilot data.
-        const pointer=elapsed>=60000&&at-lastMove<=15000&&moves.filter(t=>at-t<=60000).length>=3;
-        if(!pointer&&elapsed<(context.reading?240000:180000))return null;
-        shown.add(key);
+        const lesson = context.lesson || key;
+        if(shown.has(lesson))return null;
+        const pointer=!context.reading&&elapsed>=60000&&at-lastMove<=15000&&moves.filter(t=>at-t<=60000).length>=3;
+        if(!pointer&&elapsed<(context.reading?90000:180000))return null;
+        shown.add(lesson);
         return {kind:pointer?'pointer_without_action':'quiet_pause',visibleSeconds:Math.round(elapsed/1000),calibrated:false};
-      },
-      clear(){key='';shown.clear();resetActivity(0);}
+      }
     };
   }
 
-  return Object.freeze({ createProactiveCoach, createHelpEntryObserver });
+  return Object.freeze({ createProactiveCoach, createHelpEntryObserver, practiceAnswerKey });
 });

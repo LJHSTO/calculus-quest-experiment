@@ -1,6 +1,6 @@
 (function(global){
   'use strict';
-  const VERSION='workspace-tour-v7',FIRST='GH-01-K01',seen=new Set();
+  const VERSION='workspace-tour-v8',FIRST='GH-01-K01',seen=new Set();
   let panel=null,finish=null,owner='',step=0,ready=false,requiredTour=false,returnUnit='',highlight=null,description=null,observer=null,positionFrame=0;
   let noteFrame=null,noteRect=null;
   let orientation=null,answers={},saving=false;
@@ -14,7 +14,7 @@
     if(!s?.signedIn||!s.ownerKey)return '';
     const generation=typeof learningSnapshotGeneration==='number'?learningSnapshotGeneration:s.generation;
     const run=global.ThreeArmStudyUI?.run?.id||global.LearnerSetup?.enrollment?.id||'ordinary';
-    return VERSION+':progress:'+s.ownerKey+':'+generation+':'+run;
+    return VERSION+':progress:'+s.ownerKey+':'+generation+':'+run+':'+steps.map(entry=>entry[0]).join('-');
   }
   function readProgress(key){try{const saved=JSON.parse(localStorage.getItem(key)||'null');return saved?.version===1&&Number.isInteger(saved.step)&&saved.step>=0&&saved.step<steps.length?saved:null;}catch{return null;}}
   function saveProgress(){
@@ -54,8 +54,8 @@
   function target(){
     clearHighlight();if(!panel?.isConnected)return;
     highlight=visible(steps[step][3])||null;let rect=null;
-    if(step===2&&highlight)highlight=highlight.parentElement;
-    if(step===4){
+    if(steps[step][0]==='scenes'&&highlight)highlight=highlight.parentElement;
+    if(steps[step][0]==='notes'){
       const editor=visible('[data-knowledge-note-editor]'),action=visible('[data-knowledge-selection-note]');
       panel.dataset.notePhase=editor?'edit':action?'action':ready?'done':'select';
       if(editor){highlight=editor;panel.querySelector('[data-guide-copy]').textContent='原文已经带入笔记。可以补充自己的想法，换一种窗口颜色，再点“保存笔记”；也可以取消。保存的笔记会保留在你的记录里。';}
@@ -85,7 +85,7 @@
     if(typeof renderBottomNextButton==='function')renderBottomNextButton();const resolve=finish;finish=null;resolve?.(completed&&same);
   }
   function onKey(event){
-    if(event.key==='Escape'&&!visible('[data-knowledge-note-editor]')){event.preventDefault();close(false);}
+    if(event.key==='Escape'&&!visible('[data-knowledge-note-editor]')){event.preventDefault();if(!requiredTour)close(false);}
     if(event.key==='Tab'&&panel){const selector='button:not(:disabled),a[href],input,textarea,select,[tabindex="0"]';const controls=[...(highlight?.matches(selector)?[highlight]:[]),...(highlight?.querySelectorAll(selector)||[]),...panel.querySelectorAll(selector)].filter(n=>n.getClientRects().length&&!n.closest('[hidden],[inert]'));
       if(controls.length){const index=controls.indexOf(document.activeElement),next=(index+(event.shiftKey?-1:1)+controls.length)%controls.length;event.preventDefault();controls[next].focus();}
     }
@@ -106,7 +106,7 @@
     panel.querySelector('[data-guide-next]').disabled=!ready;panel.querySelector('[data-guide-back]').disabled=step===0;
     panel.querySelector('[data-guide-next]').textContent=step===steps.length-1?(!requiredTour?'完成指引':global.ThreeArmStudyUI?.run?.arm==='A'?'确认统一设置，开始学习':'选择六项帮助设置'):'下一步';
     const settings=panel.querySelector('[data-guide-settings]');settings.hidden=key!=='settings';settings.replaceChildren();
-    panel.querySelector('[data-guide-note-blank]').hidden=step!==4;
+    panel.querySelector('[data-guide-note-blank]').hidden=steps[step][0]!=='notes';
     if(key==='settings')for(const d of global.LearnerPreferences.dimensions)settings.append(el('li',d.short+'：'+d.options.find(o=>o[0]===d.default)[1]));
     if(key==='settings')panel.querySelector('[data-guide-copy]').textContent+=!requiredTour?' 下面是初始设置的例子。':global.ThreeArmStudyUI?.run?.arm==='A'?' 本次学习使用下面的统一设置。':' 下面是初始设置，下一步可以逐项选择，也可以保留。';
     panel.querySelector('[data-guide-demo]')?.remove();
@@ -144,21 +144,23 @@
       };
       demo.append(title,copy,actions);panel.querySelector('[data-guide-card]').insertBefore(demo,settings);render('invite');
     }
-    if(step===0&&typeof setLessonRailCollapsed==='function')setLessonRailCollapsed(false,{persist:false,focusCurrent:false});
-    if(step===1)document.querySelector('[data-workspace-canvas="slide"]')?.click();
-    if(step===2)global.LearningWorkspace?.showInteractive();
-    if(step===4){global.KnowledgeAssistant?.close?.();document.querySelector('[data-workspace-canvas="slide"]')?.click();}
-    if(step!==1&&typeof pauseNarrationQueue==='function')pauseNarrationQueue();
+    if(steps[step][0]==='path'&&typeof setLessonRailCollapsed==='function')setLessonRailCollapsed(false,{persist:false,focusCurrent:false});
+    if(steps[step][0]==='lecture')document.querySelector('[data-workspace-canvas="slide"]')?.click();
+    if(steps[step][0]==='scenes')global.LearningWorkspace?.showInteractive();
+    if(steps[step][0]==='notes'){global.KnowledgeAssistant?.close?.();document.querySelector('[data-workspace-canvas="slide"]')?.click();}
+    if(steps[step][0]!=='lecture'&&typeof pauseNarrationQueue==='function')pauseNarrationQueue();
     saveProgress();requestAnimationFrame(()=>{target();panel.querySelector('[data-guide-title]')?.focus({preventScroll:true});});log('step_viewed',{step:key});
   }
-  async function open({required=false}={}){
+  async function open({required=false,previewStudyTour=false}={}){
     if(panel)return false;owner=identity();if(!owner)return false;
     orientation=null;answers={};
     if(global.ThreeArmStudyUI?.run){
       const data=await global.ThreeArmStudyUI.request('state');orientation=data.orientation;
       if(required&&orientation?.status==='complete')return true;
     }else if(required&&(seen.has(owner)||read(owner)))return true;
-    steps=orientation?.items?.length?[...tourSteps,['confirm','确认怎样使用知点','选出各情形下可以采取的操作。','#workspace-tools-toggle']]:tourSteps;
+    const shortTour=(required||previewStudyTour)&&orientation?.version==='three-arm-measures-functions-r39';
+    const route=shortTour?tourSteps.filter(([key])=>!['path','assessment'].includes(key)):tourSteps;
+    steps=orientation?.items?.length?[...route,['confirm','确认怎样使用知点','选出各情形下可以采取的操作。','#workspace-tools-toggle']]:route;
     const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();if((s?.locked&&!preparing()&&!global.LOCAL_REVIEW)||s?.check||(!preparing()&&global.LearnerSetup?.preparation?.required&&global.LearnerSetup.preparation.stage!=='ready'))return false;
     await ensureChapterLoaded('V14-C1',{showLoading:false});if(owner!==identity())return false;
     progressKey=currentProgressKey();const saved=readProgress(progressKey);
@@ -187,7 +189,7 @@
       }
       close(true);
     };
-    panel.querySelector('[data-guide-back]').onclick=()=>{if(step){step--;draw();}};panel.querySelector('[data-guide-pause]').onclick=()=>close(false);
+    panel.querySelector('[data-guide-back]').onclick=()=>{if(step){step--;draw();}};const pause=panel.querySelector('[data-guide-pause]');pause.textContent=requiredTour?'保存并退出学习':'稍后继续';pause.onclick=()=>{close(false);if(requiredTour&&typeof switchView==='function')switchView('home');};
     panel.querySelector('[data-guide-note-blank]').onclick=()=>document.querySelector('[data-classroom-action="note"]')?.click();
     observer=new MutationObserver(schedule);observer.observe(document.querySelector('#knowledge-assistant-root'),{subtree:true,attributes:true,attributeFilter:['hidden','style']});
     global.addEventListener('click',onAction);global.addEventListener('keydown',onKey);document.addEventListener('scroll',schedule,true);draw();log('started',{required,unitId:FIRST});
@@ -203,7 +205,7 @@
   global.addEventListener('resize',schedule);
   global.addEventListener('pagehide',saveProgress);
   global.addEventListener('message',event=>{
-    if(!panel||step!==4||event.source!==noteFrame?.contentWindow)return;
+    if(!panel||steps[step][0]!=='notes'||event.source!==noteFrame?.contentWindow)return;
     if(event.data?.type==='cq:guide-text-target'){
       const r=event.data.rect,w=event.data.viewportWidth,h=event.data.viewportHeight;
       if(!r||![r.left,r.top,r.right,r.bottom,w,h].every(Number.isFinite)||r.left<0||r.top<0||r.right>w||r.bottom>h||r.right<=r.left||r.bottom<=r.top)return;

@@ -32,7 +32,7 @@ let sessionStorage = window.__openMaicSessionStorage;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>从数表观察趋近</title>
-<script type="application/json" id="openmaic-semantic-contract" data-openmaic-semantic-contract="1">{"schema_version":"openmaic.semantic-contract.v1","contract_revision":"functions-limits-integrated-r10-20261106","course_version":"functions-limits-integrated-r10-20261106","chapter_id":"V14-C1","chapter_title":"函数与极限","module_id":"GH-02","module_title":"极限与连续：直觉探索","knowledge_point_id":"GH-02-K01","concept_tag":"从数表观察趋近","scene_type":"simulation","resource_id":"GH-02-K01:simulation","resource_title":"从数表观察趋近：拖动实验","learning_objective":"区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。","misconception":"极限关心该点附近的趋势，不取决于该点本身的值；仅凭有限观测不能排除其他趋势。","observable_evidence":"先预测初始函数的输出趋近哪个数，再分别从左右靠近2并减小步长。利用原有数表与预测框验证；最后用x≠2时的规则x+2解释观察，而不只看最后一行。","evidence_events":["scene_entered","scene_completed","exploration_observed"],"capabilities":{"widget_type":"simulation","controls":["slider","number","button","drag","canvas"],"reports_attempt":false,"reports_challenge":false,"reports_hint":false,"reports_reset":false,"judges_correctness":false,"requires_webgl":false,"requires_network":false,"keeps_local_state":true},"safe_entry_points":{"open_at_start":true,"deep_link_supported":false,"resume_supported":true,"reentry_after_help":"resume_or_restart"},"assessment_restrictions":{"independent_evidence_allowed":false,"independent_requires":"该场景不判定对错，不能作为独立掌握证据","counts_toward_mastery":false,"mastery_source":"platform_verification_items"},"completion_semantics":{"success_requires":"产生与本知识点目标一致的可观察交互变化","failure_is_evidence":false},"free_exploration":{"version":"free-exploration-20261027-v1","role":"observation_not_need_or_mastery"},"independent_evidence_allowed":false}</script>
+<script type="application/json" id="openmaic-semantic-contract" data-openmaic-semantic-contract="1">{"schema_version":"openmaic.semantic-contract.v1","contract_revision":"functions-limits-integrated-r10-20261106","course_version":"functions-limits-integrated-r10-20261106","chapter_id":"V14-C1","chapter_title":"函数与极限","module_id":"GH-02","module_title":"极限与连续：直觉探索","knowledge_point_id":"GH-02-K01","concept_tag":"从数表观察趋近","scene_type":"simulation","resource_id":"GH-02-K01:simulation","resource_title":"从数表观察趋近：拖动实验","learning_objective":"区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。","misconception":"极限关心该点附近的趋势，不取决于该点本身的值；仅凭有限观测不能排除其他趋势。","observable_evidence":"先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。","evidence_events":["scene_entered","scene_completed","exploration_observed"],"capabilities":{"widget_type":"simulation","controls":["slider","number","button","drag","canvas"],"reports_attempt":false,"reports_challenge":false,"reports_hint":false,"reports_reset":false,"judges_correctness":false,"requires_webgl":false,"requires_network":false,"keeps_local_state":true},"safe_entry_points":{"open_at_start":true,"deep_link_supported":false,"resume_supported":true,"reentry_after_help":"resume_or_restart"},"assessment_restrictions":{"independent_evidence_allowed":false,"independent_requires":"该场景不判定对错，不能作为独立掌握证据","counts_toward_mastery":false,"mastery_source":"platform_verification_items"},"completion_semantics":{"success_requires":"产生与本知识点目标一致的可观察交互变化","failure_is_evidence":false},"free_exploration":{"version":"free-exploration-20261027-v1","role":"observation_not_need_or_mastery"},"independent_evidence_allowed":false}</script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -1144,7 +1144,12 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
 }
 
 </style>
-</head>
+<style>
+#table-options summary{cursor:pointer;font:inherit;padding:8px 0}
+#prediction-panel h4{font-size:1rem}#prediction-panel{margin:0 0 12px}#prediction-panel p{font-size:14px;line-height:1.5;margin:4px 0}
+#prediction-panel .prediction-input-row button{white-space:nowrap;width:auto;min-height:36px;padding:5px 9px}
+#prediction-panel .prediction-input-row input{min-width:0;width:5em;flex:1}
+</style></head>
 <body>
 <script type="application/json" id="widget-config">
 {
@@ -1215,13 +1220,13 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   <div class="controls" id="controls">
     <button class="toggle-btn" onclick="toggleControls()">☰ 收起/展开控制</button>
 
-    <div class="section-title">📐 选择函数</div>
-    <div class="function-selector">
-      <button class="func-btn active" data-func="0" onclick="selectFunction(0)">f(x)=(x²-4)/(x-2)</button>
-      <button class="func-btn" data-func="1" onclick="selectFunction(1)">f(x)=sin(x)/x</button>
-      <button class="func-btn" data-func="2" onclick="selectFunction(2)">f(x)=(√x-2)/(x-4)</button>
-    </div>
-
+    <form id="prediction-panel" class="prediction-panel">
+      <h4>当 x 靠近 <span id="pred-a">2</span> 时，f(x) 靠近多少？</h4>
+      <label for="prediction-input">我的判断</label>
+      <p id="prediction-help">可以先写下初猜。再从两侧取数，比较之后，保留或修改你的判断。</p>
+      <div class="prediction-input-row"><input type="number" id="prediction-input" step="any" required aria-describedby="prediction-help"><button type="submit">提交判断</button></div>
+      <p id="pred-result" role="status"></p>
+    </form>
     <div class="section-title">🎯 目标点</div>
     <div class="control-group">
       <label>趋近目标 a = <span class="val" id="target-display">2.000</span></label>
@@ -1231,16 +1236,6 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
     <div class="control-group">
       <label>当前 x = <span class="val" id="x-position-display">3.500</span></label>
       <input type="range" id="x-position-slider" data-var="x_position" min="-1" max="5" step="0.001" value="3.5" aria-label="x位置">
-    </div>
-
-    <div class="section-title">📏 步长设置</div>
-    <div class="control-group">
-      <div class="step-btns">
-        <button class="step-btn" data-step="0.1" onclick="setStepSize(0.1)">0.1</button>
-        <button class="step-btn active" data-step="0.01" onclick="setStepSize(0.01)">0.01</button>
-        <button class="step-btn" data-step="0.001" onclick="setStepSize(0.001)">0.001</button>
-        <button class="step-btn" data-step="0.0001" onclick="setStepSize(0.0001)">0.0001</button>
-      </div>
     </div>
 
     <div class="section-title">➡️ 趋近方向</div>
@@ -1272,18 +1267,25 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
       </table>
     </div>
 
-    <div class="section-title">🔮 趋势预测</div>
-    <div class="prediction-panel" id="prediction-panel">
-      <h4>当 x → <span id="pred-a">2</span> 时，f(x) → ?</h4>
-      <div id="pred-locked" class="locked-msg">🔒 继续减小 |x-a| 以解锁</div>
-      <div id="pred-unlocked" style="display:none">
-        <div class="prediction-input-row">
-          <input type="number" id="prediction-input" placeholder="输入你的预测" step="0.01" aria-label="预测极限值">
-          <button onclick="checkPrediction()">✓</button>
-        </div>
-        <div id="pred-result" style="margin-top:6px;font-size:12px;text-align:center;"></div>
+    <details id="table-options"><summary>更换函数与步长</summary>
+    <div class="section-title">📐 选择函数</div>
+    <div class="function-selector">
+      <button class="func-btn active" data-func="0" onclick="selectFunction(0)">f(x)=(x²-4)/(x-2)</button>
+      <button class="func-btn" data-func="1" onclick="selectFunction(1)">f(x)=sin(x)/x</button>
+      <button class="func-btn" data-func="2" onclick="selectFunction(2)">f(x)=(√x-2)/(x-4)</button>
+    </div>
+
+    <div class="section-title">📏 步长设置</div>
+    <div class="control-group">
+      <div class="step-btns">
+        <button class="step-btn" data-step="0.1" onclick="setStepSize(0.1)">0.1</button>
+        <button class="step-btn active" data-step="0.01" onclick="setStepSize(0.01)">0.01</button>
+        <button class="step-btn" data-step="0.001" onclick="setStepSize(0.001)">0.001</button>
+        <button class="step-btn" data-step="0.0001" onclick="setStepSize(0.0001)">0.0001</button>
       </div>
     </div>
+
+    </details>
   </div>
 
   <!-- Canvas Area -->
@@ -1339,7 +1341,7 @@ const state = {
   animFrame: null,
   dragActive: false,
   evidenceLevel: 0,
-  predictionUnlocked: false,
+  initialPrediction: null,
   predictionChecked: false
 };
 
@@ -1598,6 +1600,7 @@ function drawTargetLine(fn) {
   ctx.textAlign = 'center';
   ctx.fillText('a = ' + fn.target, ax, 42);
 
+  if (!state.predictionChecked) return;
   // Limit line (horizontal dashed)
   const ly = mapY(fn.limit, fn);
   ctx.setLineDash([4, 4]);
@@ -1732,8 +1735,7 @@ function updateUI() {
   // Evidence level
   updateEvidence(fn);
 
-  // Prediction unlock
-  checkPredictionUnlock(fn);
+
 
   draw();
 }
@@ -1761,34 +1763,24 @@ function updateEvidence(fn) {
   }
 }
 
-function checkPredictionUnlock(fn) {
-  const delta = Math.abs(state.xPosition - fn.target);
-  const panel = document.getElementById('prediction-panel');
-  const locked = document.getElementById('pred-locked');
-  const unlocked = document.getElementById('pred-unlocked');
-  const remaining = Math.max(0, 3 - state.records.length);
-  const needs = [];
-  if (delta >= 0.01) needs.push('把 |x-a| 减小到 0.01 以下');
-  if (remaining > 0) needs.push(`再记录 ${remaining} 次观察（至少 3 次）`);
-  locked.textContent = needs.length ? '🔒 ' + needs.join('，并且') : '已满足预测条件';
-
-  if (delta < 0.01 && state.records.length >= 3) {
-    if (!state.predictionUnlocked) {
-      state.predictionUnlocked = true;
-      panel.classList.add('unlocked');
-      locked.style.display = 'none';
-      unlocked.style.display = 'block';
-    }
-  } else {
-    if (state.predictionUnlocked && delta >= 0.01 && !state.predictionChecked) {
-      state.predictionUnlocked = false;
-      panel.classList.remove('unlocked');
-      locked.style.display = 'block';
-      unlocked.style.display = 'none';
-    }
-  }
+function emitPrediction(eventType, parameters) {
+  window.OpenMaicLearningEvidence?.emit(eventType,{
+    independent:false, emission_source:'student', evidence_scope:'table_prediction_practice',
+    parameters:{task_id:'predict-limit',func_index:state.funcIndex,...parameters}
+  });
 }
-
+function rememberInitialPrediction() {
+  if (state.records.length || state.predictionChecked || state.initialPrediction!==null) return;
+  const value=document.getElementById('prediction-input').valueAsNumber;
+  if (!Number.isFinite(value)) return;
+  state.initialPrediction=value;
+  emitPrediction('prediction_made',{stage:'before_table_observations',initial_estimate:value,observation_count:0});
+}
+function showPrediction(checked, feedback='') {
+  document.getElementById('prediction-input').disabled=checked;
+  document.querySelector('#prediction-panel button').disabled=checked;
+  document.getElementById('pred-result').textContent=feedback;
+}
 function addRecord() {
   const fn = functions[state.funcIndex];
   const fVal = fn.fn(state.xPosition);
@@ -1804,6 +1796,7 @@ function addRecord() {
     dfx: dfx
   };
 
+  rememberInitialPrediction();
   state.records.push(record);
   state.lastFVal = fVal;
 
@@ -1822,7 +1815,7 @@ function addRecord() {
   `;
   tbody.appendChild(tr);
   tbody.parentElement.scrollTop = tbody.parentElement.scrollHeight;
-  checkPredictionUnlock(fn);
+
 }
 
 // ============ CONTROLS ============
@@ -1942,7 +1935,7 @@ function resetSimulation() {
   state.paused = false;
   state.records = [];
   state.lastFVal = null;
-  state.predictionUnlocked = false;
+  state.initialPrediction = null;
   state.predictionChecked = false;
   state.evidenceLevel = 0;
 
@@ -1965,11 +1958,8 @@ function resetSimulation() {
   document.getElementById('main-btn').textContent = '启动';
   document.getElementById('table-body').innerHTML = '';
   document.getElementById('evidence-bar').classList.remove('show');
-  document.getElementById('pred-locked').style.display = 'block';
-  document.getElementById('pred-unlocked').style.display = 'none';
-  document.getElementById('prediction-panel').classList.remove('unlocked');
   document.getElementById('prediction-input').value = '';
-  document.getElementById('pred-result').textContent = '';
+  showPrediction(false);
   document.getElementById('hint-bar').textContent = '拖动滑块或使用步长按钮，观察 f(x) 如何变化';
 
   setStepSize(0.01);
@@ -1997,7 +1987,7 @@ function selectFunction(index) {
   state.xPosition = fn.target + 1.5;
   state.records = [];
   state.lastFVal = null;
-  state.predictionUnlocked = false;
+  state.initialPrediction = null;
   state.predictionChecked = false;
   state.ended = false;
   state.running = false;
@@ -2013,11 +2003,8 @@ function selectFunction(index) {
   slider.value = state.xPosition;
 
   document.getElementById('table-body').innerHTML = '';
-  document.getElementById('pred-locked').style.display = 'block';
-  document.getElementById('pred-unlocked').style.display = 'none';
-  document.getElementById('prediction-panel').classList.remove('unlocked');
   document.getElementById('prediction-input').value = '';
-  document.getElementById('pred-result').textContent = '';
+  showPrediction(false);
   document.getElementById('main-btn').textContent = '启动';
   document.getElementById('hint-bar').textContent = '拖动滑块或使用步长按钮，观察 f(x) 如何变化';
   document.getElementById('evidence-bar').classList.remove('show');
@@ -2026,32 +2013,25 @@ function selectFunction(index) {
   updateUI();
 }
 
-function checkPrediction() {
-  const fn = functions[state.funcIndex];
-  const input = document.getElementById('prediction-input');
-  const result = document.getElementById('pred-result');
-  const guess = parseFloat(input.value);
-
-  if (isNaN(guess)) {
-    result.style.color = '#ef4444';
-    result.textContent = '请输入一个数值';
+document.getElementById('prediction-panel').addEventListener('submit',event=>{
+  event.preventDefault();
+  if (state.predictionChecked) return;
+  const input=document.getElementById('prediction-input');
+  const value=input.valueAsNumber;
+  if (!Number.isFinite(value)) return;
+  if (!state.records.length) {
+    showPrediction(false,'先移动 x 或从一侧取数，把表中的输出和你的初猜比较一下。');
     return;
   }
-
-  const error = Math.abs(guess - fn.limit);
-  state.predictionChecked = true;
-
-  if (error < 0.01) {
-    result.style.color = '#10b981';
-    result.textContent = '🎉 完全正确！极限值就是 ' + fn.limit + '。注意 f(' + fn.target + ') 无定义，但极限存在！';
-  } else if (error < 0.1) {
-    result.style.color = '#fbbf24';
-    result.textContent = '👍 很接近了！正确答案是 ' + fn.limit;
-  } else {
-    result.style.color = '#f97316';
-    result.textContent = '再想想… 查看数据表中 f(x) 稳定趋近的值。答案是 ' + fn.limit;
-  }
-}
+  const fn=functions[state.funcIndex];
+  const correct=Math.abs(value-fn.limit)<1e-9;
+  state.predictionChecked=true;
+  emitPrediction('attempt_submitted',{stage:'after_table_observations',initial_estimate:state.initialPrediction,
+    has_initial_estimate:state.initialPrediction!==null,final_estimate:value,observation_count:state.records.length,correct});
+  const rule=['x ≠ 2 时，原式等于 x + 2','x 从左右靠近 0 时，sin(x)/x 的值都靠近 1','x ≠ 4 时，原式等于 1/(√x + 2)'][state.funcIndex];
+  showPrediction(true,(correct?'判断正确。':'你提交的判断是 '+value+'。')+rule+'，极限为 '+fn.limit+'。');
+  draw();
+});
 
 function toggleControls() {
   const controls = document.getElementById('controls');
@@ -2192,8 +2172,8 @@ init();
 
 
 CQSimulationState.install('GH-02-K01',{
- get:()=>({funcIndex:state.funcIndex,x:state.xPosition,step:state.stepSize,records:state.records.slice(-100).map(r=>({x:r.x,fx:r.fx,delta:r.delta,dfx:r.dfx})),lastFVal:state.lastFVal,started:state.running||state.paused||state.ended,ended:state.ended,predictionUnlocked:state.predictionUnlocked,predictionChecked:state.predictionChecked,predictionInput:document.getElementById('prediction-input').value.slice(0,100),predictionResult:document.getElementById('pred-result').textContent.slice(0,300)}),
- set:s=>{const num=CQSimulationState.number;if(!Number.isInteger(s.funcIndex)||!functions[s.funcIndex])return;if(state.autoStepTimer)clearInterval(state.autoStepTimer);if(state.animFrame)cancelAnimationFrame(state.animFrame);selectFunction(s.funcIndex);const fn=functions[s.funcIndex];state.xPosition=num(s.x,fn.target+1.5,fn.xMin,fn.xMax);state.targetA=fn.target;state.stepSize=num(s.step,.01,.000001,10);state.records=(Array.isArray(s.records)?s.records:[]).slice(-100).filter(r=>Number.isFinite(r.x)&&r.x>=fn.xMin&&r.x<=fn.xMax&&Number.isFinite(fn.fn(r.x))).map(r=>({x:r.x,fx:fn.fn(r.x),delta:Math.abs(r.x-fn.target),dfx:Number.isFinite(r.dfx)&&r.dfx>=0?r.dfx:null}));state.lastFVal=typeof s.lastFVal==='number'&&Number.isFinite(s.lastFVal)?s.lastFVal:null;state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.predictionUnlocked=s.predictionUnlocked===true;state.predictionChecked=s.predictionChecked===true;const tbody=document.getElementById('table-body');tbody.replaceChildren();state.records.forEach((r,i)=>{const row=document.createElement('tr');if(i>=2&&r.delta<.01)row.className='highlight-row';for(const v of [i+1,r.x.toFixed(6),r.fx.toFixed(6),r.delta.toFixed(6),r.dfx===null?'—':r.dfx.toFixed(6)]){const cell=document.createElement('td');cell.textContent=v;row.append(cell);}tbody.append(row);});setStepSize(state.stepSize);updateUI();document.getElementById('prediction-panel').classList.toggle('unlocked',state.predictionUnlocked);document.getElementById('pred-locked').style.display=state.predictionUnlocked?'none':'block';document.getElementById('pred-unlocked').style.display=state.predictionUnlocked?'block':'none';document.getElementById('prediction-input').value=typeof s.predictionInput==='string'?s.predictionInput.slice(0,100):'';document.getElementById('pred-result').textContent=typeof s.predictionResult==='string'?s.predictionResult.slice(0,300):'';document.getElementById('main-btn').textContent=state.paused?'继续':'启动';updateStateBadge(state.ended?'reached':'idle');}
+ get:()=>({funcIndex:state.funcIndex,x:state.xPosition,step:state.stepSize,records:state.records.slice(-100).map(r=>({x:r.x,fx:r.fx,delta:r.delta,dfx:r.dfx})),lastFVal:state.lastFVal,started:state.running||state.paused||state.ended,ended:state.ended,initialPrediction:state.initialPrediction,predictionChecked:state.predictionChecked,predictionInput:document.getElementById('prediction-input').value.slice(0,100),predictionResult:document.getElementById('pred-result').textContent.slice(0,300)}),
+ set:s=>{const num=CQSimulationState.number;if(!Number.isInteger(s.funcIndex)||!functions[s.funcIndex])return;if(state.autoStepTimer)clearInterval(state.autoStepTimer);if(state.animFrame)cancelAnimationFrame(state.animFrame);selectFunction(s.funcIndex);const fn=functions[s.funcIndex];state.xPosition=num(s.x,fn.target+1.5,fn.xMin,fn.xMax);state.targetA=fn.target;state.stepSize=num(s.step,.01,.000001,10);state.records=(Array.isArray(s.records)?s.records:[]).slice(-100).filter(r=>Number.isFinite(r.x)&&r.x>=fn.xMin&&r.x<=fn.xMax&&Number.isFinite(fn.fn(r.x))).map(r=>({x:r.x,fx:fn.fn(r.x),delta:Math.abs(r.x-fn.target),dfx:Number.isFinite(r.dfx)&&r.dfx>=0?r.dfx:null}));state.lastFVal=typeof s.lastFVal==='number'&&Number.isFinite(s.lastFVal)?s.lastFVal:null;state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.initialPrediction=Number.isFinite(s.initialPrediction)?s.initialPrediction:null;state.predictionChecked=s.predictionChecked===true;const tbody=document.getElementById('table-body');tbody.replaceChildren();state.records.forEach((r,i)=>{const row=document.createElement('tr');if(i>=2&&r.delta<.01)row.className='highlight-row';for(const v of [i+1,r.x.toFixed(6),r.fx.toFixed(6),r.delta.toFixed(6),r.dfx===null?'—':r.dfx.toFixed(6)]){const cell=document.createElement('td');cell.textContent=v;row.append(cell);}tbody.append(row);});setStepSize(state.stepSize);updateUI();document.getElementById('prediction-input').value=typeof s.predictionInput==='string'?s.predictionInput.slice(0,100):'';showPrediction(state.predictionChecked,typeof s.predictionResult==='string'?s.predictionResult.slice(0,300):'');document.getElementById('main-btn').textContent=state.paused?'继续':'启动';updateStateBadge(state.ended?'reached':'idle');}
 });
 </script>
 <script id="openmaic-audit-repair-shim-v5">
@@ -2851,9 +2831,9 @@ CQSimulationState.install('GH-02-K01',{
  const guides={
  simulation:[
   '先猜输入增加1时，输出会增加多少，再用滑块比较2x、x+3和x²。每次先固定一条规则，用图上的点和计算过程核对自己的预测。',
-  '先选一种函数，代入一两个横坐标算出应有的高度，再启动并拖动橙点验证。吸附容差只是操作辅助；点是否属于图像，仍由公式决定。',
+  '先把横坐标 2 代入 y = 2x + 1，拖动橙点或填入你算出的纵坐标。还想试别的规则时，展开“更多函数与拖动设置”。',
   '先关闭趋势指示器，按横坐标从小到大的顺序观察，再打开提示核对。试着反向拖动：鼠标的移动方向变了，函数在该区间的增减是否改变？',
-  '先预测初始函数的输出趋近哪个数，再分别从左右靠近2并减小步长。利用原有数表与预测框验证；最后用x≠2时的规则x+2解释观察，而不只看最后一行。',
+  '先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。',
   '先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。',
   '先判断紫点应移到哪里，再拖动并检查连续性；随后故意移开一点，观察哪一项条件失效。空心圈的大小只影响显示，不删除邻近输入。'
  ],

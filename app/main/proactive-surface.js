@@ -241,7 +241,7 @@
     const content = node("div", "support-surface-content");
     content.append(global.KnowledgeAssistant.createSupportContent()); shell.append(content);
     global.TaskSupport?.appendConversation(content,next);
-    const history=content.querySelector('.task-conversation-scroll');if(history){history.dataset.replyId=replyId;requestAnimationFrame(()=>{if(!history.isConnected)return;const answer=history.querySelector('.task-conversation-reply:last-child .knowledge-message.assistant')||history.lastElementChild;history.scrollTop=newReply&&answer?answer.getBoundingClientRect().top-history.getBoundingClientRect().top+history.scrollTop:historyTop;});}
+    const history=content.querySelector('.task-conversation-scroll');if(history){history.dataset.replyId=replyId;requestAnimationFrame(()=>{if(!history.isConnected)return;history.scrollTop=newReply?0:historyTop;});}
     if (!next.offer && !next.prompt && !next.check && !next.feedback && !global.TaskSupport?.hasConversation(next) && !global.SupportCycleUI?.active(next.supportCycle) && next.view.modality === "tip") {
       shell.append(node("p", "support-quiet-state", "你可以继续独立探索。出现值得关注的学习证据时，知点才会提出建议。"));
     }

@@ -6,7 +6,104 @@
   async function request(path='',body){const r=await fetch('api/admin/three-arm'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const p=await r.json();if(!r.ok)throw new Error(p.message||'读取失败');return p.data;}
   function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function csv(name,rows){if(!rows.length){status.textContent='没有符合条件的记录。';return;}const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))],text=[keys,...rows.map(r=>keys.map(k=>typeof r[k]==='object'&&r[k]!==null?JSON.stringify(r[k]):r[k]))].map(r=>r.map(AdminCsv.csvCell).join(',')).join('\r\n'),url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'})),a=el('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  async function load(){const {protocol:p,registrationLinksEnabled=true}=await request();host.replaceChildren();document.getElementById('study-admin-login').hidden=true;
+  function teamFrequencyPanel(){
+    const root=el('div'),open=el('button','查看知点出现次数'),body=el('section'),form=el('form');
+    const code=el('input'),session=el('input'),submit=el('button','查询'),notice=el('p'),tableArea=el('div'),pages=el('p');
+    open.type='button';body.hidden=true;body.id='team-frequency';open.setAttribute('aria-controls',body.id);
+    open.setAttribute('aria-expanded','false');notice.setAttribute('role','status');
+    for(const [labelText,field,max] of [['查 CQ 编号',code,64],['查首日场次',session,48]]){
+      const label=el('label',labelText);field.maxLength=max;field.placeholder='可留空';label.append(field);form.append(label);
+    }
+    let filters={},queryId=0;
+    async function read(page){
+      const id=++queryId;notice.textContent='正在读取内部测试记录…';tableArea.replaceChildren();pages.replaceChildren();
+      const params=new URLSearchParams({...filters,page:String(page)});
+      try{
+        const response=await fetch('api/admin/study-data/team-frequency?'+params,{headers:{Authorization:'Bearer '+token}});
+        const payload=await response.json();if(id!==queryId)return;
+        if(!response.ok)throw Error(payload.message||'暂时无法查询内部记录。');
+        const {participants,hasMore,at}=payload.data;
+        notice.textContent=participants.length?'第 '+(page+1)+' 页 · '+participants.length+' 条 · '+new Date(at).toLocaleTimeString('zh-CN'):'没有符合条件的内部测试记录。';
+        if(participants.length){
+          const table=el('table'),caption=el('caption','顺序学习内部测试 · 按学习轮次去重'),head=el('thead'),hr=el('tr'),tbody=el('tbody');
+          for(const title of ['CQ 编号','场次','组别','进度','有课内记录的知识点数（共 6 个）','主动帮助机会','邀请实际可见','直接提示实际可见','学生先发起对话','学生先申请支架']){
+            const th=el('th',title);th.scope='col';hr.append(th);
+          }
+          for(const row of participants){
+            const tr=el('tr'),name=el('th',row.code);name.scope='row';tr.append(name);
+            for(const value of [row.session||'—',row.arm==='random'?'随机待定':row.arm||'待分组',row.stage])tr.append(el('td',value));
+            if(!row.counts){const cell=el('td',row.stage.includes('缺失')||row.stage.includes('缺少')?'记录不足':'—');cell.colSpan=6;tr.append(cell);}
+            else for(const key of ['lessonCount','opportunities','visibleInvites','directHints','ownChats','ownNeeds'])tr.append(el('td',row.counts[key]??'记录不足'));
+            tbody.append(tr);
+          }
+          head.append(hr);table.append(caption,head,tbody);tableArea.style.overflowX='auto';tableArea.append(table);
+        }
+        function pageButton(label,n){const b=el('button',label);b.type='button';b.onclick=()=>read(n);pages.append(b);}
+        if(page>0)pageButton('上一页',page-1);if(hasMore)pageButton('下一页',page+1);
+      }catch(error){if(id===queryId)notice.textContent=error.message||'读取失败，请重试。';}
+    }
+    function search(){filters={code:code.value.trim(),session:session.value.trim()};return read(0);}
+    submit.type='submit';form.append(submit);form.onsubmit=event=>{event.preventDefault();search();};
+    open.onclick=()=>{body.hidden=!body.hidden;open.setAttribute('aria-expanded',String(!body.hidden));if(!body.hidden)search();};
+    body.append(el('h3','六节课中，知点出现了几次？'),el('p','主动帮助机会按系统发出的帮助去重。邀请和直接提示分别以达到可见标准的回执计数。接受邀请后打开的正文算在同一次帮助中。'),
+      el('p','学生先发起对话按每个对话中的首次同题求助计数，主动申请支架单列。0 表示该轮已进入课堂且未记录此类行为；旧日志无法核实时显示“记录不足”。'),form,notice,tableArea,pages);
+    root.append(open,body);return root;
+  }
+  function teamInvitation(){
+    const panel=el('section'),form=el('form'),session=el('input'),arm=el('select');
+    const sessionLabel=el('label','首日场次编号'),armLabel=el('label','分组方式');
+    const issue=el('button','给内部测试者发链接'),notice=el('p'),result=el('fieldset');
+    panel.id='team-invitation';
+    panel.append(el('h2','内部测试 · 直接邀请'),el('p','每人一条专属注册链接和一个 CQ 编号，记录归入“内部测试”。观察默认设置下知点出现的频率，可选 A 组。'));
+    session.maxLength=48;
+    session.placeholder='例如：内测-01';
+    sessionLabel.append(session);
+    arm.append(new Option('随机分组','random'),new Option('指定 A 组 · 固定配置','A'),
+      new Option('指定 B 组 · 自主配置与关联回顾','B'),new Option('指定 C 组 · 自主配置与自行回顾','C'));
+    arm.value='A';armLabel.append(arm);issue.type='submit';
+    notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+    form.append(sessionLabel,armLabel,issue);panel.append(form,notice,result);
+    const linkField=el('textarea'),codeField=el('input'),expires=el('p');
+    result.hidden=true;result.append(el('legend','这位测试者的邀请'));linkField.rows=2;
+    function copyField(title,field){
+      field.readOnly=true;
+      const label=el('label',title),copy=el('button','复制'+title);
+      label.append(field);copy.type='button';
+      copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(field.value);}
+        catch{
+          field.focus();field.select();
+          if(!document.execCommand('copy')){notice.textContent='已选中'+title+'，请按系统复制快捷键。';return;}
+        }
+        notice.textContent=title+'已复制。';
+      };
+      result.append(label,copy);
+    }
+    copyField('专属注册链接',linkField);copyField('CQ 编号',codeField);
+    const next=el('button','准备下一位邀请');next.type='button';result.append(expires,next);
+    next.onclick=()=>{
+      result.hidden=true;linkField.value='';codeField.value='';expires.textContent='';
+      issue.disabled=session.disabled=arm.disabled=false;notice.textContent='请选择下一位测试者的分组方式。';
+      arm.value='A';arm.focus();
+    };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(issue.disabled)return;
+      issue.disabled=session.disabled=arm.disabled=true;notice.textContent='正在生成个人邀请…';
+      try{
+        const data=await request('/team-invitation',{arm:arm.value,sessionId:session.value.trim()});
+        if(!data?.code||!data.registrationUrl)throw Error('服务器返回的邀请不完整，请核对本次发码记录。');
+        linkField.value=new URL(data.registrationUrl,location.href).href;codeField.value=data.code;
+        expires.textContent='链接有效至 '+new Date(data.expiresAt).toLocaleString('zh-CN');
+        result.hidden=false;notice.textContent='邀请已生成。请把注册链接和 CQ 编号一起交给这位测试者。';
+      }catch(error){
+        issue.disabled=session.disabled=arm.disabled=false;notice.textContent=error.message||'本次邀请未生成。';
+      }
+    };
+    const records=el('a','查看内部测试记录');records.href='admin.html#study-data-center';panel.append(teamFrequencyPanel(),records);
+    return panel;
+  }
+  async function load(){const {protocol:p,registrationLinksEnabled=true}=await request();host.replaceChildren(teamInvitation());document.getElementById('study-admin-login').hidden=true;
     const section=el('section');section.append(el('h2','三组共同默认配置'),el('p','A固定；B 可配置并查看系统串联的学习记录；A 和 C 按共同指引自行回顾。B、C修改规则相同。体验与正式记录分别保存。'));
     const list=el('ul');for(const [id,description]of LearnerPreferences.behaviorSummary(p.answers))list.append(el('li',id+'：'+description));section.append(list,el('p',p.teacherReview.status==='approved'?`已由 ${p.teacherReview.reviewer} 于 ${new Date(p.teacherReview.at).toLocaleString('zh-CN')} 确认。`:'尚未完成教师确认。三个体验入口可使用，正式随机分组入口等待确认。'));
     if(p.consentDocument){const details=el('details');details.append(el('summary','问卷星签署与网站核验'));for(const [title,text] of p.consentDocument.sections)details.append(el('h3',title),el('p',text));details.append(el('p','签署原件保存在问卷星。网站分别保存核验回执与学习记录。'));section.append(details);}
@@ -27,13 +124,19 @@
     const materials=el('a','审阅全部实验材料');materials.href='flow-test#materials';host.append(materials);
     host.append(button('导出本站三组全库（含预实验）',async()=>download('三组实验记录-'+new Date().toISOString().slice(0,10)+'.json',await request('/export'))),button('导出实名同意记录（单独保管）',async()=>download('实名同意记录-'+new Date().toISOString().slice(0,10)+'.json',await request('/consents'))),button('数据核查与逐表导出',dataTools),button('研究指标与缺失分析',analysis),button('学生交互证据回放',interactionTimeline),button('查看介入与静默回放',replay),button('数学简答盲评与终评分',mathRating),button('当天情境题盲评与终评分',scenarioRating),button('打开匿名调节迁移评分',regulationRating),button('复核并冻结调节终评分',finalizeRatings),button('打开匿名配置判断评分',rating),button('退出管理',()=>{token='';host.replaceChildren();document.getElementById('study-admin-login').hidden=false;}));
   }
+  function addSourceOptions(select) {
+    select.append(new Option('正式实验','formal'),new Option('预实验','human_pilot'),new Option('内部测试与体验','preview'));
+  }
+  function sourceMatches(run,mode) {
+    return run.dataUse === (mode === 'preview' ? 'team_test' : mode);
+  }
   async function analysis(){
     host.replaceChildren(el('p','正在读取所需目录…'),button('返回管理',load));
     const exported=await request('/catalog');host.replaceChildren(el('h2','研究指标与缺失分析'),button('返回管理',load));
-    const mode=el('select'),version=el('select'),content=el('section');mode.setAttribute('aria-label','分析数据来源');mode.append(new Option('正式记录','formal'),new Option('体验记录','preview'));version.setAttribute('aria-label','分析协议版本');for(const p of exported.protocols)version.append(new Option(p.id+(p.fingerprint===exported.protocol.fingerprint?'（当前）':''),p.fingerprint));version.value=exported.protocol.fingerprint;
+    const mode=el('select'),version=el('select'),content=el('section');mode.setAttribute('aria-label','分析数据来源');addSourceOptions(mode);version.setAttribute('aria-label','分析协议版本');for(const p of exported.protocols)version.append(new Option(p.id+(p.fingerprint===exported.protocol.fingerprint?'（当前）':''),p.fingerprint));version.value=exported.protocol.fingerprint;
     const labels={behaviorScore:'行为调节（0–12）',scenarioScore:'配置情境判断',sameDayTimingScore:'当天时机情境（0–6）',sameDayInitiativeScore:'当天支持方式情境（0–6）',preScore:'前测已冻结总分',postScore:'后测已冻结总分',preObjectiveScore:'前测客观部分',postObjectiveScore:'后测客观部分',retentionScore:'保持总分',transferScore:'近迁移总分',autonomy:'自主需要满足（1–5）',competence:'能力需要满足（1–5）',baselineEfficacy:'学习前任务自我效能（1–5）',finalEfficacy:'学习后任务自我效能（1–5）',configurationObservedSeconds:'配置观察用时（秒；心跳估计）',configurationWallSeconds:'已完成配置段墙钟用时（秒；含空闲）'};
     let revision=0;async function refresh(){const current=++revision;content.replaceChildren(el('p','正在读取…'));const data=await request('/analysis?mode='+mode.value+'&fingerprint='+encodeURIComponent(version.value));if(current!==revision)return;content.replaceChildren();
-      const primary=data.primaryOutcome==='behavior_12'?'首要指标：三天后行为调节0–12分；主要比较：B组与C组。':'所选历史协议的首要指标请核对原方案。';content.append(el('p',`当前筛选：${data.counts.assigned} 位分配参与者；${data.counts.finalScores} 份调节终评分已冻结。${primary}`));for(const note of data.notes)content.append(el('p',note));
+      const primary=data.mode==='human_pilot'?'预实验用于核对完成情况、题目和评分流程。':data.primaryOutcome==='behavior_12'?'首要指标：三天后行为调节0–12分；主要比较：B组与C组。':'所选历史协议的首要指标请核对原方案。';content.append(el('p',`当前筛选：${data.counts.assigned} 位分配参与者；${data.counts.finalScores} 份调节终评分已冻结。${primary}`));for(const note of data.notes)content.append(el('p',note));
       content.append(button('下载完整分析包 JSON',()=>download('三组分析包-'+data.mode+'.json',data)),button('下载参与者分析表 CSV',()=>csv('三组参与者分析-'+data.mode,data.participants)),button('下载问卷逐项长表 CSV',()=>csv('三组问卷长表-'+data.mode,data.surveyRows)),button('下载六维设置选择 CSV',()=>csv('六维设置选择-'+data.mode,data.configurationRows||[])),button('下载两次回顾体验 CSV',()=>csv('回顾体验-'+data.mode,data.reviewExperienceRows||[])),button('下载调节独立评分长表 CSV',()=>csv('三组调节独立评分-'+data.mode,data.ratings)),button('下载数学独立评分长表 CSV',()=>csv('三组数学独立评分-'+data.mode,data.mathRatingRows)),button('下载当天情境独立评分长表 CSV',()=>csv('当天情境独立评分-'+data.mode,data.scenarioRatingRows)),button('下载字段与分析计划',()=>download('三组字段与分析计划.json',{dictionary:data.dictionary,analysisPlan:data.analysisPlan})));
       const table=el('table'),head=el('thead'),tr=el('tr');for(const name of ['指标','组别','已分配人数','有效分数人数','缺失人数','按设计不适用','平均数','标准差'])tr.append(el('th',name));head.append(tr);table.append(head);const body=el('tbody');
       for(const key of (data.displayMetrics||Object.keys(labels)))for(const group of data.groups){const label=labels[key]||key,metric=group.metrics[key],row=el('tr');for(const cell of [label,group.arm,group.assignedN,metric.n,metric.missing,metric.notApplicable||0,metric.mean===null?'—':metric.mean.toFixed(2),metric.sd===null?'—':metric.sd.toFixed(2)])row.append(el('td',String(cell)));body.append(row);}table.append(body);content.append(table);
@@ -59,9 +162,9 @@
     host.replaceChildren(el('p','正在读取所需目录…'),button('返回管理',load));
     const exported=await request('/catalog');host.replaceChildren(el('h2','数学简答盲评与终评分'),el('p','逐条核对学生原回答和四项量规。独立盲评不显示组别、模型分数或其他评分人的分数；每条至少两份独立评分后，由负责人复核冻结。未作答保留缺失。'),button('返回管理',load));
     const mode=el('select'),version=el('select'),workflow=el('select'),identity=el('input'),selector=el('select'),content=el('section');
-    mode.setAttribute('aria-label','数学评分数据来源');mode.append(new Option('正式记录','formal'),new Option('预实验记录','human_pilot'),new Option('体验记录','preview'));version.setAttribute('aria-label','数学评分协议');for(const p of exported.protocols)version.append(new Option(p.id,p.fingerprint));version.value=exported.protocol.fingerprint;
+    mode.setAttribute('aria-label','数学评分数据来源');addSourceOptions(mode);version.setAttribute('aria-label','数学评分协议');for(const p of exported.protocols)version.append(new Option(p.id,p.fingerprint));version.value=exported.protocol.fingerprint;
     workflow.setAttribute('aria-label','数学评分工作');workflow.append(new Option('独立盲评','rate'),new Option('负责人复核与冻结','finalize'));identity.placeholder='评分人 / 复核人编号';identity.setAttribute('aria-label','数学评分人员编号');selector.setAttribute('aria-label','选择匿名数学作答');
-    function reset(){const ids=new Set(exported.runs.filter(r=>(mode.value==='preview'?r.mode==='preview':(r.dataUse||r.mode)===mode.value)&&r.protocolFingerprint===version.value).map(r=>r.id));selector.replaceChildren(new Option('请选择匿名作答',''));for(const row of exported.mathResponses.filter(r=>ids.has(r.user_id)&&r.question_type==='short_answer'&&['pre','post'].includes(r.phase)))selector.append(new Option('作答 '+String(row.id).slice(-12),JSON.stringify([row.user_id,row.id])));content.replaceChildren();}
+    function reset(){const ids=new Set(exported.runs.filter(r=>sourceMatches(r,mode.value)&&r.protocolFingerprint===version.value).map(r=>r.id));selector.replaceChildren(new Option('请选择匿名作答',''));for(const row of exported.mathResponses.filter(r=>ids.has(r.user_id)&&r.question_type==='short_answer'&&['pre','post'].includes(r.phase)))selector.append(new Option('作答 '+String(row.id).slice(-12),JSON.stringify([row.user_id,row.id])));content.replaceChildren();}
     mode.onchange=version.onchange=reset;workflow.onchange=()=>content.replaceChildren();reset();
     host.append(mode,version,workflow,identity,selector,button('打开这条作答',async()=>{
       if(!selector.value)throw Error('请选择作答');const [runId,recordId]=JSON.parse(selector.value),packet=await request('/math-rating?runId='+encodeURIComponent(runId)+'&recordId='+encodeURIComponent(recordId));content.replaceChildren(el('h3','匿名作答 '+packet.blindId),el('p',packet.question.question),el('p','学生回答：'+(packet.response||'未作答')),el('p','参考解释：'+packet.question.referenceAnswer));
@@ -76,9 +179,9 @@
     host.replaceChildren(el('p','正在读取所需目录…'),button('返回管理',load));
     const exported=await request('/catalog');host.replaceChildren(el('h2','当天情境题盲评与终评分'),el('p','此入口只列出冻结协议曾实际收集当天情境题的历史问卷。r26正式和普通体验均不收集这两题，预试材料也不代入这里。历史两题分别为0–6分，不与三天后情境判断合并。保持设置和调整设置都可得分，关键是理解、证据和检验计划。独立盲评不显示组别、模型分数或其他评分人的分数；每条至少两份独立评分后，由负责人复核冻结。未作答保留缺失。'),button('返回管理',load));
     const mode=el('select'),version=el('select'),workflow=el('select'),identity=el('input'),selector=el('select'),content=el('section');
-    mode.setAttribute('aria-label','情境评分数据来源');mode.append(new Option('正式记录','formal'),new Option('预实验记录','human_pilot'),new Option('体验记录','preview'));version.setAttribute('aria-label','情境评分协议');for(const p of exported.protocols)version.append(new Option(p.id,p.fingerprint));version.value=exported.protocol.fingerprint;
+    mode.setAttribute('aria-label','情境评分数据来源');addSourceOptions(mode);version.setAttribute('aria-label','情境评分协议');for(const p of exported.protocols)version.append(new Option(p.id,p.fingerprint));version.value=exported.protocol.fingerprint;
     workflow.setAttribute('aria-label','情境评分工作');workflow.append(new Option('独立盲评','rate'),new Option('负责人复核与冻结','finalize'));identity.placeholder='评分人 / 复核人编号';identity.setAttribute('aria-label','情境评分人员编号');selector.setAttribute('aria-label','选择匿名情境作答');
-    function reset(){const ids=new Set(exported.runs.filter(r=>(mode.value==='preview'?r.mode==='preview':(r.dataUse||r.mode)===mode.value)&&r.protocolFingerprint===version.value).map(r=>r.id));selector.replaceChildren(new Option('请选择匿名作答',''));for(const row of (exported.scenarioResponses||[]).filter(r=>ids.has(r.runId)))selector.append(new Option('作答 '+String(row.runId).slice(-12)+' · '+(row.itemId==='scenario_timing'?'介入时机':'支持方式'),JSON.stringify([row.runId,row.itemId])));content.replaceChildren(el('p',selector.options.length===1?'所选协议没有可评分的当天情境题。r26按设计不收集；历史记录请选择对应版本。':'请选择匿名作答，打开后可核对该轮冻结的原题与原回答。'));}
+    function reset(){const ids=new Set(exported.runs.filter(r=>sourceMatches(r,mode.value)&&r.protocolFingerprint===version.value).map(r=>r.id));selector.replaceChildren(new Option('请选择匿名作答',''));for(const row of (exported.scenarioResponses||[]).filter(r=>ids.has(r.runId)))selector.append(new Option('作答 '+String(row.runId).slice(-12)+' · '+(row.itemId==='scenario_timing'?'介入时机':'支持方式'),JSON.stringify([row.runId,row.itemId])));content.replaceChildren(el('p',selector.options.length===1?'所选协议没有可评分的当天情境题。r26按设计不收集；历史记录请选择对应版本。':'请选择匿名作答，打开后可核对该轮冻结的原题与原回答。'));}
     mode.onchange=version.onchange=reset;workflow.onchange=()=>content.replaceChildren();reset();
     host.append(mode,version,workflow,identity,selector,button('打开这条作答',async()=>{
       if(!selector.value)throw Error('请选择作答');const [runId,itemId]=JSON.parse(selector.value),packet=await request('/scenario-rating?runId='+encodeURIComponent(runId)+'&itemId='+encodeURIComponent(itemId));content.replaceChildren(el('h3','匿名作答 '+packet.blindId),el('p',packet.question.text),el('p','学生回答：'+(packet.response||'未作答')),el('p','参考解释：'+packet.question.scoringGuide));
@@ -94,9 +197,9 @@
     const bundle=await request('/data-summary'),manifest=bundle.manifest;host.replaceChildren(el('h2','数据核查与逐表导出'),button('返回管理',load));
     for(const note of manifest.notes)host.append(el('p',note));
     host.append(el('p',`共 ${bundle.runs.length} 个学习轮次；本次导出时间 ${new Date(manifest.exportedAt).toLocaleString('zh-CN')}。`));
-    const mode=el('select');mode.setAttribute('aria-label','导出数据来源');mode.append(new Option('正式记录','formal'),new Option('预实验记录','human_pilot'),new Option('体验记录','preview'));
+    const mode=el('select');mode.setAttribute('aria-label','导出数据来源');addSourceOptions(mode);
     const version=el('select');version.setAttribute('aria-label','导出协议版本');for(const p of bundle.protocols)version.append(new Option(p.id+(p.fingerprint===bundle.protocol.fingerprint?'（当前）':''),p.fingerprint));version.value=bundle.protocol.fingerprint;
-    const rows=()=>manifest.summaries.filter(r=>(mode.value==='preview'?r.mode==='preview':(r.dataUse||r.mode)===mode.value)&&r.protocolFingerprint===version.value),ids=()=>new Set(rows().map(r=>r.runId));
+    const rows=()=>manifest.summaries.filter(r=>sourceMatches(r,mode.value)&&r.protocolFingerprint===version.value),ids=()=>new Set(rows().map(r=>r.runId));
     const table=el('select');table.setAttribute('aria-label','导出记录表');for(const [name,count]of Object.entries(manifest.rowCounts))table.append(new Option(`${name} · 全部 ${count} 条`,name));
     host.append(mode,version,button('下载轮次核查摘要 CSV',()=>csv('三组轮次核查-'+mode.value,rows())),button('下载摘要字段说明',()=>download('三组摘要字段说明.json',manifest.dictionary)),table,button('下载所选原始表 CSV',async()=>csv('三组原始记录-'+table.value+'-'+mode.value,await request('/data-table?mode='+mode.value+'&fingerprint='+encodeURIComponent(version.value)+'&table='+encodeURIComponent(table.value)))));
     const quality=el('section');function refresh(){quality.replaceChildren(el('h3','当前筛选的完整性提示'));for(const r of rows())quality.append(el('p',`${r.runId.slice(-8)} · ${r.arm}组 · 前测 ${r.preItems} / 形成测 ${r.formativeItems} / 后测 ${r.postItems} 题 · ${r.qualityFlags||'摘要未发现缺项；仍需检查原始记录'}。`));if(!rows().length)quality.append(el('p','当前版本暂无此类记录。'));}mode.onchange=version.onchange=refresh;refresh();host.append(quality);
@@ -111,12 +214,12 @@
     const exported=await request('/catalog');host.replaceChildren(el('h2','学生交互证据回放'),button('返回管理',load));
     host.append(el('p','按学生轮次查看实际操作、完整对话、等待与取消、独立检验和退出。这里是事件记录，不是屏幕录像；分析介入决策时请使用单独的“介入与静默回放”，避免把事后结果带入决策输入。'));
     const mode=el('select'),version=el('select'),run=el('select'),category=el('select'),search=el('input'),list=el('section'),controls=el('div');
-    mode.setAttribute('aria-label','交互回放数据来源');mode.append(new Option('正式记录','formal'),new Option('体验记录','preview'));
+    mode.setAttribute('aria-label','交互回放数据来源');addSourceOptions(mode);
     version.setAttribute('aria-label','交互回放协议版本');for(const p of exported.protocols)version.append(new Option(p.id,p.fingerprint));version.value=exported.protocol.fingerprint;
     run.setAttribute('aria-label','交互回放学习轮次');category.setAttribute('aria-label','交互回放类别');search.type='search';search.placeholder='搜索题号、操作或对话内容';search.setAttribute('aria-label','搜索交互回放');
     let data=null,pageIndex=0,readRevision=0;
     function invalidate(){readRevision++;data=null;list.replaceChildren();controls.replaceChildren();}
-    function selectRuns(){run.replaceChildren(new Option('全部符合条件的轮次',''));for(const r of exported.runs.filter(r=>(mode.value==='preview'?r.mode==='preview':(r.dataUse||r.mode)===mode.value)&&r.protocolFingerprint===version.value))run.append(new Option(`${r.id.slice(-8)} · ${r.arm}组`,r.id));invalidate();}
+    function selectRuns(){run.replaceChildren(new Option('全部符合条件的轮次',''));for(const r of exported.runs.filter(r=>sourceMatches(r,mode.value)&&r.protocolFingerprint===version.value))run.append(new Option(`${r.id.slice(-8)} · ${r.arm}组`,r.id));invalidate();}
     run.onchange=invalidate;
     mode.onchange=version.onchange=selectRuns;selectRuns();
     function draw(){
@@ -151,7 +254,7 @@
   async function replay(){
     host.replaceChildren(el('p','正在读取所需目录…'),button('返回管理',load));
     const exported=await request('/catalog');host.replaceChildren(el('h2','介入与静默回放'));host.append(button('返回管理',load));
-    const mode=el('select');mode.setAttribute('aria-label','回放数据来源');mode.append(new Option('正式参与记录','formal'),new Option('体验记录','preview'));
+    const mode=el('select');mode.setAttribute('aria-label','回放数据来源');addSourceOptions(mode);
     const protocol=el('select');protocol.setAttribute('aria-label','回放协议版本');
     for(const p of (exported.protocols||[]).filter(p=>p.fingerprint))protocol.append(new Option(p.id+(p.id===exported.protocol.id?'（当前）':''),p.fingerprint));protocol.value=exported.protocol.fingerprint;
     const list=el('section');host.append(mode,protocol,button('读取所选版本',async()=>{

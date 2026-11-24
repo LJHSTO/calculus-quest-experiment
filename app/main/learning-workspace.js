@@ -202,18 +202,25 @@
   const openGuide=()=>global.OperationGuide?.open();
   const guideMenu=document.createElement('button');guideMenu.id='account-operation-guide';guideMenu.type='button';guideMenu.className='user-menu-item';guideMenu.textContent='重新查看操作指引';
   guideMenu.onclick=()=>{if(typeof setUserMenuOpen==='function')setUserMenuOpen(false);openGuide();};document.getElementById('account-pilot-status')?.before(guideMenu);
-  function syncEntryGuide(){const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();guideMenu.hidden=!s?.signedIn;guideMenu.disabled=Boolean(s?.locked||s?.check||s?.unitType==='quiz'&&!s?.quizSubmitted);}
+  function syncEntryGuide(){const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();shell.classList.toggle('has-learning-assistant',Boolean(s?.signedIn&&s.active&&!s.locked&&(s.unitType==='knowledge'||s.quizSubmitted)));guideMenu.hidden=!s?.signedIn;guideMenu.disabled=Boolean(s?.locked||s?.check||s?.unitType==='quiz'&&!s?.quizSubmitted);}
   global.addEventListener('cq:proactive-state',syncEntryGuide);
 
   const pauseObserver=global.ProactiveLearningCore.createHelpEntryObserver();
   const pauseEntry=document.createElement('aside');pauseEntry.id='workspace-pause-entry';pauseEntry.className='workspace-entry-guide';pauseEntry.hidden=true;
-  pauseEntry.innerHTML='<span role="status">需要找个切入点吗？可以继续思考，也可以打开知点聊一聊。</span><button type="button" data-pause-help>找知点</button><button type="button" data-pause-dismiss>继续思考</button>';
-  $('.classroom-footer').prepend(pauseEntry);
+  pauseEntry.innerHTML='<span role="status">读到有疑问的地方，可以向知点提问。</span><button type="button" data-pause-help>向知点提问</button><button type="button" data-pause-dismiss>继续学习</button>';
+  $('.player-top').append(pauseEntry);
   let pauseEvidence=null,pauseOwner='';
-  function entryEvent(action){if(typeof trackLearningEvent==='function')trackLearningEvent('help_entry_reminder_'+action,{...pauseEvidence,reminderVersion:'help-entry-v1',kindBoundary:'navigation_reminder'},false).catch(()=>{});}
-  pauseEntry.querySelector('[data-pause-help]').onclick=()=>{entryEvent('accepted');pauseEntry.hidden=true;global.KnowledgeAssistant?.open();};
-  pauseEntry.querySelector('[data-pause-dismiss]').onclick=()=>{entryEvent('dismissed');pauseEntry.hidden=true;};
-  function pauseActivity(kind){pauseObserver.activity(kind);if(kind!=='pointer')pauseEntry.hidden=true;}
+  function entryEvent(action){if(typeof trackLearningEvent==='function')trackLearningEvent('help_entry_reminder_'+action,{...pauseEvidence,reminderVersion:'help-entry-v2',kindBoundary:'navigation_reminder'},false).catch(()=>{});}
+  pauseEntry.querySelector('[data-pause-help]').onclick=()=>{
+    entryEvent('accepted');pauseEntry.hidden=true;selectTab('chat');
+    if(compactWorkspace())setMobilePane('assistant');
+    global.KnowledgeAssistant?.open();
+  };
+  pauseEntry.querySelector('[data-pause-dismiss]').onclick=()=>{
+    entryEvent('dismissed');pauseEntry.hidden=true;
+    $('#workspace-tools-toggle')?.focus({preventScroll:true});
+  };
+  function pauseActivity(kind){pauseObserver.activity(kind);}
   for(const type of ['pointerdown','keydown','input','wheel'])shell.addEventListener(type,event=>{if(!event.target.closest('#workspace-pause-entry'))pauseActivity('action');},{passive:true});
   shell.addEventListener('pointermove',()=>pauseActivity('pointer'),{passive:true});
   global.addEventListener('cq:learning-signal',event=>{const type=(event.detail?.event||event.detail)?.eventType||'';
@@ -227,22 +234,48 @@
   function tickHelpEntry(){
     observeFrameActivity();
     const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();if(!s)return;
-    const owner=s.ownerKey+':'+s.generation;if(owner!==pauseOwner){pauseOwner=owner;pauseObserver.clear();pauseEntry.hidden=true;}
+    const lesson=[s.ownerKey,s.runId||s.generation,s.unitId].join(':');
+    const reading=canvasMode==='slide';
+    const owner=lesson+':'+(reading?'slide':s.sceneType||'picker');
+    if(owner!==pauseOwner){pauseOwner=owner;pauseEntry.hidden=true;}
+    const host= shell.matches(':fullscreen,.is-local-fullscreen-target') ? $('.classroom-footer') : $('.player-top');
+    if(host && pauseEntry.parentElement!==host) host.append(pauseEntry);
     const playing=global.LessonPlayback?.snapshot(activeSurface())?.status==='playing'
       ||(typeof activeNarration!=='undefined'&&activeNarration?.status==='playing');
     const textField='textarea,[contenteditable="true"],input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"])';
     let editing=document.activeElement?.matches(textField);
     if(document.activeElement?.tagName==='IFRAME')try{editing=document.activeElement.contentDocument?.activeElement?.matches(textField);}catch{}
-    const eligible=s.signedIn&&s.active&&s.loaded&&s.taskReady!==false&&s.unitType!=='quiz'&&!s.locked&&!s.busy&&!s.assistantOpen
-      &&!s.check&&!s.offer&&!s.supportBusy&&!['awaiting_confirmation','queued','offered','engaged','awaiting_check'].includes(s.supportCycle?.status)
+    const foreground=!document.hidden&&document.hasFocus();
+    const overlayOpen=Boolean(document.querySelector('dialog[open]'))||[...document.querySelectorAll('.knowledge-note-editor:not([hidden]),.knowledge-selection-toolbar:not([hidden])')].some(el=>el.getClientRects().length);
+    const phase=s.policyState?.lifecycle?.phase;
+    const hadHelp=Boolean(s.supportCycle||s.check||s.offer||s.prompt||s.feedback
+      ||['closed','declined','exited','maximum_support_reached'].includes(phase));
+    const reminderKey='cq:help-entry:'+lesson;
+    if(hadHelp&&s.signedIn&&s.unitType==='knowledge'){
+      try {sessionStorage.setItem(reminderKey,'1');}catch{}
+    }
+    const available=s.signedIn&&s.active&&s.loaded&&s.taskReady!==false&&s.unitType==='knowledge'&&!s.locked&&!s.assistantOpen
+      &&!s.supportBusy&&!hadHelp&&(!phase||phase==='idle')
       &&!s.muted&&s.preference!=='off'&&s.mode==='active'&&s.researchControls?.profile?.proactivity!=='reactive'
-      &&!global.OperationGuide?.active&&!document.hidden&&document.hasFocus()&&!playing&&!document.querySelector('dialog[open],.knowledge-note-editor:not([hidden]),.knowledge-selection-toolbar:not([hidden])')
-      &&!editing;
-    if(!eligible)pauseEntry.hidden=true;
-    const candidate=pauseObserver.tick({key:owner+':'+s.unitId+':'+s.sceneType,eligible,reading:!s.sceneType||s.sceneType==='slide'});
-    if(candidate){pauseEvidence={...candidate,unitId:s.unitId,sceneType:s.sceneType};pauseEntry.hidden=false;entryEvent('rendered');}
+      &&!global.OperationGuide?.active&&!global.FirstSessionBudget?.closed&&!regulationCourseProtected()
+      &&!overlayOpen&&foreground&&(!compactWorkspace()||shell.dataset.workspacePane==='course');
+    let reminded=false;
+    try {reminded=sessionStorage.getItem(reminderKey)==='1';}catch{}
+    const eligible=available&&!s.busy&&!playing&&!editing&&!reminded;
+    if(!available)pauseEntry.hidden=true;
+    const candidate=pauseObserver.tick({key:owner,lesson,eligible,reading});
+    if(candidate&&pauseEntry.hidden){
+      pauseEvidence={...candidate,unitId:s.unitId,sceneType:reading?'slide':s.sceneType};
+      pauseEntry.querySelector('[role=status]').textContent=reading?'读到有疑问的地方，可以向知点提问。':'练习时遇到疑问，可以向知点提问。';
+      pauseEntry.hidden=false;
+      try {sessionStorage.setItem(reminderKey,'1');}catch{}
+      entryEvent('rendered');
+    }
   }
   setInterval(tickHelpEntry,5000);
+  global.addEventListener('blur',()=>{pauseObserver.activity('action');pauseEntry.hidden=true;});
+  document.addEventListener('visibilitychange',tickHelpEntry);
+  global.addEventListener('cq:proactive-state',tickHelpEntry);
 
   // This is a locator, not a help exposure receipt. Content stays beside the task.
   const supportNotice = document.createElement('button');
@@ -315,12 +348,14 @@
   global.addEventListener('scroll',()=>requestAnimationFrame(updateSupportLocator),true);
 
   function updateToolsIndicator() {
-    const pending = !supportNotice.hidden || global.KnowledgeAssistant?.workspaceSnapshot?.()?.pendingSupport === true;
+    const snapshot=global.KnowledgeAssistant?.workspaceSnapshot?.();
+    const pending = !supportNotice.hidden || snapshot?.pendingSupport === true;
     const button = $("#workspace-tools-toggle");
     button.classList.toggle("has-pending-support", toolsCollapsed && pending);
     button.title = toolsCollapsed
-      ? pending ? "展开知点，查看学习建议" : "展开知点"
-      : "收起知点";
+      ? pending ? "查看知点的帮助" : snapshot?.locked ? "学习工具" : "向知点提问"
+      : "收起学习工具";
+    button.querySelector("span").textContent=button.title;
     button.setAttribute("aria-label", button.title);
   }
 
@@ -542,9 +577,19 @@
     return {ready,seen:seen.pages.length,total:pages.length};
   }
 
+  function hasCommonTableTask(unit) {
+    const stages = global.StudyStages;
+    if (!global.StudyEntry || unit?.id !== 'GH-02-K01' || !stages?.tableCoreQuestion) return false;
+    const check = getUnit(stages.tableCheckUnit);
+    return Boolean(stages.tableCoreQuestion(check?.scene?.content?.questions));
+  }
+
   function knowledgePrimaryAction(unit = typeof getUnit === 'function' ? getUnit() : null) {
     if (!global.StudyEntry || unit?.chapterId !== 'V14-C1' || unit.type !== 'knowledge') return null;
     if (independentCheckActive()) return { kind: 'independent_check', label: '先完成独立检查', disabled: true };
+    const commonTable = hasCommonTableTask(unit);
+    const submitted = (state.submittedQuizzes || []).includes(unit.id + '-formative');
+    const tableAction = commonTable && { kind:'complete', label:submitted ? '继续下一节' : '进入本节检测 · 先读数表', disabled:false };
     const pane = $('.multi-scene-slide-panel');
     if (canvasMode === 'slide' || !pane) {
       if (!pane || pane.querySelector('[data-openmaic-state="loading"]')) {
@@ -552,13 +597,13 @@
       }
       const next = nextLectureButton();
       return next && !next.disabled
-        ? { kind: 'lecture_next', label: '下一讲解页', disabled: false }
-        : { kind: 'enter_interaction', label: '进入互动探索', disabled: false };
+        ? { kind: 'lecture_next', label: '继续本节讲解', disabled: false }
+        : tableAction || { kind: 'enter_interaction', label: '进入互动探索', disabled: false };
     }
+    if (tableAction) return tableAction;
     const sceneType = typeof selectedKnowledgeSceneType === 'function' ? selectedKnowledgeSceneType(unit) : '';
     if (!sceneType) return { kind: 'choose_interaction', label: '选择一个互动场景', disabled: false };
-    const finishedBefore = (state.completed || []).includes(unit.id)
-      && (state.submittedQuizzes || []).includes(unit.id + '-formative');
+    const finishedBefore = (state.completed || []).includes(unit.id) && submitted;
     if (!global.LOCAL_REVIEW && !finishedBefore && !readinessFor(unit, sceneType)?.attemptedAt) {
       return { kind: 'attempt_interaction', label: '请先完成一次互动操作', disabled: true };
     }
@@ -1078,7 +1123,7 @@
       if (compactWorkspace()) setMobilePane("assistant");
     } else if (event.detail?.open === false && !compactWorkspace()) {
       const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();
-      if(event.detail.preserveSupport || s?.check || s?.supportCycle?.status==='awaiting_check'){
+      if(event.detail.preserveSupport || s?.offer || s?.prompt || s?.check || global.SupportCycleUI?.active(s?.supportCycle)){
         if(s?.view.placement==='sidebar'){setToolsCollapsed(false,false,false);selectTab('chat');}
       }else setToolsCollapsed(true, true);
     }
@@ -1144,7 +1189,7 @@
     syncIndependentNavigationLock();
     syncKnowledgePrimaryAction();
   });
-  global.LearningWorkspace = Object.freeze({ sync, syncPlayback, knowledgePrimaryAction, advanceKnowledge, regulationCourseProtected, resumeRegulationTask,
+  global.LearningWorkspace = Object.freeze({ sync, syncPlayback, hasCommonTableTask, knowledgePrimaryAction, advanceKnowledge, regulationCourseProtected, resumeRegulationTask,
     openGuide,
     showCoach: () => {
       coachDismissedUnit = "";

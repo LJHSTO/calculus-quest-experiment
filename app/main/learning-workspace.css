@@ -867,3 +867,58 @@ body[data-regulation-protected] #workspace-open-guide { display: none !important
  #learn-view .task-support-workspace .support-goal-message>.support-next-step{position:sticky;bottom:-16px;z-index:1;background:#fff;padding:10px 0 12px;box-shadow:0 -8px 14px #fff}
  #learn-view .support-goal-message>.support-action-hint{display:block;margin:10px 0;font-size:14px;line-height:1.6}
 }
+
+#learn-view .task-latest-heading{display:block;margin:8px 0;color:#493694;font-size:1rem}
+#learn-view .task-conversation-reply[data-latest-reply] .knowledge-message.assistant,
+#learn-view .knowledge-message.assistant[data-latest-reply],
+#learn-view .task-support-content .knowledge-proactive-inline-offer,
+#learn-view .support-cycle .support-goal-message{padding:12px 16px;border-inline-start:4px solid #7253bd;border-radius:8px;background:#f5f1ff;color:#242039;font-size:16px;line-height:1.65}
+#learn-view .support-question-context{padding:10px 14px;background:#fff;border:1px solid #cbd5df;border-radius:8px}
+#learn-view .task-support-panel .assistant-content,#learn-view .learning-support-surface .assistant-content{font-size:16px;line-height:1.65}
+
+#learn-view .core-learning-workspace.has-learning-assistant .player-top{position:sticky;top:var(--learning-header-height,0px);z-index:8;background:white}
+#learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle{flex:0 0 auto;min-width:max-content;max-width:none;background:#5639b3;border:1px solid #43278f;border-radius:18px;color:white;min-height:44px;padding:5px 12px;font-size:15px;font-weight:650}
+#learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle img{filter:brightness(0) invert(1)}
+#learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle:focus-visible{outline:3px solid #e5a72b;outline-offset:2px}
+#workspace-pause-entry { box-sizing:border-box; flex:1 0 100%; grid-column:1/-1; order:5; min-width:0; padding:6px 10px; border-inline-start:3px solid #7057b3; font-size:15px; }
+#workspace-pause-entry > span { flex:1 1 180px; }
+#workspace-pause-entry button { min-height:40px; }
+#workspace-pause-entry button:focus-visible { outline:3px solid #5639b3; outline-offset:2px; }
+@media(max-width:600px) {
+  #workspace-pause-entry:not([hidden]) {display:grid;grid-template-columns:max-content max-content;justify-content:start;gap:4px 8px;}
+  #workspace-pause-entry > span {grid-column:1/-1;}
+}
+#learn-view .core-learning-workspace:is(:fullscreen,.is-local-fullscreen-target).has-learning-assistant .player-top{top:0}
+
+#learn-view .knowledge-proactive-question>p.study-agent-prompt-body{background:#f2eeff;color:#29213c;border-inline-start:4px solid #7253bd;padding:12px 16px;font-size:17px;line-height:1.7}
+#learn-view .knowledge-proactive-question>.support-question-context{background:white;border:1px solid #cbd5df;color:#24344a}
+#learn-view .knowledge-proactive-question>.support-question-context~div:first-of-type strong{color:#513596}
+
+#learn-view :is(.task-support-content,.support-surface-content) .task-conversation-reply[data-latest-reply] > [role=note],
+#learn-view .knowledge-message.assistant[data-latest-reply] > .assistant-content,
+#learn-view :is(.task-support-content,.support-surface-content) .support-goal-message:not(.support-inquiry) [data-support-body],
+#learn-view .knowledge-proactive-question > p.study-agent-prompt-body {
+  background:#efebff; color:#302348; border-inline-start:4px solid #7554bd;
+  border-radius:8px; padding:12px 16px; font-size:16px; line-height:1.75;
+}
+#learn-view .task-conversation-reply[data-latest-reply] > [role=note] > .assistant-content {
+  background:transparent; border:0; box-shadow:none; color:inherit; padding:0;
+}
+#learn-view :is(.support-question-context,.task-turn-question,.task-earlier-turns,.task-compose-details,.task-review-progress)>summary {
+  cursor:pointer; min-height:40px; align-content:center; color:#47366f; font-size:15px;
+}
+#learn-view details.support-question-context:not([open]) {padding-block:0}
+#learn-view .task-turn-question,#learn-view .task-earlier-turns {margin-top:4px}
+
+.question-review .status-pill.answer-verdict-correct,
+.knowledge-outcome-review .knowledge-outcome-review-item .answer-verdict-correct,
+.knowledge-proactive-check-feedback .support-check-verdict .answer-verdict-correct,
+#three-arm-dialog .answer-verdict-correct,
+#three-arm-dialog .study-result-mark.answer-verdict-correct {
+  background-color: #e7f5ed;
+  color: #17603e;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-weight: 700;
+  line-height: 1.5;
+}

@@ -70,7 +70,7 @@
 #three-arm-dialog [role=status]{color:#a02640;}
 .study-rating{display:flex;flex-wrap:wrap;gap:6px;}.study-review-results{max-height:200px;overflow:auto;border-bottom:1px solid #e2e5ec;}
 .three-arm-entry-label{font-size:12px;color:#544377;background:#f0edf9;padding:6px 9px;border-radius:7px;}
-#three-arm-dialog .study-rating label{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border:1px solid #d7d2e6;border-radius:7px;cursor:pointer;}
+#three-arm-dialog .study-rating label{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border:0;border-radius:5px;cursor:pointer;}
 #three-arm-dialog .study-rating label:has(input:checked){background:#eee8ff;border-color:#7354bd;}
 #three-arm-dialog button:disabled{opacity:.5;cursor:default;}
 #three-arm-review,#three-arm-tasks{padding:8px 12px;border:1px solid #d5cdea;border-radius:9px;background:#fff;color:#4c3c80;font:500 13px/1.5 "Microsoft YaHei",sans-serif;cursor:pointer;}

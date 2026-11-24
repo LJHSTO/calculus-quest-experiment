@@ -21,10 +21,13 @@
 #learn-view .core-learning-workspace .multi-scene-slide-fullscreen-stage > iframe.openmaic-slide-frame { width: 100%; height: 100%; min-height: 0; max-height: 100%; }
 [data-openmaic-state="ready"] > .openmaic-slide-frame { visibility: visible; }
 [data-openmaic-state="loading"] > .openmaic-slide-frame { visibility: visible; opacity: 0; pointer-events: none; }
-[data-openmaic-state="ready"] > .slide-wrap { visibility: hidden; pointer-events: none; }
-[data-openmaic-state="loading"] > .slide-wrap { visibility: hidden; pointer-events: none; }
+[data-openmaic-state="ready"] > :is(.slide-wrap, .slide-deck) { visibility: hidden; pointer-events: none; }
+[data-openmaic-state="loading"] > :is(.slide-wrap, .slide-deck) { visibility: hidden; pointer-events: none; }
 .openmaic-slide-loading { display: none; position: absolute; inset: 0; place-items: center; color: #687386; background: #fff; }
 [data-openmaic-state="loading"] > .openmaic-slide-loading { display: grid; }
+.openmaic-slide-fallback { display: none; }
+[data-openmaic-state="fallback"] > .openmaic-slide-fallback { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; position: absolute; inset: auto 0 0; z-index: 2; padding: 4px 8px; background: #eff6ff; color: #163955; font-size: 14px; }
+.openmaic-slide-fallback button { border: 1px solid #47729a; border-radius: 4px; padding: 2px 8px; color: #164d7c; background: white; cursor: pointer; }
 .classroom-icon-button[data-classroom-action="fullscreen"] { position: relative; }
 .classroom-fullscreen-hint-host { position: relative; display: inline-flex; flex: 0 0 34px; }
 .classroom-fullscreen-hint {

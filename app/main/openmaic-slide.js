@@ -18,6 +18,7 @@
       if(entry.host.dataset.openmaicState!=="loading"){stopLoadingWatch(entry);return;}
       if(!hostVisible(entry))return;
       entry.host.dataset.openmaicState="fallback";stopLoadingWatch(entry);
+      global.LearningWorkspace?.syncPlayback?.();
     },20000);
   }
   function syncLoadingWatches() {
@@ -44,7 +45,7 @@
       if (!value || typeof value !== "object") return;
       for (const [key, entry] of Object.entries(value)) {
         if (["src", "poster"].includes(key) && typeof entry === "string" && entry) {
-          value[key] = new URL(slideImageSrc(entry, unit.chapterId, resourceRoot), document.baseURI).href;
+          value[key] = coursewareAssetUrl(slideImageSrc(entry, unit.chapterId, resourceRoot));
         } else if (entry && typeof entry === "object") resolveMedia(entry);
       }
     }
@@ -87,11 +88,37 @@
       timeout: null, resizeObserver: null, authoredHtml: false
     };
     frames.set(frame, entry);
-    const rendererUrl = new URL("assets/openmaic-classroom/frame.html", document.baseURI).href;
+    const rendererUrl = coursewareAssetUrl("assets/openmaic-classroom/frame.html");
+    function reloadFrame() {
+      const authored = pages[pageIndex].authoredHtml;
+      entry.authoredHtml = typeof authored === 'string' && /^resources\/open-maic\/pro-supplements-r11\/GH-0[12]-K0[123]\.html$/.test(authored);
+      // A new browsing context rejects delayed messages from the previous page.
+      stopLoadingWatch(entry); frames.delete(frame);
+      const previousFrame = frame; frame = previousFrame.cloneNode(false);
+      frame.removeAttribute('src'); frame.dataset.openmaicSlide = entry.slide.id;
+      frames.set(frame, entry); host.dataset.openmaicState = 'loading';
+      frame.src = entry.authoredHtml ? coursewareFrameUrl(authored) : rendererUrl;
+      previousFrame.replaceWith(frame);
+      entry.resizeObserver = new ResizeObserver(() => syncLoadingDeadline(frame, entry));
+      entry.resizeObserver.observe(host); syncLoadingDeadline(frame, entry);
+    }
+    const fallback = document.createElement('div');
+    fallback.className = 'openmaic-slide-fallback';
+    const fallbackStatus = document.createElement('span');
+    fallbackStatus.setAttribute('role', 'status');
+    fallbackStatus.textContent = '已切换为本页的文字讲解。';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = '重新加载讲解页';
+    retry.addEventListener('click', () => {
+      if (host.isConnected && host.dataset.openmaicState === 'fallback') reloadFrame();
+    });
+    fallback.append(fallbackStatus, retry);
+    host.append(fallback);
     if(pages.length>1){
       document.querySelectorAll('.openmaic-page-nav').forEach(node=>node.remove());
       const nav=document.createElement('nav');nav.className='openmaic-page-nav';nav.dataset.lectureUnit=unit.id;nav.setAttribute('aria-label','本知识点讲解页');
-      const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');prev.type=next.type='button';prev.textContent='上一页';next.textContent='下一页';prev.setAttribute('aria-label','上一讲解页');next.setAttribute('aria-label','下一讲解页');status.setAttribute('role','status');
+      const prev=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');prev.type=next.type='button';prev.textContent='上一页';next.textContent='下一页';prev.setAttribute('aria-label','上一讲解页');next.setAttribute('aria-label','继续本节讲解');status.setAttribute('role','status');
       function update(){status.textContent='讲解 '+(pageIndex+1)+' / '+pages.length;prev.disabled=pageIndex===0;next.disabled=pageIndex===pages.length-1;}
       function show(index){
         if(!host.isConnected||getUnit()?.id!==unit.id||!Number.isInteger(index)||index<0||index>=pages.length||index===pageIndex)return;
@@ -100,17 +127,7 @@
         const fallbackDeck = host.querySelector('[data-slide-deck]');
         if (fallbackDeck && typeof showSlideDeckPage === 'function') showSlideDeckPage(fallbackDeck, index);
         entry.slide=prepare(pages[index]);entry.elementRefs=Object.fromEntries(entry.slide.elements.map((e,i)=>[e.id,'slide:'+slideSvgId(entry.slide.id)+':'+slideSvgId(e.id||String(i))]));frame.dataset.openmaicSlide=entry.slide.id;
-        const authored = pages[index].authoredHtml;
-        entry.authoredHtml = typeof authored === 'string' && /^resources\/open-maic\/pro-supplements-r11\/GH-0[12]-K0[123]\.html$/.test(authored);
-        // A new browsing context rejects delayed messages from the previous page.
-        stopLoadingWatch(entry); frames.delete(frame);
-        const previousFrame = frame; frame = previousFrame.cloneNode(false);
-        frame.removeAttribute('src'); frame.dataset.openmaicSlide = entry.slide.id;
-        frames.set(frame, entry); host.dataset.openmaicState = 'loading';
-        frame.src = entry.authoredHtml ? coursewareFrameUrl(authored) : rendererUrl;
-        previousFrame.replaceWith(frame);
-        entry.resizeObserver = new ResizeObserver(() => syncLoadingDeadline(frame, entry));
-        entry.resizeObserver.observe(host); syncLoadingDeadline(frame, entry);
+        reloadFrame();
         update();global.LearningWorkspace?.syncPlayback?.();analyticsTrack('slide_page_view',{data:{unitId:unit.id,page:index+1,pageCount:pages.length,lectureVersion:unit?.scene?.content?.knowledgePoint?.slide?.lectureVersion||'functions-limits-lessons-r10-v1'}});
         if(typeof rememberLearningUiCursor==='function')rememberLearningUiCursor({lecturePage:index,pageId:String(pages[index].id||''),lectureVersion});
       }

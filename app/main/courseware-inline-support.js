@@ -27,9 +27,12 @@
     if (payload?.channel === data.channel && card?.isConnected) { visibility(); return; }
     clear(); payload = data;
     let spec = anchors[data.scope], control = spec && document.querySelector(spec[0]);
-    // Preserve the lesson's locked prediction task. Until it opens, attach to x.
+    if (data.scope === "GH-01-K02" && document.querySelector('#height-answer')?.getClientRects().length) {
+      spec = ["#height-answer", "#height-task"]; control = document.querySelector(spec[0]);
+    }
+    // Older table lessons revealed the prediction input after an observation.
     if (data.scope === "GH-02-K01" && !control?.getClientRects().length) { spec = ["#x-position-slider", ".control-group"]; control = document.querySelector(spec[0]); }
-    const group = control?.closest(spec[1]);
+    const group = control?.closest("form#prediction-panel") || control?.closest(spec[1]);
     if (!group) { send("cq:embedded-unavailable", { reason: "reviewed_anchor_missing" }); return; }
     const root = document.createElement("section"); card = root; root.dataset.cqEmbeddedHelp = "";
     root.setAttribute("aria-label", "当前步骤的学习线索"); root.tabIndex = -1;
@@ -70,7 +73,7 @@
   document.addEventListener("scroll", visibility, true); document.addEventListener("visibilitychange", visibility); window.addEventListener("resize", visibility);
   document.addEventListener("focusin", event => {
     if (payload?.scope !== "GH-02-K01" || !card?.isConnected || event.target.id !== "prediction-input") return;
-    const group = event.target.closest(".prediction-input-row"); if (!group || group.nextElementSibling === card) return;
+    const group = event.target.closest("form#prediction-panel") || event.target.closest(".prediction-input-row"); if (!group || group.nextElementSibling === card) return;
     group.after(card); card.shadowRoot.querySelector("strong").textContent = "知点 · 预测作答线索";
     send("cq:embedded-mounted", { anchor: "#prediction-input", location: "courseware_answer" }); requestAnimationFrame(visibility);
   });
