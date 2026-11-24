@@ -347,7 +347,7 @@
       "file": "app/main/rehearsal.css"
     }
   ],
-  "styleVersion": "4e6d432b92c92e710df2",
+  "styleVersion": "b3afb79720298d43ae15",
   "styleSources": [
     {
       "file": "styles.css",
@@ -379,7 +379,7 @@
     },
     {
       "file": "app/main/openmaic-classroom.css",
-      "sha256": "8b818e129a88aa9137a5495e00aec99b9c7dd3f6ceaff5ac5ac6745345e3f070"
+      "sha256": "5cc5a3ff68d5bfb18f40512b7a49c16b8763f918d9530d991420470dae71fe35"
     },
     {
       "file": "app/main/system-announcements.css",

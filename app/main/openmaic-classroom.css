@@ -173,6 +173,7 @@
 @media (min-width: 1181px) {
   body:has(#learn-view.active) { overflow: hidden; }
   #learn-view.active { position: fixed; inset: var(--learning-header-height, 64px) 0 0; }
+  #learn-view.active .core-learning-workspace.has-learning-assistant .player-top { top: 0; }
   #learn-view .core-learning-workspace {
     --classroom-path-width: 236px;
     --classroom-agent-width: 336px;
