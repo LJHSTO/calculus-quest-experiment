@@ -25,7 +25,7 @@ function patch(html,id){const notes=[];function note(s){notes.push(s);}
  if(id==='GH-02-K02-game'){
   html=literal(html,'第二轮：换数据判断能否修复','第二轮：极限与原点值分开记录');html=literal(html,'应将点值改为','原式在x=2处的点值');
   html=literal(html,'第四步：修复方案','第四步：改变哪一部分');
-  html=literal(html,'左右同为3，只需使点值也为3','共同极限为3；原点值7不改变两侧趋势');html=literal(html,'任何不连续点都只能改规则','因为原点值是7，所以双侧极限也必须是7');
+  html=literal(html,'左右同为3，只需使点值也为3','先比较两侧的趋势，再单独读取该点的值');html=literal(html,'任何不连续点都只能改规则','先读出该点的值，再用它确定两侧的趋势');
   html=literal(html,'第二轮：可修复的新规则','第二轮：共同极限与单点取值');html=literal(html,'你成功诊断了跳跃的原因并找到了修复方案。','你已区分两侧趋势与点值；下一知识点再判断什么时候能够修复连续性。');
   html=body(html,'finishGame',`const l=Number(document.getElementById('new-left').value),r=Number(document.getElementById('new-right').value),f=Number(document.getElementById('new-fix').value),reason=document.getElementById('new-reason').value;
    if(['new-left','new-right','new-fix'].some(id=>!document.getElementById(id).value.trim())||![l,r,f].every(Number.isFinite)||!reason){document.getElementById('transfer-feedback').textContent='请分别记录两侧趋近值和原点值，再选择理由。';return;}

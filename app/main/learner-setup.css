@@ -115,6 +115,23 @@
 .three-arm-entry-label{font-size:12px;color:#544377;background:#f0edf9;padding:6px 9px;border-radius:7px;}
 #three-arm-dialog .study-rating label{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border:0;border-radius:5px;cursor:pointer;}
 #three-arm-dialog .study-rating label:has(input:checked){background:#eee8ff;border-color:#7354bd;}
+#three-arm-dialog.study-survey-dialog{width:min(820px,calc(100vw - 24px));padding:clamp(16px,3vw,26px);}
+#three-arm-dialog.study-survey-dialog fieldset{min-width:0;padding:9px 12px 12px;}
+#three-arm-dialog.study-survey-dialog>p{line-height:1.65;text-wrap:balance;}
+#three-arm-dialog.study-survey-dialog legend{max-width:100%;text-wrap:pretty;padding:0 5px;}
+#three-arm-dialog.study-survey-dialog .study-rating label{min-width:0;box-sizing:border-box;gap:6px;padding:8px 7px;margin:0;min-height:44px;align-items:center;}
+#three-arm-dialog.study-survey-dialog .study-rating input{flex:none;margin:0;}
+#three-arm-dialog.study-survey-dialog .study-choice-text{min-width:0;text-wrap:pretty;}
+#three-arm-dialog.study-survey-dialog .study-choice-short{white-space:nowrap;}
+#three-arm-dialog.study-survey-dialog .study-five-point .study-rating{grid-template-columns:1fr;}
+@container (min-width: 42rem) {
+  #three-arm-dialog.study-survey-dialog .study-five-point .study-rating{grid-template-columns:repeat(5,minmax(0,1fr));}
+  #three-arm-dialog.study-survey-dialog .study-five-point .study-choice-text{white-space:normal;text-wrap:balance;}
+  #three-arm-dialog.study-survey-dialog .study-five-point .study-rating label:nth-child(6){grid-column:1/-1;justify-self:start;}
+}
+@media (max-width: 360px) {
+  #three-arm-dialog.study-survey-dialog .study-choice-short {white-space:normal;text-wrap:balance;}
+}
 #three-arm-dialog button:disabled{opacity:.5;cursor:default;}
 #three-arm-review,#three-arm-tasks{padding:8px 12px;border:1px solid #d5cdea;border-radius:9px;background:#fff;color:#4c3c80;font:500 13px/1.5 "Microsoft YaHei",sans-serif;cursor:pointer;}
 #three-arm-review:hover,#three-arm-tasks:hover{background:#f4f0ff;border-color:#947ad1;}

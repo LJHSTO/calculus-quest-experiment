@@ -36,8 +36,14 @@ for(const [value,placement,format] of [['inline','inline','plain'],['compact','i
 }
 assert.equal(J.editWindow({stage:'configuration'},{currentUnitId:'GH-01-K01'},[]).allowed,true);
 assert.equal(J.editWindow({stage:'ready'},{currentUnitId:'GH-01-K01'},[]).allowed,false);
-assert.equal(J.editWindow({stage:'ready'},{currentUnitId:'GH-01-K01-formative'},[{unit_id:'GH-01-K01-formative',phase:'formative',question_id:'GH-01-K01-check-q1',is_correct:1}]).allowed,true);
-assert.equal(J.editWindow({stage:'ready'},{currentUnitId:'GH-01-K01-formative'},[{unit_id:'GH-01-K01-formative',phase:'formative',question_id:'GH-01-K01-check-q1',is_correct:0}]).allowed,false,'待补诊断题期间不能修改');
+const point=require('../data/multi-scene-learning-route.json').chapters.find(chapter=>chapter.id==='V14-C1')
+  .modules.flatMap(module=>module.knowledgePoints).find(unit=>unit.id==='GH-01-K01');
+const formativeUnitId=point.id+'-formative';
+const formativeRows=point.formativeQuiz.questions.map((question,index)=>({
+  unit_id:formativeUnitId,phase:'formative',question_id:question.id,is_correct:Number(index>0)
+}));
+assert.equal(J.editWindow({stage:'ready'},{currentUnitId:formativeUnitId},formativeRows.slice(0,1)).allowed,false,'完成部分检测题时不能修改');
+assert.equal(J.editWindow({stage:'ready'},{currentUnitId:formativeUnitId},formativeRows).allowed,true,'检测完整提交后可调整，是否答对由检测规则单独记录');
 const {includesRecord}=require('../lib/pilot-replay');
 const e={status:'active',generation:1,consentAt:'2026-10-26T01:00:00Z',reusedPretest:{resultIds:['p1'],explicitConsentAt:'2026-10-26T01:00:00Z'}};
 assert.equal(includesRecord(e,'quiz_results',{id:'p1',learning_generation:1,created_at:'2026-10-26T00:00:00Z'}),true);

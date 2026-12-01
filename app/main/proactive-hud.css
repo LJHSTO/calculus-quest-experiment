@@ -137,3 +137,24 @@
 #learn-view [role="group"][aria-label="回应知点邀请"] > button:focus-visible {
   outline:2px solid #694990; outline-offset:2px;
 }
+
+.support-assistance-actions { margin:15px 0; padding:13px 0 3px; border-top:1px solid #ddd4ef; }
+.support-assistance-actions h4 {font-size:16px;color:#352b54;margin:0 0 8px;}
+.support-assistance-actions>p {font-size:14px;color:#5e5473;line-height:1.55;}
+.support-assistance-tool {border:1px solid #ded7ee;border-radius:9px;background:#fff;margin:8px 0;padding:4px 10px;}
+.support-assistance-tool summary {font-size:15px!important;line-height:1.5;min-height:40px;display:list-item;cursor:pointer;box-sizing:border-box;}
+.support-assistance-tool p,.support-assistance-result ol {font-size:15px;line-height:1.7;}
+.support-assistance-permission {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:5px 0 12px;}
+.support-assistance-permission button,.support-assistance-result button,.support-assistance-alternate button {
+  min-height:44px;border:1px solid #c0afd9;border-radius:8px;padding:8px 10px;background:#fff;color:#4d378a;font:inherit;font-weight:600;cursor:pointer;white-space:normal;
+}
+.support-assistance-permission button:is(:hover,:focus-visible) {background:#f2eef9;border-color:#7d68b6;color:#352452;}
+.support-assistance-permission button:disabled,.support-assistance-result button:disabled {opacity:.65;cursor:wait;}
+.support-assistance-result {padding:12px;margin:8px 0;border:1px solid #cde0d8;border-radius:8px;background:#f4faf6;color:#29473a;}
+.support-assistance-result ol {padding-left:20px;margin:9px 0;}
+.support-assistance-table-wrap {max-width:100%;overflow-x:auto;margin:10px 0;}
+.support-assistance-result table {width:100%;border-collapse:collapse;font-size:14px;line-height:1.4;}
+.support-assistance-result td,.support-assistance-result th {border-bottom:1px solid #d8e4de;padding:7px 9px;text-align:left;white-space:nowrap;}
+.support-assistance-result th {background:#edf5ee;}
+.support-assistance-alternate {padding:10px;margin:12px 0;border-radius:8px;background:#f6f4fb;}
+.support-assistance-alternate p {font-size:14px;margin:0 0 7px;}

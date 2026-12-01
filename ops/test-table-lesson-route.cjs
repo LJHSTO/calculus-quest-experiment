@@ -32,8 +32,10 @@ async function main() {
     await note.waitFor();
     assert.match(await note.innerText(),/三节课已用约 18 分钟/);
     assert(await next.isDisabled(), '时间提醒不会代替课件操作');
-    await slider.press('Home');
-    await slider.press('ArrowRight');
+    const initialValue = await slider.inputValue();
+    const sliderBounds = await slider.boundingBox();
+    await slider.click({position:{x:Math.round(sliderBounds.width * 0.17), y:Math.round(sliderBounds.height / 2)}});
+    assert.notEqual(await slider.inputValue(), initialValue, '学生的第一次调整改变了输入值');
     await page.waitForFunction(() => LearningWorkspace.knowledgePrimaryAction().kind === 'complete');
     assert.match(await next.innerText(), /先读数表/);
     await next.click();

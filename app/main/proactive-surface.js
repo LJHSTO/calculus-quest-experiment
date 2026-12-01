@@ -10,6 +10,37 @@
     "GH-02-K03": { title: "附近的趋势与点上的值", rule: "x ≠ 1 时 y = x + 2；x = 1 时 y = 5", question: "分开检查函数值、两侧的共同趋势，以及二者是否相等。", value: x => x === 1 ? 5 : x + 2 }
   };
   let shell = null, toolbar = null, snapshot = null, renderKey = "", busy = false;
+  let shellPointerHeld = false, shellClickGraceUntil = 0, shellDeferredSync = null, shellReleaseTimer = 0;
+  const deferringShellRender = () => shellPointerHeld || performance.now() < shellClickGraceUntil || Boolean(global.TaskSupport?.layoutInteractionHeld);
+  function flushShellSync() {
+    if (deferringShellRender() || !shellDeferredSync) return;
+    const queued = shellDeferredSync;
+    shellDeferredSync = null;
+    sync(queued);
+  }
+  document.addEventListener("pointerdown", e => {
+    if (shell?.isConnected && shell.contains(e.target)) {
+      shellPointerHeld = true;
+      clearTimeout(shellReleaseTimer);
+    }
+  }, true);
+  for (const ev of ["pointerup", "pointercancel"]) {
+    document.addEventListener(ev, () => {
+      if (!shellPointerHeld) return;
+      shellPointerHeld = false;
+      shellClickGraceUntil = performance.now() + 120;
+      clearTimeout(shellReleaseTimer);
+      shellReleaseTimer = setTimeout(() => { shellClickGraceUntil = 0; flushShellSync(); }, 120);
+    }, true);
+  }
+  document.addEventListener("click", () => {
+    if (!shellDeferredSync) return;
+    clearTimeout(shellReleaseTimer);
+    shellReleaseTimer = setTimeout(() => { shellClickGraceUntil = 0; flushShellSync(); }, 20);
+  }, true);
+  global.addEventListener('cq:support-layout-settled',flushShellSync);
+  global.addEventListener('blur',()=>{if(shellPointerHeld){shellPointerHeld=false;shellClickGraceUntil=0;flushShellSync();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){shellPointerHeld=false;shellClickGraceUntil=0;}else flushShellSync();});
   const widgetValues = new Map();
   const drafts = new Map();
   let ownerKey = "";
@@ -24,6 +55,15 @@
   function stopExposure() {
     if (observedOffer) global.KnowledgeAssistant?.unobserveSupportOffer(observedOffer);
     observedOffer = null;
+  }
+  function hideShell(next) {
+    stopExposure();
+    if(!shell)return;
+    const draft=shell.querySelector('.support-chat-form textarea');
+    if(draft)drafts.set(shell.dataset.scopeKey||next?.scopeKey,draft.value);
+    // Do not leave an old independent-check marker in a hidden tray; the
+    // classroom's protection rule also matches hidden descendants.
+    shell.hidden=true;shell.replaceChildren();renderKey='';
   }
   function observeOffer(next) {
     const target = next.offer && shell?.querySelector(".knowledge-proactive-inline-offer");
@@ -173,34 +213,40 @@
   function sync(next) {
     next={...next,check:next.check||(next.supportCycle?.status==="awaiting_check"?{id:next.supportCycle.check.id}:null)};
     global.SupportCycleUI?.sync(next);
-    if (next.ownerKey !== ownerKey) {
+    const identity=next.ownerKey?`${next.ownerKey}:${next.learningGeneration??next.generation??0}:${next.runId||''}`:'';
+    const ownerChanged=identity!==ownerKey;
+    if (ownerChanged) {
       stopExposure();
-      ownerKey = next.ownerKey; drafts.clear(); widgetValues.clear();
+      ownerKey = identity; drafts.clear(); widgetValues.clear();
+      shellPointerHeld = false; shellClickGraceUntil = 0; shellDeferredSync = null; clearTimeout(shellReleaseTimer);
       renderKey = ""; busy = false; shell?.replaceChildren();
     }
+    const prevSnapshot = snapshot;
     snapshot = next;
     if (global.TaskSupport?.sync(next)) {
-      stopExposure();
-      if(shell){
-        const draft=shell.querySelector('.support-chat-form textarea');
-        if(draft)drafts.set(shell.dataset.scopeKey||next.scopeKey,draft.value);
-        shell.hidden=true;shell.replaceChildren();renderKey='';
-      }
+      shellPointerHeld = false; shellClickGraceUntil = 0; shellDeferredSync = null; clearTimeout(shellReleaseTimer);
+      hideShell(next);
       const tabs=document.querySelector(".workspace-canvas-toolbar");
       if(tabs&&!toolbar?.isConnected)makeToolbar(tabs);
       if(toolbar){toolbar.hidden=Boolean(next.locked || next.check);syncToolbarSettings(next);}
       return;
     }
-    const eligible = next.signedIn && next.active && (next.unitType === "knowledge" || next.unitType === "quiz"&&next.quizSubmitted) && !next.locked && next.taskReady !== false;
-    if (!eligible) {stopExposure(); if(shell) shell.hidden = true; if(toolbar) toolbar.hidden = true; return;}
+    const eligible = next.signedIn && next.active && (next.unitType === "knowledge" || next.unitType === "quiz"&&next.quizSubmitted) && !next.locked && (next.taskReady !== false||next.surfaceReady);
+    if (!eligible) {shellPointerHeld = false; shellClickGraceUntil = 0; shellDeferredSync = null; clearTimeout(shellReleaseTimer); hideShell(next);if(toolbar)toolbar.hidden=true;return;}
+    const hasHelp=Boolean(next.offer||next.prompt||next.returnScene||next.check||next.feedback||next.muted||global.SupportCycleUI?.active(next.supportCycle)||global.SupportCycleUI?.manualOpen(next)||global.TaskSupport?.hasConversation(next));
+    const sameTask=!ownerChanged&&prevSnapshot?.unitId===next.unitId&&prevSnapshot?.sceneType===next.sceneType&&prevSnapshot?.learningSurface===next.learningSurface&&prevSnapshot?.view.placement===next.view.placement;
+    // Delay first mounting as well as existing content replacement, or a new
+    // help rail can shift the course button before its click is dispatched.
+    if(hasHelp&&sameTask&&!next.check&&deferringShellRender()){shellDeferredSync=next;return;}
     const host = mountHost(next);
-    if (!host) {stopExposure(); if(shell) shell.hidden = true; return;}
+    if (!host) {hideShell(next);return;}
     toolbar.hidden = false;
     syncToolbarSettings(next);
-    if(!next.offer&&!next.prompt&&!next.returnScene&&!next.check&&!next.feedback&&!next.muted&&!global.SupportCycleUI?.active(next.supportCycle)&&!global.SupportCycleUI?.manualOpen(next)&&!global.TaskSupport?.hasConversation(next)){if(shell)shell.hidden=true;return;}
+    if(!next.offer&&!next.prompt&&!next.returnScene&&!next.check&&!next.feedback&&!next.muted&&!global.SupportCycleUI?.active(next.supportCycle)&&!global.SupportCycleUI?.manualOpen(next)&&!global.TaskSupport?.hasConversation(next)){shellDeferredSync=null;hideShell(next);return;}
+    if(next.supportCycle?.status==='awaiting_confirmation'&&global.SupportCycleUI?.deferInquiry(next.supportCycle)&&!next.offer&&!next.prompt){shellDeferredSync=null;hideShell(next);return;}
     const owns = next.researchControls?.enabled || next.view.placement === "inline" || next.view.modality !== "tip"
       || (next.view.format||"plain")!=="plain" || ["A1","A4"].includes(next.offer?.authority?.level);
-    if (!owns) {stopExposure(); if(shell) shell.hidden = true; return;}
+    if (!owns) {shellDeferredSync=null;hideShell(next);return;}
     if (!shell) {
       shell = node("section", "learning-support-surface");
       shell.setAttribute("aria-label", "知点学习帮助");
@@ -211,6 +257,8 @@
     shell.hidden = false; shell.dataset.placement = next.view.placement; shell.dataset.modality = next.view.modality;
     const key = JSON.stringify([next.scopeKey,next.sceneType,next.reply,next.taskError,global.TaskSupport?.conversationRevision, next.view, next.offer, next.returnScene, next.check, next.checkSelection, next.prompt, next.feedback, next.busy, next.muted, next.policyState?.lifecycle,next.supportCycle,next.supportBusy,next.pilotRevision,global.SupportCycleUI?.deferInquiry(next.supportCycle),global.SupportCycleUI?.manualOpen(next)]);
     if (key === renderKey && !moved) {observeOffer(next); return;}
+    if (!next.check && !moved && prevSnapshot?.unitId === next.unitId && shell.isConnected && deferringShellRender()) { shellDeferredSync = next; return; }
+    shellDeferredSync = null;
     if (busy) return;
     renderKey = key;
     // Preserve a learner's unsent text across server updates and modality moves.
@@ -250,7 +298,7 @@
     if (!next.check && !global.PilotStudyUI?.active(next) && ["example", "interactive"].includes(next.view.modality)) {
       const practice = practiceExample(next.view.modality === "interactive"); if(practice) shell.append(practice);
     }
-    if (next.check) shell.append(node("p", "support-independent-note", "先独立完成这道检查，也可以跳过。检查期间收起补充练习。"));
+    if (next.check) shell.append(node("p", "support-independent-note", "独立检查可以帮助你了解是否掌握，也可以结束本轮帮助。"));
     record("rendered", { content: next.check ? "independent_check" : next.offer ? "policy_offer" : "learner_opened", supportLevel: next.offer?.supportLevel || next.policyState?.currentLevel || "L0" });
     if (focusOnSelection) shell.querySelector('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
     if(fieldState){const fields=[...shell.querySelectorAll(fieldState.tag)],field=fields.find(n=>fieldState.label&&n.getAttribute('aria-label')===fieldState.label)||fields.find(n=>fieldState.name&&n.name===fieldState.name)||fields[fieldState.index];

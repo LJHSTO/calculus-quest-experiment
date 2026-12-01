@@ -30,5 +30,8 @@ const graph = read("GH-02-极限与连续：直觉探索/interactive/04_从数�
 assert.ok(!graph.includes("= L ≠ f(a)")); assert.ok(!graph.includes("永远不推开门"));
 assert.match(graph, /f\(a\) 未定义时/);
 assert.match(graph, /误认为必然相等/);
-assert.match(graph, /<td>跳跃间断<\/td><td>不存在<\/td><td>可存在或未定义<\/td>/);
+const configuration=JSON.parse(graph.match(/<script type="application\/json" id="widget-config">([\s\S]*?)<\/script>/)[1]);
+const details=configuration.nodes.map(node=>node.details||'').join(' ');
+assert.match(details, /f\(a\) 未定义或 f\(a\) ≠ L/);
+assert.match(details, /<td>跳跃间断<\/td><td>不存在<\/td><td>可存在或未定义<\/td>/);
 console.log("通过：函数值、默认运动高度与方向标签、极限与点值的结论");

@@ -60,4 +60,11 @@ assert.equal(scaffolds.validateReply('fl-r13-formative-GH-01-K01-1','13不是左
 assert.equal(scaffolds.validateReply('fl-r13-formative-GH-02-K01-1','要让 \\(4r<3.6\\)，两边除以4。').valid,false);
 assert.equal(scaffolds.validateReply('fl-r13-formative-GH-02-K01-1','可取0<r≤0.9，因为d<r，所以4d<4r≤3.6。').valid,true);
 const out=path.resolve('output/playwright/r16-flow');fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'题目与提示核验.json'),JSON.stringify({passed:true,independentChecks:48,targetedChecks:48,formativeQuestions:12,authoredHelpVariants:36,checks},null,2));
+const reading = require('../lib/courseware/quiz-scaffolds-r37');
+const tableId = 'fl-r13-formative-GH-02-K01-1';
+assert(reading.firstReadingCue(tableId, '先给一个简短线索，不要告诉我答案'));
+assert(!reading.firstReadingCue(tableId, '我的答案是4，可以给我提示吗？'));
+assert(!reading.firstReadingCue('another-question', '请给第一步提示'));
+for (const reply of ['与 4 比较。', '两侧都趋向4.0。', '它们在接近四。']) assert(reading.readingCueRevealsTarget(reply));
+for (const reply of ['看右侧输出 4.4、4.04。', reading.firstReadingCue(tableId, '给我一条线索')]) assert(!reading.readingCueRevealsTarget(reply));
 console.log('PASS: 48通用检查＋48错题对应检查的答案、归属、防泄漏、历史兼容；12检测题×3级帮助绑定；有限采样连续反例。');

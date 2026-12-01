@@ -16,6 +16,7 @@ const host = { dataset: { openmaicPage: '1', openmaicState: 'loading' }, getClie
 const fixture = {
   state: { participant: { participantId: 'learner' }, analytics: {}, completed: [] },
   currentUnitId: 'lesson', learningSnapshotReady: true, learningSnapshotGeneration: 1,
+  learningSnapshotRevision: 0, learningSurfaceRestoreFor: () => null, coreLearningTaskEnabled: () => false,
   StudyEntry: {}, ThreeArmStudyUI: { run: { id: 'run' } }, OperationGuide: { active: false },
   KnowledgeAssistant: { designSpaceSnapshot: () => ({ loaded: true }) },
   getUnit: () => unit, isSignedIn: () => true, knowledgeInteractionTypes: () => [{ id: 'mindMap' }],

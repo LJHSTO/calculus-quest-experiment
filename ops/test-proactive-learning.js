@@ -268,10 +268,10 @@ for (const invalid of [
   assert.equal(coach.getSuggestion(), null, "学生恢复课件操作后，旧的停留建议必须立即失效");
   const ignored = coach.takeResolution();
   assert.equal(ignored.resolution, "ignore");
-  assert.equal(ignored.dismissStreak, 1);
-  assert.equal(ignored.cooldownUntil, 691_000);
-  assert.equal(coach.tick(690_999), null, "隐式忽略后必须遵守冷却时间");
-  assert.equal(coach.tick(691_000).kind, "quiet_dwell");
+  assert.equal(ignored.dismissStreak, 0);
+  assert.equal(ignored.cooldownUntil, 0);
+  assert.equal(coach.tick(180_999), null, "恢复操作不等于拒绝；仍需新的完整停留证据");
+  assert.equal(coach.tick(181_000).kind, "quiet_dwell");
 }
 
 {
@@ -349,12 +349,39 @@ for (const invalid of [
   const second = coach.tick(690_000);
   assert.equal(second.dismissStreak, 1);
   const secondResolution = coach.resolve("dismiss", 690_000);
-  assert.equal(secondResolution.cooldownUntil, 1_890_000, "a second dismissal should extend cooldown to twenty minutes");
-  assert.equal(coach.tick(1_889_999), null);
-  const third = coach.tick(1_890_000);
+  assert.equal(secondResolution.cooldownUntil, 1_290_000, "重复拒绝仍使用同一冷却窗口，不累乘");
+  assert.equal(coach.tick(1_289_999), null);
+  const third = coach.tick(1_290_000);
   assert.equal(third.dismissStreak, 2);
-  coach.resolve("accept", 1_890_000);
+  coach.resolve("accept", 1_290_000);
   assert.equal(coach.getPreference().dismissStreak, 0, "accepting help should reset the dismissal streak");
+}
+
+{
+  const coach = createProactiveCoach({dwellThresholdMs:90_000,cooldownMs:1000});
+  coach.consume(unitEvent(),0);
+  assert.equal(coach.tick(90_000).kind,'quiet_dwell');
+  const closed=coach.resolve('cue_closed',90_000);
+  assert.equal(closed.resolution,'cue_closed');assert.equal(closed.dismissStreak,0);
+  assert.equal(closed.cooldownUntil,91_000);
+  assert.equal(coach.tick(180_000).kind,'quiet_dwell');
+  const snoozed=coach.resolve('snooze',180_000);
+  assert.equal(snoozed.dismissStreak,0);assert.equal(snoozed.cooldownUntil,1_080_000);
+}
+
+
+{
+  const coach = createProactiveCoach({dwellThresholdMs:90_000});
+  coach.consume(unitEvent(), 0);
+  const suggestion = coach.tick(90_000);
+  coach.markPresented(suggestion.id);
+  for (const eventType of ['interactive_pointer_move', 'interactive_scroll', 'ui_wheel']) {
+    coach.consume({eventType, unitId:suggestion.unitId}, 91_000);
+    assert.equal(coach.getSuggestion()?.id, suggestion.id);
+    assert.equal(coach.takeResolution(), null);
+  }
+  assert.equal(coach.resolve('dismiss', 92_000).resolution, 'dismiss');
+  assert.equal(coach.getSuggestion(), null);
 }
 
 console.log("proactive learning policy tests passed");

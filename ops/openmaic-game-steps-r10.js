@@ -4,6 +4,7 @@ const button=(f,name)=>f.getByRole('button',{name,exact:true});
 async function advance(f){const next=button(f,'读完反馈，继续');if(await next.isVisible())await next.click();}
 async function click(f,name){await button(f,name).click();await advance(f);}
 async function start(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count()){await f.locator('#jump-form').waitFor();return;}
  const names={'GH-01-K01':'开始挑战','GH-01-K02':'开始审核','GH-01-K03':'开始游戏','GH-02-K01':'开始挑战','GH-02-K02':'开始诊断','GH-02-K03':'开始修复'};
  await f.locator('#cq-course-actions').waitFor({state:'visible'});
  const start=button(f,names[id]);
@@ -15,13 +16,17 @@ async function start(f,id){
  assert.equal(await f.locator('#cq-visible-feedback').isVisible(),false,'未操作时不展示提示答案');
 }
 async function wrong(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count()){
+  await f.locator('#jump-left').fill('0');await f.locator('#jump-right').fill('4');
+  await f.locator('#jump-choice').selectOption('cannot');await button(f,'提交判断').click();return;
+ }
  if(id==='GH-01-K01'){
   await f.locator('#input-grid').getByRole('button',{name:'2',exact:true}).click();
   await f.locator('#out-a').fill('5');await f.locator('#out-b').fill('5');await button(f,'比较并提交').click();
  }else if(id==='GH-01-K02')await button(f,'提交审核').click();
  else if(id==='GH-01-K03')await button(f,'提交构造').click();
  else if(id==='GH-02-K01'){
-  await f.locator('#candidate-grid').getByRole('button',{name:'-1',exact:true}).click();await button(f,'预计输出不同').click();await button(f,'提交观测点').click();
+  await f.locator('#candidate-grid').getByRole('button',{name:'0.1',exact:true}).click();await button(f,'预计输出不同').click();await button(f,'提交观测点').click();
  }else if(id==='GH-02-K02'){
   if(await f.locator('#pred-left').isVisible()){
    await f.locator('#pred-left').fill('2');await f.locator('#pred-right').fill('4');await button(f,'提交预测').click();await button(f,'进入诊断').click();
@@ -36,6 +41,11 @@ async function wrong(f,id){
  }
 }
 async function finish(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count()){
+  await f.locator('#jump-left').fill('-1');await f.locator('#jump-right').fill('4');await f.locator('#jump-choice').selectOption('cannot');await button(f,'提交判断').click();
+  for(const id of ['hole-left','hole-right','hole-fix'])await f.locator('#'+id).fill('5');
+  await button(f,'提交修复方案').click();await f.locator('#result-screen.active').waitFor();return;
+ }
  if(id==='GH-01-K01'){
   for(const [x,a,b]of [[2,5,7],[0,-1,1]]){
    await f.locator('#input-grid').getByRole('button',{name:String(x),exact:true}).click();

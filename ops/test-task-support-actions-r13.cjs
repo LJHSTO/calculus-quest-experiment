@@ -23,10 +23,11 @@ assert(out,'请通过 SUPPORT_R13_OUTPUT 指定私有证据目录');fs.mkdirSync
     refreshSupportSurface(){TaskSupport.sync(taskSnapshot);},observeSupportOffer(){},trackSupportSurface(){},
    };
    window.sends=[];
-   window.taskSnapshot={ownerKey:'synthetic-r13',generation:0,learningGeneration:1,runId:'run-one',scopeKey:'GH-01-K01',unitId:'GH-01-K01',sceneType:'slide',unitType:'knowledge',signedIn:true,active:true,locked:false,taskReady:true,view:{placement:'inline',modality:'tip'},supportCycle:{id:'cycle',status:'engaged'},taskMessages:[{id:'user',role:'user',content:'请解释这题'},{id:'answer',role:'assistant',content:'先比较输入和输出。',contextRef:{questionId:'q1'},guidance:{focusQuestionId:'q1',quizReviewProgress:{reviewIndex:0,reviewTotal:2}}}]};
+   window.taskSnapshot={ownerKey:'synthetic-r13',generation:0,learningGeneration:1,runId:'run-one',scopeKey:'GH-01-K01',unitId:'GH-01-K01',sceneType:'slide',unitType:'knowledge',signedIn:true,active:true,locked:false,taskReady:true,view:{placement:'inline',modality:'tip'},supportCycle:{id:'cycle',status:'engaged'},taskMessages:[{id:'old',role:'assistant',content:'旧会话中的内容'},{id:'user',role:'user',content:'请解释这题',contextRef:{supportCycleId:'cycle'}},{id:'answer',role:'assistant',content:'先比较输入和输出。',contextRef:{questionId:'q1',supportCycleId:'cycle'},guidance:{focusQuestionId:'q1',quizReviewProgress:{reviewIndex:0,reviewTotal:2}}}]};
   });
   await page.addScriptTag({path:path.join(root,'app/main/task-support.js')});await page.evaluate(()=>TaskSupport.sync(taskSnapshot));
   assert.equal(await page.getByRole('button',{name:'下一道待回看',exact:true}).count(),1,'任务旁必须保留消息操作，不能只呈现正文');
+  assert.equal(await page.getByText('旧会话中的内容',{exact:true}).count(),0,'帮助内只展示本次帮助对应的对话');
   assert.equal(await page.evaluate(()=>receivedMessage.guidance.quizReviewProgress.reviewTotal),2,'不能丢失服务器复盘状态');
   await page.getByRole('button',{name:'下一道待回看',exact:true}).click();assert.equal(await page.evaluate(()=>nextClicked),true);
   await page.addStyleTag({path:path.join(root,'app/main/knowledge-assistant.css')});
@@ -53,7 +54,7 @@ assert(out,'请通过 SUPPORT_R13_OUTPUT 指定私有证据目录');fs.mkdirSync
   assert.deepEqual(await page.evaluate(()=>sends),[{text:'不能，还需要看两个输入之间的变化。',questionId:'q1',origin:'manual_submit'}]);
   await page.evaluate(()=>window.finishSend(false));
   assert.equal(await reply.inputValue(),'不能，还需要看两个输入之间的变化。','发送失败后可重试原稿');
-  await page.getByRole('button',{name:'发送我的想法',exact:true}).click();
+  await reply.locator('xpath=ancestor::form').locator('button[type=submit]').click();
   await page.evaluate(()=>window.finishSend(true));
   await page.waitForFunction(()=>document.querySelector('.task-response-form textarea').value==='');
   const layouts=[];

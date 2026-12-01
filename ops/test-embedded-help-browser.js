@@ -23,21 +23,26 @@ async function main() {
       assert.equal(await page.locator(".help").count(),0);
       if(unit===3) {
         const nativeSlider=frame.locator('#x-position-slider'), prediction=frame.locator('#prediction-input');
-        assert.equal(await prediction.isVisible(),false);
+        assert.equal(await prediction.isVisible(),true);
+        await prediction.fill('3');
         await nativeSlider.focus(); await nativeSlider.press('Home');
         for(let step=0;step<5;step++) await nativeSlider.press('PageUp');
         await nativeSlider.press('ArrowLeft');
-        await prediction.waitFor({state:'visible'}); await prediction.fill('4');
-        assert.equal(await hint.evaluate(el=>el.parentElement.id),'pred-unlocked');
+        assert.equal(await prediction.inputValue(),'3');
+        await prediction.fill('4');
+        assert.equal(await hint.evaluate(el=>el.previousElementSibling.id),'prediction-panel');
         assert.equal(await prediction.inputValue(),'4');
         await hint.getByRole('button',{name:'关闭帮助',exact:true}).click({trial:true});
         assert.equal(await hint.evaluate(el=>{const r=el.getBoundingClientRect(),p=el.previousElementSibling.getBoundingClientRect();return r.y>=p.bottom && r.y>=0 && r.bottom<=innerHeight;}),true);
         await page.screenshot({path:path.join(out,'课件原生预测作答-桌面.png')});
-        await frame.locator('#reset-btn').click(); await prediction.waitFor({state:'hidden'});
+        await frame.locator('#reset-btn').click(); await prediction.waitFor({state:'visible'});
+        assert.equal(await prediction.inputValue(),'');
         assert.equal(await hint.evaluate(el=>el.parentElement.id),'controls');
         assert.equal(await hint.isVisible(),true);
       }
-      const slider=frame.locator('input[type=range]').first(); await slider.focus(); await slider.press("Home"); await slider.press("ArrowRight"); const value=await slider.inputValue();
+      const slider=frame.locator('input[type=range]').first();
+      for (const summary of await slider.locator('xpath=ancestor::details[not(@open)]/summary').all()) await summary.click();
+      await slider.focus(); await slider.press("Home"); await slider.press("ArrowRight"); const value=await slider.inputValue();
       await hint.scrollIntoViewIfNeeded(); await page.waitForTimeout(1150);
       if(unit===0) await page.screenshot({path:path.join(out,"课件内部线索-桌面.png"),fullPage:true});
       // Child-origin messages still need the current offer channel.
@@ -70,7 +75,7 @@ async function main() {
     assert.ok(data.events.some(e=>e.event.type==="practice_draft"&&e.event.countsAsAssessment===false));
     assert.ok(data.events.some(e=>e.event.processEvent?.type==="courseware_support_mounted"));
     assert.ok(completed.units.some(u=>u.exposure?.readingEstablished===false)); assert.deepEqual(errors,[]);
-    fs.writeFileSync(path.join(out,"真实嵌入验收.json"),JSON.stringify({passed:true,generatedAt:new Date().toISOString(),checks,additional:["原生预测框按真实操作解锁，提示跟随并在重置后回到控件区","拒绝过期消息通道","位置切换保留课件参数和草稿","草稿刷新恢复，不作为掌握评分","独立测量移除帮助并拒绝助教","子页面关闭与退出终止","单臂工程演示，不冒充随机实验"],dataClass:"engineering_synthetic_only",errors},null,2));
+    fs.writeFileSync(path.join(out,"真实嵌入验收.json"),JSON.stringify({passed:true,generatedAt:new Date().toISOString(),checks,additional:["原生判断框从开始可用，观察保留初猜，重置后线索仍在作答区","拒绝过期消息通道","位置切换保留课件参数和草稿","草稿刷新恢复，不作为掌握评分","独立测量移除帮助并拒绝助教","子页面关闭与退出终止","单臂工程演示，不冒充随机实验"],dataClass:"engineering_synthetic_only",errors},null,2));
     console.log("通过：六知识点真实嵌入、作答区切换、草稿/参数保留、测量保护和关闭退出");
   } finally {await browser.close();try{process.kill(preview.pid);}catch{}}
 }

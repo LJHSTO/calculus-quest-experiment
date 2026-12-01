@@ -304,7 +304,7 @@ function trackCoursewareLearningEvent(frame, message = {}) {
   const unitId = frame.closest?.("[data-resource-unit]")?.dataset?.resourceUnit || currentUnitId || "";
   const unit = getUnit(unitId);
   const payload = sanitizeCoursewareLearningEvent(raw);
-  trackInteraction(eventType, {
+  const data={
     source: "courseware_semantic",
     unitId: unit?.id || unitId,
     unitLabel: unit?.label || "",
@@ -313,7 +313,17 @@ function trackCoursewareLearningEvent(frame, message = {}) {
     resourceTitle: frame.title || "",
     coursewareEventType: sourceType,
     ...payload
-  });
+  };
+  const original=frame.dataset.coreScene==='true'&&frame.closest('.multi-scene-scene-panel:not([hidden])')
+    &&unitId===currentUnitId&&!window.OperationGuide?.active;
+  if(original){
+    const id=String(payload.event_id||payload.attempt_id||'');
+    data.core_scene_version=frame.dataset.coreSceneVersion||window.CoreLearningTask.legacyOriginalVersion;
+    data.counts_as_student_evidence=true;
+    const eventId=id?'original-core:'+unitId+':'+id:undefined;
+    if(eventId)window.CoreLearningActivity?.acceptOriginalEvent(unit,eventType,data,eventId);
+    analyticsTrack(eventType,{source:'courseware_semantic',unitId,eventId,data});
+  }else trackInteraction(eventType,data);
   return true;
 }
 
@@ -362,7 +372,8 @@ function setupLearningCanvasLayoutSync() {
     if (event.data?.type === "cq:space-alternative") {
       const unitId = getUnit()?.id;
       if (unitId === event.data.unitId && frame.dataset.contextSceneType === "visualization3d" && frame.getClientRects().length) {
-        const simulation = Array.from(player.querySelectorAll('[data-knowledge-scene="simulation"]'))
+        if (window.LearningWorkspace?.openCore?.()) return;
+        const simulation = Array.from(player.querySelectorAll('[data-knowledge-scene="simulation"], [data-knowledge-scene="core"]'))
           .find(button => button.dataset.unit === unitId && !button.disabled && button.getClientRects().length);
         simulation?.click();
       }
@@ -796,9 +807,11 @@ function renderKnowledgeUnit(unit) {
   const selectedTypeId = selectedKnowledgeSceneType(unit);
   const selectedType = types.find((type) => type.id === selectedTypeId) || {};
   const candidate = selectedTypeId ? knowledgeResourceCandidate(unit, selectedTypeId) : null;
-  const renderKey=JSON.stringify([state.participant?.participantId,typeof learningSnapshotGeneration==='number'?learningSnapshotGeneration:0,unit.id,selectedTypeId,candidate?.root,candidate?.file,state.returnToQuiz]);
+  const renderKey=JSON.stringify([state.participant?.participantId,globalThis.ThreeArmStudyUI?.run?.id,typeof learningSnapshotGeneration==='number'?learningSnapshotGeneration:0,unit.id,selectedTypeId,candidate?.root,candidate?.file,candidate?.coreSceneVersion,state.returnToQuiz]);
   // Background progress refreshes must not recreate a student's live game.
-  if(mountedKnowledgeUnit===unit&&mountedKnowledgeKey===renderKey&&els.lessonPlayer.querySelector('.multi-scene-knowledge-player'))return;
+  // Route hydration can reconstruct the unit object without changing the
+  // rendered lesson. Keep the live native document and its in-flight task.
+  if(mountedKnowledgeKey===renderKey&&els.lessonPlayer.querySelector('.multi-scene-knowledge-player'))return;
   mountedKnowledgeUnit=unit;mountedKnowledgeKey=renderKey;
   const slideAudioTitle = "讲解页语音包";
   const sceneAudioTitle = selectedTypeId ? `${sceneChoiceCategoryLabel(selectedType)}语音包` : "";
@@ -825,20 +838,29 @@ function renderKnowledgeUnit(unit) {
       module.source?.resourceRoot || ""
     )
     : `<div class="empty-state multi-scene-empty-resource">
-         <h2>讲解页暂无可渲染画布</h2>
-         <p>当前知识点仍保留目标、误解和核心问题；后续重新导入课件时会自动补齐讲解页画布。</p>
+         <h2>讲解暂时无法显示</h2>
+         <p>可以刷新页面重试。</p>
        </div>`;
 
-  const resourceBody = selectedTypeId && candidate
+  const coreTask = coreLearningTaskEnabled(unit);
+  const coreSelected = coreTask && selectedTypeId==='core';
+  const originalCore=coreSelected&&Boolean(candidate?.nativeSceneType);
+  const actualScene=originalCore?candidate.nativeSceneType:selectedTypeId;
+  const nativeFrame=selectedTypeId&&candidate?`<div class="iframe-container multi-scene-courseware-stage" data-knowledge-scene-stage>
+      <div class="iframe-loader"><div class="iframe-loader-spinner"></div><p>课件加载中…</p></div>
+      <iframe class="embed-frame" data-courseware-frame ${originalCore?'data-core-scene="true"':''} data-context-id="interactive-frame:${escapeHtml(unit.id)}:${escapeHtml(actualScene)}" data-context-kind="viewport" data-context-scope="interactive" data-context-confidence="low" data-context-scene-type="${escapeHtml(actualScene)}" data-context-label="${escapeHtml(candidate.title || unit.label)}" title="${escapeHtml(candidate.title || unit.label)}" sandbox="allow-scripts allow-forms allow-pointer-lock allow-popups" allow="fullscreen; autoplay"></iframe>
+    </div>`:'';
+  const resourceBody = coreSelected&&!originalCore
+    ? `<div class="multi-scene-courseware-stage core-learning-activity" data-core-learning-task data-knowledge-scene-stage data-context-id="core-task:${escapeHtml(unit.id)}" data-context-kind="interaction" data-context-scope="interactive" data-context-confidence="medium" data-context-scene-type="core" data-context-label="${escapeHtml(candidate.title)}" tabindex="-1"></div>`
+    : originalCore
+    ? `<div class="original-core-activity" data-core-learning-task data-original-core-task="${escapeHtml(unit.id)}">${nativeFrame}</div>`
+    : selectedTypeId && candidate
     ? `<div class="multi-scene-resource-note">
          <span class="type-pill">${escapeHtml(knowledgeSceneDisplayLabel(selectedType))}</span>
          <strong>${escapeHtml(cleanStudentResourceTitle(candidate.title || candidate.file, unit.label))}</strong>
-         <small>已按你的选择加载，可随时切换其他场景。</small>
+         <small>${coreTask?'看完可以回到刚才的任务。':'已按你的选择加载，可随时切换其他场景。'}</small>
         </div>
-       <div class="iframe-container multi-scene-courseware-stage" data-knowledge-scene-stage>
-         <div class="iframe-loader"><div class="iframe-loader-spinner"></div><p>课件加载中…</p></div>
-          <iframe class="embed-frame" data-courseware-frame data-context-id="interactive-frame:${escapeHtml(unit.id)}:${escapeHtml(selectedTypeId)}" data-context-kind="viewport" data-context-scope="interactive" data-context-confidence="low" data-context-scene-type="${escapeHtml(selectedTypeId)}" data-context-label="${escapeHtml(`${unit.label} · ${knowledgeSceneDisplayLabel(selectedType)}`)}" title="${escapeHtml(`${unit.label} ${knowledgeSceneDisplayLabel(selectedType)}`)}" sandbox="allow-scripts allow-forms allow-pointer-lock allow-popups" allow="fullscreen; autoplay"></iframe>
-        </div>`
+       ${nativeFrame}`
     : selectedTypeId
       ? `<div class="empty-state multi-scene-empty-resource">
          <h2>${escapeHtml(knowledgeSceneDisplayLabel(selectedType))}暂不可用</h2>
@@ -870,8 +892,8 @@ function renderKnowledgeUnit(unit) {
         <section class="multi-scene-scene-panel" id="knowledge-scene-panel" data-knowledge-scene-panel tabindex="-1">
           <div class="multi-scene-scene-header">
             <div>
-              <span class="type-pill">互动选择</span>
-              <h3>${selectedTypeId ? `当前：${escapeHtml(knowledgeSceneDisplayLabel(selectedType))}` : "选择你的互动场景"}</h3>
+              <span class="type-pill">${coreTask?'互动学习':'互动选择'}</span>
+              <h3>${coreSelected?'本节核心任务':selectedTypeId ? `当前：${escapeHtml(knowledgeSceneDisplayLabel(selectedType))}` : "选择你的互动场景"}</h3>
             </div>
           </div>
           ${renderKnowledgeSceneChoicePanel(unit)}
@@ -879,7 +901,7 @@ function renderKnowledgeUnit(unit) {
             ${resourceBody}
             <div class="proactive-inline-host" data-proactive-inline-host></div>
           </div>
-          ${selectedTypeId ? renderKnowledgeAudioPack(unit, {
+          ${selectedTypeId && !coreSelected ? renderKnowledgeAudioPack(unit, {
             slotKey: `scene-${selectedTypeId}`,
             sceneOrder: candidate?.sceneOrder,
             title: sceneAudioTitle
@@ -895,6 +917,8 @@ function renderKnowledgeUnit(unit) {
     els.lessonPlayer.querySelector(".multi-scene-slide-fullscreen-stage"),
     canvas, unit, module.source?.resourceRoot || ""
   );
+  if(coreSelected&&!originalCore)window.CoreLearningActivity?.mount(els.lessonPlayer.querySelector('[data-core-learning-task]'),unit);
+  if(originalCore)window.CoreLearningActivity?.updateOriginalStatus(unit);
 
   const iframeEl = els.lessonPlayer.querySelector("iframe[data-courseware-frame]");
   if (iframeEl && candidate) {
@@ -928,6 +952,7 @@ function renderKnowledgeUnit(unit) {
       iframeEl.dataset.studyPoint = unit.id;
       frameUrl.searchParams.set("cqStudySupport", "agent");
     }
+    if(originalCore){iframeEl.dataset.coreSceneVersion=candidate.coreSceneVersion;frameUrl.searchParams.set('cqCoreScene',candidate.coreSceneVersion);}
     iframeEl.src = frameUrl.href;
   }
 
@@ -978,6 +1003,8 @@ function quizUnitSequenceIndex(unit = {}) {
 
 function quizResourceAllowedForPhase(targetUnitId = "", unit = {}) {
   if (unit?.assessmentPhase === "pre") return false;
+  if(globalThis.StudyEntry&&unit?.type==='quiz'&&!(state.submittedQuizzes||[]).includes(unit.id))return false;
+  if(globalThis.StudyEntry&&['post','retention','transfer'].includes(unit?.assessmentPhase))return false;
   if (unit?.assessmentPhase !== "formative") return true;
   const targetUnit = getUnit(targetUnitId);
   if (!targetUnit || targetUnit.chapterId !== unit.chapterId) return false;
@@ -2404,6 +2431,10 @@ function renderKnowledgeSceneChoicePanel(unit) {
   const types = knowledgeInteractionTypes(unit);
   if (!types.length) return "";
   const selectedTypeId = selectedKnowledgeSceneType(unit);
+  if(coreLearningTaskEnabled(unit)){
+    const back=selectedTypeId!=='core'?`<button type="button" class="button soft" data-knowledge-scene="core" data-unit="${escapeHtml(unit.id)}">返回核心互动</button>`:'';
+    return back?`<div class="core-alternate-controls">${back}</div>`:'';
+  }
   const recommendation = typeof knowledgeSceneRecommendation === "function"
     ? knowledgeSceneRecommendation(unit)
     : { ranked: [], recommended: null };

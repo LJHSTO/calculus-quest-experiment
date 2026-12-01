@@ -45,6 +45,11 @@
     "ui_wheel",
     "parameter_change",
     "parameter_commit",
+    "slide_page_view",
+    "courseware_exploration_observed",
+    "courseware_observable_evidence_captured",
+    "courseware_attempt_submitted",
+    "courseware_challenge_result",
     "resource_fullscreen",
     "short_answer_input",
     "knowledge_context_selected",
@@ -68,7 +73,11 @@
     "interactive_submit",
     "courseware_interaction_complete",
     "courseware_formative_check_submitted",
-    "courseware_challenge_result"
+    "courseware_challenge_result",
+    "courseware_exploration_observed",
+    "courseware_attempt_submitted",
+    "courseware_observable_evidence_captured",
+    "slide_page_view"
   ]);
 
   function compactText(value = "", limit = 160) {
@@ -296,7 +305,7 @@
           actionLabel: "继续",
           question: "",
           contextMode: "unit"
-        });
+        }, { bypassCooldown: true });
       }
       if (!incorrect) return null;
       return createSuggestion("quiz_review", at, {
@@ -453,13 +462,67 @@
       if (["quiz_submit_success", "quiz_review_ready"].includes(eventType)) {
         return quizSuggestion(event, at);
       }
-      if(eventType==='courseware_exploration_observed')return null;
+      const original=globalThis.CoreLearningTask?.verifyOriginalEvent?.(currentUnit.unitId,event.data,eventType);
+      if(original){
+        const unit=typeof getUnit==='function'?getUnit(currentUnit.unitId):null;
+        const summary=globalThis.CoreLearningActivity?.originalResult?.(unit);
+        if(original.sceneVersion===globalThis.CoreLearningTask?.originalVersion){
+          const content={sourceEventType:eventType,attemptId:original.attemptId,stageId:original.completionStage,
+            originalVersion:original.sceneVersion,contextMode:'unit'};
+          if(original.kind==='observation'){
+            if(summary?.reflectionEligible)return createSuggestion('exploration_reflection',at,{...content,
+              title:'一起看看不同的观察？',body:'刚才的两侧趋势有哪些区别？'},{bypassCooldown:true});
+            return null;
+          }
+          if(summary?.verifiedAttempt&&summary.attemptId===original.attemptId){
+            if(summary.latestCorrect===false)return createSuggestion('task_difficulty',at,{...content,
+              title:'要一起检查这一步吗？',body:'一起核对当前任务的条件与提交结果。'},{bypassCooldown:true});
+            if(summary.completed&&summary.correct===true)return createSuggestion('mastery_enrichment',at,{...content,
+              title:'想试试一个新情形吗？',body:'把刚才的经验用到新的问题。'},{bypassCooldown:true});
+          }
+          return null;
+        }
+        if(original.kind==='observation'){
+          const comparison=summary;
+          if(comparison?.reflectionEligible)return createSuggestion('exploration_reflection',at,{
+            sourceEventType:eventType,attemptId:original.attemptId,contextMode:'unit',
+            title:'一起看看两种观察？',body:'刚才的左右读数有什么不同？'
+          },{bypassCooldown:true});
+          return null;
+        }
+        if(original.completed&&typeof original.correct==='boolean')return createSuggestion(original.correct?'mastery_enrichment':'task_difficulty',at,{
+          sourceEventType:eventType,attemptId:original.attemptId,contextMode:'unit',
+          title:original.correct?'想试试另一个情形吗？':'要一起检查这一步吗？',
+          body:original.correct?'把刚才的操作用到一个新情形。':'一起核对题目的条件和你提交的结果。'
+        },{bypassCooldown:true});
+      }
+      if(eventType==='courseware_exploration_observed'){
+        const data = event.data || {};
+        if(data.evidence_scope === 'core_comparison_v1' && data.counts_as_student_evidence !== false
+          && data.emission_source !== 'authored_playback') {
+          const observation = globalThis.CoreLearningTask?.verifyObservation?.(currentUnit.unitId, data);
+          if (observation?.predictionMismatch === true) return createSuggestion('exploration_reflection', at, {
+            sourceEventType:eventType, attemptId:data.attempt_id, contextMode:'unit',
+            title:'刚才的比较发现了什么？',body:'根据观察核对最初的判断。'
+          },{bypassCooldown:true});
+        }
+        return null;
+      }
       if ([
         "courseware_challenge_result",
         "courseware_formative_check_submitted"
       ].includes(eventType)) {
         const data=event.data||{};
         if (data.counts_as_student_evidence === false || data.source === "authored_playback" || data.emission_source === "authored_playback") return null;
+        if(data.evidence_scope === 'core_task_v1' && eventType === 'courseware_challenge_result') {
+          const attempt = globalThis.CoreLearningTask?.verifyAttempt?.(currentUnit.unitId,data);
+          if(!attempt?.completed || typeof attempt.correct!=='boolean')return null;
+          return createSuggestion(attempt.correct?'mastery_enrichment':'task_difficulty',at,{
+            sourceEventType:eventType,attemptId:data.attempt_id,contextMode:'unit',
+            title:attempt.correct?'想挑战一个新情境吗？':'要一起核对刚才的发现吗？',
+            body:attempt.correct?'试着把这里的发现用到另一种情况。':'把你的观察和最后判断放在一起看。'
+          },{bypassCooldown:true});
+        }
         if(eventType==='courseware_challenge_result' && data.independent===false
           && ['coordinate_height_practice','assisted_game_attempt','concept_exploration_attempt','openmaic_game_attempt','guided_courseware_r7','native_construction_r9','native_construction_r10'].includes(data.evidence_scope) && typeof data.is_correct==='boolean') {
           const key=currentUnit.unitId;
@@ -530,12 +593,11 @@
       const resolved = activeSuggestion;
       const at = timestamp(atValue);
       const previousStreak = Number(dismissStreaks.get(resolved.unitId) || 0);
-      const negativeResolution = reason === "dismiss" || reason === "ignore";
+      const negativeResolution = reason === "dismiss";
       const nextStreak = negativeResolution
         ? Math.min(previousStreak + 1, 3)
         : reason === "accept" ? 0 : previousStreak;
       dismissStreaks.set(resolved.unitId, nextStreak);
-      const cooldownMultiplier = negativeResolution ? Math.max(1, nextStreak) : 1;
       // 「没有展示给学生」的结算一律不留冷却。
       //
       // 冷却的语义是"学生刚拒绝过，先别再来"，它的依据是**学生做过选择**。
@@ -543,10 +605,10 @@
       // 干预、或客户端自己发现这个信号现在没有意义）。把它也算成一次拒绝，后果是
       // 一个知识点里的一次无关事件就吃掉该知识点整轮的候选额度——客户端冷却是 10
       // 分钟，而一个知识点只学约 5 分钟。干跑实测：这条不改，人均决策点是 **0**。
-      const noClientCooldown = reason === "outcome-recorded" || reason === "not-shown";
+      const noClientCooldown = ["outcome-recorded", "not-shown", "ignore"].includes(reason);
       const cooldownUntil = noClientCooldown
         ? 0
-        : at + config.cooldownMs * cooldownMultiplier;
+        : at + (reason === "snooze" ? 15 * 60 * 1000 : config.cooldownMs);
       if (cooldownUntil) cooldowns.set(resolved.unitId, cooldownUntil);
       else cooldowns.delete(resolved.unitId);
       activeSuggestion = null;

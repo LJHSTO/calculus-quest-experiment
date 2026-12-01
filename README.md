@@ -44,7 +44,7 @@ npm start
 
 A、B、C 入口用于体验对应流程。三组都先完成阶段学习回顾，再填写结束问卷；B、C 可在指定阶段调整配置。三组共用模型服务和生成参数，区别在于配置权限与回顾方式。
 
-当前流程分为两个阶段，每阶段三个知识点，每个知识点有两道形成性检测题。完成前三个知识点后进行一次中段回顾；B、C 可以保持或调整设置。三组回顾均累计前台阅读至少 90 秒，关闭或切到后台时暂停，可通过 `THREE_ARM_REVIEW_MIN_SECONDS` 统一配置。全部学习与独立后测完成后，先做最终回顾，再填写结束问卷。
+当前流程分为两个阶段，每阶段三个知识点，每个知识点有两道形成性检测题。完成前三个知识点后进行一次中段回顾；B、C 可以保持或调整设置。三组从首次打开本轮回顾起统一计时，满 2 分钟并填齐必填项后可提交。到 3 分钟时页面保存已有回答和缺项。全部学习与独立后测完成后，先做最终回顾，再填写结束问卷。
 
 前后测采用 X/Y 两套卷，每卷 8 题、10 分。预试按当天 90 分钟、三天后约 30 分钟计时。后测满 72 小时后，依次完成保持 6 题、近迁移 3 题、行为调节 2 题、配置情境 1 题及随访问卷。随访问卷提交后开放解析。B−C 的行为调节总分（0–12）为主要结果，配置情境（0–6）单列。
 
@@ -64,7 +64,7 @@ A、B、C 入口用于体验对应流程。三组都先完成阶段学习回顾�
 
 主试在问卷星核验签署记录和资格，发放注册邀请码及个人 CQ 编号。每个注册邀请码在 24 小时内可注册一个账号。参与者在正式入口 `/?study=assigned` 注册并填写 CQ 编号，平台随后分组。随访使用同一账号。体验场使用 A/B/C 入口。
 
-注册和改密共用服务端校验，要求 15–72 个字符，允许长短语，拒绝纯数字、常见序列、简单重复和账号信息。五分钟窗口内同一账号累计五次登录失败会暂停后续尝试直至窗口结束。昵称和邮箱共用失败计数，重启后继续生效。同教室的其他账号可以继续登录。遗忘密码或原密码过弱时，实验员通过原招募渠道核验本人，再用原账号 ID 重置密码并单独交付。重置会撤销该账号的全部会话，参与者可在账号设置里换成自己的密码。
+注册和改密共用服务端校验，要求 12–72 个字符，允许长短语，拒绝纯数字、常见序列、简单重复和账号信息。五分钟窗口内同一账号累计五次登录失败会暂停后续尝试直至窗口结束。昵称和邮箱共用失败计数，重启后继续生效。同教室的其他账号可以继续登录。遗忘密码或原密码过弱时，实验员通过原招募渠道核验本人，再用原账号 ID 重置密码并单独交付。重置会撤销该账号的全部会话，参与者可在账号设置里换成自己的密码。
 
 管理端使用独立的 `ADMIN_TOKEN`。教师在 `/flow-test` 输入单独的 `TEACHER_REVIEW_TOKEN` 审阅题目和填写意见。生产模式和经代理访问时均要求凭据。开发或测试环境直接从本机回环地址访问时可以免邀请码，`LOCAL_ADMIN_AUTH_BYPASS=false` 可要求本机管理端也输入密码。
 
@@ -72,17 +72,23 @@ A、B、C 入口用于体验对应流程。三组都先完成阶段学习回顾�
 
 ## 模型与服务配置
 
-在 `.env` 中设置 OpenAI 兼容服务，例如：
+学习助手、测验相关模型功能和简答评分共用一个模型配置档。在 `.env` 中保留统一入口：
 
 ```dotenv
 LLM_PROVIDER=openai-compatible
+LLM_CONFIG_FILE=/etc/calculus-quest/llm/openai.env
+```
+
+私有配置档支持纯密钥、`KEY=value`、JSON 和供应商提供的 curl 配置。`KEY=value` 格式示例：
+
+```dotenv
 OPENAI_COMPATIBLE_BASE_URL=https://api.example.com/v1
-OPENAI_COMPATIBLE_API_KEY=replace-with-your-key
-OPENAI_COMPATIBLE_MODEL=replace-with-your-model
+OPENAI_COMPATIBLE_API_KEY=your-private-key
+OPENAI_COMPATIBLE_MODEL=your-model
 OPENAI_COMPATIBLE_WIRE_API=chat-completions
 ```
 
-也可使用 `LLM_CONFIG_FILE` 指向服务器上的凭据文件，支持纯密钥、`KEY=value`、JSON 和供应商提供的 curl 配置。`OPENAI_COMPATIBLE_WIRE_API=responses` 可切换为 Responses API。供应商支持时，可用 `OPENAI_COMPATIBLE_ENABLE_THINKING` 显式设置思考模式。
+切换 API 时，将 `LLM_CONFIG_FILE` 改为另一份私有配置档路径，然后重启服务。配置档应包含该服务的地址、密钥、模型和接口类型；`.env` 不再单独设置模型名或地址，避免覆盖配置档。官方 OpenAI API 使用 `https://api.openai.com/v1` 和 `responses`。
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
@@ -93,6 +99,7 @@ OPENAI_COMPATIBLE_WIRE_API=chat-completions
 | `TEACHER_REVIEW_TOKEN` | 未配置 | 教师审阅专用随机口令，由实验负责人单独分发 |
 | `AUTH_TRUSTED_PROXY_IP` | 未配置 | 仅在网关覆盖或在末尾追加真实来源地址时，填写应用直连的代理 IP；默认按套接字来源限流 |
 | `LLM_MAX_CONCURRENT` | `24` | 每个服务进程同时执行的模型请求数 |
+| `LLM_CONFIG_FILE` | 未设置 | 主动学习、测验和评分共用的 API 配置档；切换此路径可切换供应商 |
 | `LLM_MAX_PENDING` | `128` | 等待队列容量 |
 | `LLM_QUEUE_TIMEOUT_MS` | `90000` | 请求在队列中的最长等待时间，单位为毫秒 |
 | `GRADING_CONCURRENCY` | `4` | 同时执行的简答题批改任务数 |

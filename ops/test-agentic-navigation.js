@@ -135,6 +135,7 @@ const context = vm.createContext({
   escapeHtml: (value) => String(value || "")
 });
 context.ensureChapterLoaded = async () => {};
+context.window = context;
 context.selectChapter = async (chapterId) => {
   context.currentChapterId = chapterId;
   return true;

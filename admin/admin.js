@@ -2483,6 +2483,7 @@ function interactionTypeName(type) {
     knowledge_proactive_suggestion_shown: "显示知点主动建议",
     knowledge_proactive_suggestion_accepted: "接受知点主动建议",
     knowledge_proactive_suggestion_dismissed: "关闭知点主动建议",
+    knowledge_proactive_cue_closed: "收起已显示的知点提示",
     knowledge_proactive_suggestion_ignored: "隐式忽略知点主动建议",
     knowledge_proactive_suggestion_snoozed: "稍后处理知点主动建议",
     knowledge_proactive_alternative_offered: "知点提供替代表征",
@@ -2882,6 +2883,9 @@ function humanInteractionSummary(row) {
   }
   if (type === "knowledge_proactive_suggestion_dismissed") {
     return `学生关闭关于「${proactiveSuggestionKindName(data.suggestionKind)}」的主动建议；连续关闭 ${data.dismissStreak || 0} 次，冷却至 ${shortDateTime(data.cooldownUntil)}。`;
+  }
+  if (type === "knowledge_proactive_cue_closed") {
+    return `学生收起了关于「${proactiveSuggestionKindName(data.suggestionKind)}」的已显示提示。`;
   }
   if (type === "knowledge_proactive_suggestion_ignored") {
     return `学生继续操作并隐式忽略关于「${proactiveSuggestionKindName(data.suggestionKind)}」的主动建议；连续忽略 ${data.dismissStreak || 0} 次。`;
@@ -3747,6 +3751,7 @@ const proactiveResolutionLabels = {
   dismissed: "已关闭",
   ignored: "已忽略",
   snoozed: "稍后处理",
+  cue_closed: "已读收起提示",
   alternative_requested: "已请求换一种帮助",
   scope_muted: "已关闭知识点提醒",
   preference_off: "已关闭全局主动提示",
@@ -3819,6 +3824,23 @@ function proactiveReasonText(reasons) {
     natural_parameter_boundary: "处于自然操作边界",
     confirmed_quiz_error: "存在已确认错题",
     confirmed_formative_error: "形成性测验确认错误",
+    verified_core_task_error: "核心任务核验有待巩固",
+    corroborating_core_difficulty_evidence: "任务困难得到第二类证据支持",
+    core_task_corroborating_evidence_missing: "尚缺第二类困难证据",
+    verified_prediction_comparison_reflection: "预测与比较形成反思机会",
+    verified_completed_task_enrichment: "核心任务完成后的挑战机会",
+    classroom_opportunity_unverified: "当前学习机会的证据尚未核验",
+    classroom_opportunity_stage_unverified: "当前阶段证据尚未核验",
+    point_optional_opportunity_already_offered: "本知识点已有一次反思或拓展邀请",
+    point_help_cooling_down: "上一轮帮助冷却中",
+    point_help_active: "当前还有未结束的帮助",
+    classroom_opportunity_attempt_already_offered: "该次尝试已产生邀请",
+    classroom_opportunity_new_stage_absent: "等待帮助结束后的新任务证据",
+    point_help_already_offered: "本知识点已有帮助机会",
+    enrichment_completion_unverified: "尚未核验核心任务完成",
+    reflection_comparison_not_eligible: "尚未形成有效对照记录",
+    opportunity_second_evidence_missing: "尚缺第二类机会证据",
+    classroom_opportunity_boundary_absent: "等待本次活动的操作边界",
     quiz_submission_boundary: "测验已提交",
     quiet_dwell_with_confirmed_gap: "停留且存在已确认薄弱点",
     quiet_dwell_time_only: "只有停留证据",

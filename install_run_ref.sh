@@ -119,7 +119,8 @@ STAMP="$(date '+%Y%m%d-%H%M%S')"
 BACKUP_DIR="$(dirname "${DB_PATH_ABS}")/backups"
 REPORT_PATH="${BACKUP_DIR}/release-before-${STAMP}.json"
 BACKUP_PATH="${BACKUP_DIR}/$(basename "${DB_PATH_ABS}" .db).before-${STAMP}.db"
-mkdir -p "${BACKUP_DIR}"
+mkdir -p -m 700 "${BACKUP_DIR}"
+chmod 700 "${BACKUP_DIR}"
 
 log "生成发布前数据库报告并备份历史数据。"
 node ops/database-release-check.js \
@@ -127,6 +128,7 @@ node ops/database-release-check.js \
   --assert-external \
   --write-report "${REPORT_PATH}"
 cp -p -- "${DB_PATH_ABS}" "${BACKUP_PATH}"
+chmod 600 "${DB_PATH_ABS}" "${REPORT_PATH}" "${BACKUP_PATH}"
 node - "${DB_PATH_ABS}" "${BACKUP_PATH}" <<'NODE'
 const crypto = require("crypto");
 const fs = require("fs");
@@ -159,7 +161,12 @@ for _ in $(seq 1 60); do
     fail "服务在健康检查前退出。"
   fi
   if curl --fail --silent --show-error "${HEALTH_URL}" >/dev/null; then
-    node ops/database-release-check.js --db "${DB_PATH_ABS}" --compare "${REPORT_PATH}"
+    if ! node ops/database-release-check.js --db "${DB_PATH_ABS}" --compare "${REPORT_PATH}"; then
+      log "错误：发布后数据库校验未通过，正在停止新启动的服务（PID ${APP_PID}）并保留备份（${BACKUP_PATH}）。"
+      kill -TERM "${APP_PID}" 2>/dev/null || true
+      wait "${APP_PID}" || true
+      fail "发布后数据库校验未通过，已停止新启动的服务并保留备份：${BACKUP_PATH}"
+    fi
     log "部署完成：服务健康，历史数据库备份已保留。"
     wait "${APP_PID}"
     exit $?

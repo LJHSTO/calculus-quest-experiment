@@ -3,15 +3,15 @@
  function rounds(data){return [...new Map((data.phases||[]).flatMap(p=>p.rounds||[]).map(r=>[r.id,r])).values()].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));}
  function isReviewable(round){
   return round.initiator==='learner'||Boolean(round.seen||round.helpSeenAt||round.dialogue?.length||round.checkAt
-    ||(['accepted','declined','postponed'].includes(round.response)&&round.responseAt));
+    ||(['accepted','declined','postponed','acknowledged'].includes(round.response)&&round.responseAt));
  }
- function summary(data){const all=rounds(data),invites=all.filter(r=>r.seen&&['agent_ask','agent_quiz_review'].includes(r.initiator));return {visibleInvitations:invites.filter(r=>r.seen).length,accepted:invites.filter(r=>r.response==='accepted').length,declined:invites.filter(r=>r.response==='declined').length,postponed:invites.filter(r=>r.response==='postponed').length,contentShown:all.filter(r=>r.helpSeenAt).length,followups:all.reduce((n,r)=>n+(Number(r.followups)||0),0),checks:all.filter(r=>['correct','incorrect'].includes(r.check)).length,correctChecks:all.filter(r=>r.check==='correct').length};}
+ function summary(data){const all=rounds(data),invites=all.filter(r=>r.seen&&['agent_ask','agent_quiz_review'].includes(r.initiator));return {visibleInvitations:invites.length,accepted:invites.filter(r=>r.response==='accepted').length,declined:invites.filter(r=>r.response==='declined').length,postponed:invites.filter(r=>r.response==='postponed').length,muted:invites.filter(r=>['paused','disabled'].includes(r.response)).length,contentShown:all.filter(r=>r.helpSeenAt).length,followups:all.reduce((n,r)=>n+(Number(r.followups)||0),0),checks:all.filter(r=>['correct','incorrect'].includes(r.check)).length,correctChecks:all.filter(r=>r.check==='correct').length};}
  function configurationAt(round,history){if(round.profileRevision!=null)return history.find(c=>String(c.revision)===String(round.profileRevision))||null;const at=Date.parse(round.at);if(!Number.isFinite(at))return null;return [...history].filter(c=>Date.parse(c.at)<=at).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]||null;}
  function episode(round,history){const config=configurationAt(round,history),steps=[];
   if(round.initiator==='learner')steps.push('我主动向知点提问。');
   else if(round.initiator==='agent_cue')steps.push(round.helpSeenAt?'知点直接显示了提示。':'知点准备了提示。');
   else steps.push(round.seen?'知点发来邀请，我在学习页看到了它。':'知点准备了一次帮助邀请。');
-  const response={accepted:'我选择接受。',declined:'我选择先不需要。',postponed:'我选择稍后再看。',pending:'这次邀请还在等待我的选择。',no_response:'我没有回应这次邀请。'};
+  const response={accepted:'我选择接受。',declined:'我选择先不需要。',postponed:'我选择稍后再看。',paused:'我关闭了本知识点的主动提醒。',disabled:'我关闭了主动提醒。',pending:'这次邀请还在等待我的选择。',no_response:'我没有回应这次邀请。'};
   if(['agent_ask','agent_quiz_review'].includes(round.initiator))steps.push(response[round.response]||'');
   if(round.helpSeenAt)steps.push('随后展开了讲解'+(round.depth?'（'+({L1:'理清思路',L2:'一个线索',L3:'几个小步骤',L4:'带着做下一步',L5:'一个局部例子'}[round.depth]||'帮助内容')+'）':'')+'。');
   else steps.push('这次没有展开讲解。');
@@ -21,7 +21,7 @@
   const invitation=['agent_ask','agent_quiz_review'].includes(round.initiator);
   timeline.push({title:round.initiator==='learner'?'我主动提问':round.initiator==='agent_cue'?'知点直接提示':'知点先询问',
     text:round.initiator==='learner'?'从当前任务发起讨论':round.initiator==='agent_cue'?(round.helpSeenAt?'提示已显示':'提示已准备'):(round.seen?'邀请出现在学习页':'邀请还未显示'),at:round.at});
-  if(invitation)timeline.push({title:'我的选择',text:{accepted:'接受这次帮助',declined:'先自己尝试',postponed:'暂时收起，稍后再说',pending:'还未选择',no_response:'未回应这次邀请'}[round.response]||'未记录回应'});
+  if(invitation||['paused','disabled'].includes(round.response))timeline.push({title:'我的选择',text:{accepted:'接受这次帮助',declined:'先自己尝试',postponed:'暂时收起，稍后再说',paused:'关闭本知识点的主动提醒',disabled:'关闭主动提醒',pending:'还未选择',no_response:'未回应这次邀请'}[round.response]||'未记录回应'});
   if(round.helpSeenAt)timeline.push({title:'打开讲解',text:({L1:'理清思路',L2:'看一个线索',L3:'看几个小步骤',L4:'做下一小步',L5:'对照一个局部例子'}[round.depth]||'阅读本轮帮助')+(round.followups?' · 继续交流 '+round.followups+' 次':''),at:round.helpSeenAt});
   else if(round.response==='accepted')timeline.push({title:'讲解',text:'已接受，还未展开正文'});
   timeline.push({title:'之后的独立检查',text:{correct:'答对了',incorrect:'这次没答对',skipped:'选择暂不检查',none:'没有接着做检查'}[round.check]||'没有接着做检查',tone:round.check==='correct'?'success':round.check==='incorrect'?'retry':'neutral',at:round.checkAt});

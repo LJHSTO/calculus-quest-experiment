@@ -18,7 +18,7 @@ async function main(){
   let ready=false;for(let i=0;i<150;i++){if(server.exitCode!==null)throw Error('隔离服务退出，请查看 '+path.join(dir,'server.log'));try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert(ready);
   const ordinary=await register('');assert.equal((await api(ordinary,'/api/learning/support-cycle')).status,403,'普通账号不能借此解锁支持');
   const protocol=ok(await api({token:admin},'/api/admin/three-arm/baseline',{reviewer:'仅本机合成测试',confirmed:true})).data;
-  assert.equal(protocol.reviewMinimumSeconds,90,'三组共用90秒最低阅读时间');
+  assert.equal(protocol.reviewMinimumSeconds,120,'三组共用两分钟最低回顾时间');
   assert.equal(protocol.runtime.proactiveDefinition.modelRuntime.assistantDailyQuota,120,'协议指纹中的默认额度与运行额度一致');
   for(const entry of ['A','B','C','assigned']){
    const actor=await register(entry);

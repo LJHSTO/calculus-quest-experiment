@@ -7,6 +7,7 @@ try{for(const module of route.chapters.find(c=>c.id==='V14-C1').modules)for(cons
  await page.goto((process.env.CQ_TEST_URL||'http://127.0.0.1:59225')+'/resources/'+r.root+'/'+r.file+'?cqContextBridge=1');await page.waitForFunction(()=>Boolean(document.body.dataset.explorationPoint));assert.equal(await page.locator('.free-exploration-guide,.concept-exploration').count(),0,'正常探索不附加支架');
  await page.evaluate(()=>{window.__freeEvents=[];window.addEventListener('message',e=>{if(e.data?.type==='maic_learning_event'&&e.data.payload.event_type==='exploration_observed')window.__freeEvents.push({payload:e.data.payload,at:Date.now()});});});
  const [channel,b]=Object.entries(config.bindings)[0];
+ for(const summary of await page.locator(b.selector).first().locator('xpath=ancestor::details[not(@open)]/summary').all()) await summary.click();
  if(r.type==='mindMap'){
   const next=page.locator('#btn-next,#nextBtn').first();
   for(let i=0;i<3;i++){await next.click();if(i<2)await page.waitForTimeout(3500);}

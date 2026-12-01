@@ -13,6 +13,10 @@ assert.equal(catalog.counts.currentStudyKnowledgePoints,6);
 assert.equal(catalog.counts.currentMathItems,37);
 assert.equal(catalog.counts.supportCheckItems,96);
 assert.deepEqual(catalog.counts.finalSurveyByArm,{A:26,B:27,C:27});
+assert.equal(section('core-activities').length,6);
+assert.equal(section('onboarding-checks').length,5);
+assert.deepEqual(instrument.surveys,require('../lib/assessments/three-arm-measures-r40').surveys,'操作介绍更新与实验问卷保持独立');
+for(const q of section('core-activities'))assert(q.reviewKnowledge&&q.reviewChapter&&q.question.includes('选做挑战'),q.id);
 for(const [id,count] of [['form-x',8],['form-y',8],['formative',12],['retention',6],['transfer',3],['baseline-survey',17],['final-survey',27],['midpoint-survey',1],['followup-survey',9],['regulation',3]])assert.equal(section(id).length,count,id);
 assert.equal(section('form-x').reduce((n,q)=>n+q.points,0),10);
 for(const q of [...section('form-x'),...section('form-y'),...section('formative'),...section('retention'),...section('transfer'),...section('support-checks'),...section('targeted-checks')]){

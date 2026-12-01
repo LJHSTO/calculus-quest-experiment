@@ -14,6 +14,7 @@
         var params=new URLSearchParams(location.search),value=params.get('study'),registrationToken=params.get('registration')||new URLSearchParams(location.hash.slice(1)).get('registration')||'';
         if(registrationToken)value='assigned';
         if(!['A','B','C','assigned'].includes(value))return;
+        if(!window.LOCAL_REVIEW)document.documentElement.classList.add('study-learner');
         window.StudyEntry=Object.freeze({arm:value,storageSuffix:':study:'+value,registrationToken});
         if(registrationToken){params.delete('registration');var query=params.toString();history.replaceState(null,'',location.pathname+(query?'?'+query:''));}
         var originalFetch=window.fetch;
@@ -76,6 +77,8 @@
     <link rel="stylesheet" href="app/main/first-session-budget.css?v=r11" />
     <link rel="stylesheet" href="app/main/regulation-transfer.css?v=r11" />
     <link rel="stylesheet" href="app/main/learning-workspace.css?v=20261014-workspace-v4" />
+    <link rel="stylesheet" href="app/main/core-learning-activity.css?v=20261125" />
+    <link rel="stylesheet" href="app/main/core-advanced-challenge.css?v=20261125" />
     <link rel="stylesheet" href="app/main/openmaic-classroom.css?v=20261014-course-space-v8" />
     <link rel="stylesheet" href="app/main/system-announcements.css?v=20260726-announcements-v5" />
     <link rel="stylesheet" href="lib/katex.min.css?v=0.17.0" />
@@ -99,10 +102,10 @@
       <nav class="app-nav" aria-label="主导航">
         <button class="nav-button active" type="button" data-view="home">首页</button>
         <button class="nav-button" type="button" data-view="learn">学习</button>
-        <button class="nav-button" type="button" data-view="feedback">反馈</button>
-        <button class="nav-button" type="button" data-view="progress">记录</button>
+        <button class="nav-button review-only" type="button" data-view="feedback">反馈</button>
+        <button class="nav-button review-only" type="button" data-view="progress">记录</button>
       </nav>
-      <div class="system-announcement-center" id="system-announcement-center">
+      <div class="system-announcement-center review-only" id="system-announcement-center">
         <button
           class="announcement-toggle"
           id="announcement-toggle"
@@ -303,17 +306,17 @@
           <div class="hero-copy">
             <p class="eyebrow hero-eyebrow">
               <span>自主探索 · 智能伴学</span>
-              <span class="beta-badge">测试版</span>
+              <span class="beta-badge review-only">测试版</span>
             </p>
             <h1>高等数学<br /><span>互动学习</span></h1>
             <p>
-              让抽象的数学，成为看得见的理解。
+              从读懂函数图像开始，学习极限与连续。
             </p>
             <p class="home-introduction">在互动课件中动手探索，在练习与反馈中检验理解。遇到不懂的地方，可以和 AI 学习伙伴“知点”一起梳理思路。</p>
             <div class="hero-actions">
               <button class="button primary" type="button" data-view="learn">开始学习 <span aria-hidden="true">→</span></button>
-              <button class="button secondary" type="button" data-view="progress">查看学习记录</button>
-              <button class="button secondary" type="button" id="home-pilot-entry">参加学习预试</button>
+              <button class="button secondary review-only" type="button" data-view="progress">查看学习记录</button>
+              <button class="button secondary review-only" type="button" id="home-pilot-entry">参加学习预试</button>
             </div>
           </div>
           <div class="home-metrics-proxy" aria-hidden="true" hidden>
@@ -331,7 +334,7 @@
           <div class="workspace-mobile-nav" role="tablist" aria-label="学习工作区">
             <button type="button" role="tab" data-workspace-pane="path" aria-selected="false">课程路径</button>
             <button type="button" role="tab" data-workspace-pane="course" aria-selected="true">课件</button>
-            <button type="button" role="tab" data-workspace-pane="assistant" aria-selected="false">知点助教</button>
+            <button type="button" role="tab" data-workspace-pane="assistant" aria-selected="false">知点</button>
           </div>
           <aside class="chapter-rail collapsed" aria-label="大章节" aria-hidden="true" id="chapter-rail" hidden>
             <div class="rail-header">
@@ -434,10 +437,10 @@
           </section>
           <aside class="learning-workspace-tools" id="workspace-tools-body" aria-label="知点工作区">
             <div class="workspace-tabs" role="tablist" aria-label="学习工具">
-              <button id="workspace-tab-chat" role="tab" type="button" data-workspace-tab="chat" aria-selected="true" aria-controls="workspace-pane-chat">知点</button>
+              <button id="workspace-tab-chat" role="tab" type="button" data-workspace-tab="chat" aria-selected="true" aria-controls="workspace-pane-chat">对话</button>
               <button id="workspace-tab-notes" role="tab" type="button" data-workspace-tab="notes" aria-selected="false" aria-controls="workspace-pane-notes" tabindex="-1">笔记</button>
-              <button id="workspace-tab-profile" role="tab" type="button" data-workspace-tab="profile" aria-selected="false" aria-controls="workspace-pane-profile" tabindex="-1">画像</button>
-              <button id="workspace-tab-map" role="tab" type="button" data-workspace-tab="map" aria-selected="false" aria-controls="workspace-pane-map" tabindex="-1">知识路径</button>
+              <button id="workspace-tab-profile" class="review-only" role="tab" type="button" data-workspace-tab="profile" aria-selected="false" aria-controls="workspace-pane-profile" tabindex="-1">画像</button>
+              <button id="workspace-tab-map" class="review-only" role="tab" type="button" data-workspace-tab="map" aria-selected="false" aria-controls="workspace-pane-map" tabindex="-1">知识路径</button>
             </div>
             <section id="workspace-pane-chat" class="workspace-tool-pane workspace-chat-pane" role="tabpanel" aria-labelledby="workspace-tab-chat">
               <aside id="knowledge-assistant-root" class="knowledge-assistant-root" aria-label="知点学习侧栏"></aside>
@@ -609,7 +612,7 @@
       </section>
     </main>
 
-    <footer class="app-footer">
+    <footer class="app-footer review-only">
       <span>课件资料来源于 OpenMAIC</span>
       <button class="text-button" type="button" data-view="learn">继续学习</button>
     </footer>
@@ -621,6 +624,7 @@
     <script src="lib/quiz-question-order.js?v=20260726-quiz-order-v1"></script>
     <script src="app/main/data.js?v=20260813-platform-fixes-v1"></script>
     <script src="app/main/feedback-config.js?v=20260722-multi-scene-v1"></script>
+    <script src="app/shared/core-learning-task.js?v=20261125"></script>
     <script src="app/main/knowledge-scene-selection.js?v=20260813-platform-fixes-v1"></script>
     <script src="app/main/scene-recommender.js?v=20260723-scene-recommendation-v2"></script>
     <script src="app/main/content-security.js?v=20260722-security-v1"></script>
@@ -635,6 +639,9 @@
     <script src="lib/active-time-policy.js?v=20260818-active-time-v1"></script>
     <script src="app/main/analytics.js?v=20260818-active-time-v1"></script>
     <script src="app/main/courseware-event-contract.js?v=20260908-contract-v1"></script>
+    <script src="app/main/core-learning-activity.js?v=20261125"></script>
+    <script src="app/shared/core-advanced-challenge.js?v=20261125"></script>
+    <script src="app/main/core-advanced-challenge.js?v=20261125"></script>
     <script src="app/main/render-learning.js?v=20260922-slide-deck-v2"></script>
     <script src="app/main/recommendations.js?v=20260722-multi-scene-v1"></script>
     <script src="app/main/progress.js?v=20260819-v2-score-evidence-v1"></script>

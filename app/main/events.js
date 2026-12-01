@@ -36,7 +36,7 @@ document.addEventListener("click", (event) => {
     const questionCard = quizResourceLink.closest("[data-question]");
     const accessible = targetUnit && (
       typeof quizResourceTargetAccessible !== "function"
-      || quizResourceTargetAccessible(targetUnitId)
+      || quizResourceTargetAccessible(targetUnitId,sourceUnit)
     );
     if (!accessible) {
       addLog(sourceUnit?.assessmentPhase === "pre"
@@ -45,6 +45,7 @@ document.addEventListener("click", (event) => {
       if (typeof renderAgenticCoachPanel === "function") renderAgenticCoachPanel();
       return;
     }
+    if(window.TaskSupport&&!window.TaskSupport.canLeaveUnit(targetUnitId))return;
     if (sourceUnit?.type === "quiz") {
       state.returnToQuiz = {
         unitId: sourceUnit.id,
@@ -162,8 +163,7 @@ document.addEventListener("click", (event) => {
     const uid = jumpButton.dataset.jumpUnit;
     if (typeof agenticGuardNavigation === "function" && !agenticGuardNavigation(uid, { allowPrevious: true })) return;
     analyticsTrack("jump_unit", { data: { unitId: uid, source: "library" } });
-    selectUnit(uid);
-    switchView("learn");
+    if(selectUnit(uid)!==false)switchView("learn");
     return;
   }
 

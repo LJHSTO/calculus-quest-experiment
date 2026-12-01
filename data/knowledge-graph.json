@@ -2,7 +2,7 @@
   "schemaVersion": "2.0.0",
   "generatedAt": "2026-07-07T10:10:15.667Z",
   "source": "data/multi-scene-learning-route.json",
-  "sourceVersion": "multi-scene-functions-limits-20260917-r2",
+  "sourceVersion": "functions-limits-integrated-r10-20261106",
   "description": "由多场景自适应学习路线自动生成的学习规划知识图谱。",
   "nodeKinds": [
     "chapter",
@@ -609,7 +609,7 @@
       "concepts": [
         "GH-01-K01",
         "输入、输出和函数规则",
-        "请解释输入、输出与规则的区别，以及为什么同一输入不能有两个不同输出。"
+        "说明允许输入与实际输出，核对同一输入的输出唯一性，并区分已知规则与有限样本猜测。"
       ],
       "misconception": "函数允许不同输入得到相同输出；限制的是同一个输入。检查当前对应关系中有没有重复输入对应不同结果。",
       "resourceCandidates": [
@@ -630,9 +630,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-01-函数、坐标与图像读法入门",
-          "file": "interactive/05_输入、输出和函数规则：误解修复挑战.html",
-          "title": "输入、输出和函数规则：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-01-K01.html",
+          "title": "反例挑战：两个点能定出一条规则吗",
           "type": "game",
           "widgetType": "game",
           "score": 100
@@ -700,7 +700,7 @@
       "concepts": [
         "GH-01-K02",
         "坐标点与函数图像",
-        "请解释一个点的横坐标与纵坐标各表示什么，怎样判断它是否属于函数图像。"
+        "按刻度读取坐标，用规则核对图像点，保留化简前的定义域，区分空点与实际点值。"
       ],
       "misconception": "有序对先横后纵；图像上的点还必须满足 y=f(x)，不能只看点在哪里。",
       "resourceCandidates": [
@@ -721,9 +721,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-01-函数、坐标与图像读法入门",
-          "file": "interactive/10_坐标点与函数图像：误解修复挑战.html",
-          "title": "坐标点与函数图像：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-01-K02.html",
+          "title": "审核挑战：这些点在图像上吗",
           "type": "game",
           "widgetType": "game",
           "score": 100
@@ -791,7 +791,7 @@
       "concepts": [
         "GH-01-K03",
         "图像的上升、下降与变化方向",
-        "请说明判断上升或下降时，为什么必须按输入从小到大比较输出，而不能只看正负。"
+        "按输入顺序比较输出，区分样本判断与全区间判断，构造有效反例。"
       ],
       "misconception": "上升下降是函数值随输入增大的变化方向；函数值为负也能上升。",
       "resourceCandidates": [
@@ -812,9 +812,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-01-函数、坐标与图像读法入门",
-          "file": "interactive/16_图像的上升、下降与变化方向：误解修复挑战.html",
-          "title": "图像的上升、下降与变化方向：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-01-K03.html",
+          "title": "构造挑战：负值也上升，正值也下降",
           "type": "game",
           "widgetType": "game",
           "score": 100
@@ -882,7 +882,7 @@
       "concepts": [
         "GH-02-K01",
         "从数表观察趋近",
-        "请说明趋近一个点时考察什么，为什么有限项数表只能帮助猜测而不是证明极限。"
+        "区分a、L与f(a)，从数表过渡到邻域规则，用误差关系给出对所有允许输入有效的范围。"
       ],
       "misconception": "极限关心该点附近的趋势，不取决于该点本身的值；仅凭有限观测不能排除其他趋势。",
       "resourceCandidates": [
@@ -903,9 +903,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-02-极限与连续：直觉探索",
-          "file": "interactive/05_从数表观察趋近：误解修复挑战.html",
-          "title": "从数表观察趋近：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-02-K01.html",
+          "title": "选点挑战：哪一点能区分两条规则",
           "type": "game",
           "widgetType": "game",
           "score": 100
@@ -973,7 +973,7 @@
       "concepts": [
         "GH-02-K02",
         "图像上的左右极限",
-        "请用自己的话解释左极限与右极限，以及双侧极限存在的条件。"
+        "分别使用两侧规则，先检查各侧有限趋近，再比较共同值；区分跳跃、无界与不收敛。"
       ],
       "misconception": "左右说的是输入从哪侧靠近；比较的是两侧输出趋近的值。",
       "resourceCandidates": [
@@ -994,9 +994,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-02-极限与连续：直觉探索",
-          "file": "interactive/10_图像上的左右极限：误解修复挑战.html",
-          "title": "图像上的左右极限：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-02-K02.html",
+          "title": "诊断挑战：改点值能修好这个跳跃吗",
           "type": "game",
           "widgetType": "game",
           "score": 100
@@ -1064,7 +1064,7 @@
       "concepts": [
         "GH-02-K03",
         "连续就是不跳断",
-        "请解释内点连续的三个条件，为什么有极限不等于连续。"
+        "依次核对点值、共同有限极限与相等关系，在给定修改权限下决定能否修复。"
       ],
       "misconception": "连续要求函数值有定义、双侧极限存在，且二者相等，三个条件缺一不可。",
       "resourceCandidates": [
@@ -1085,9 +1085,9 @@
           "score": 100
         },
         {
-          "root": "open-maic/GH-02-极限与连续：直觉探索",
-          "file": "interactive/16_连续就是不跳断：误解修复挑战.html",
-          "title": "连续就是不跳断：误解修复挑战",
+          "root": "open-maic/函数极限-OpenMAIC修订",
+          "file": "GH-02-K03.html",
+          "title": "判断挑战：只改点值能补上断口吗",
           "type": "game",
           "widgetType": "game",
           "score": 100

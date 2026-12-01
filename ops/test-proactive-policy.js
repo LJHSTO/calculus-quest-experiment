@@ -744,6 +744,25 @@ assert.ok(
   "尚未开启的形成性支架必须遵守当前知识点冷却"
 );
 
+// A server-verified new formative submission is a new boundary even if the
+// preceding optional check ended the prior help lifecycle and set a cooldown.
+const newFormativeBoundary={
+  config: config({ PROACTIVE_POLICY_MODE: "active" }), assignment:treatment,
+  context:formativeContext,signal:{kind:'formative_outcome'},
+  evidence:{...formativeWrongEvidence,freshFormativeSubmission:true},budget:{remaining:10},
+  now:Date.parse('2026-08-27T12:20:00.000Z')
+};
+for(const phase of ['idle','closed','exited','maximum_support_reached']){
+  const d=proactivePolicy.evaluate({...newFormativeBoundary,policyState:{cooldown_until:'2026-08-27T12:30:00.000Z',lifecycle:{phase}}});
+  assert.equal(d.displayAllowed,true,`new formative submission after ${phase}`);
+}
+for(const phase of ['declined','deferred']){
+  const d=proactivePolicy.evaluate({...newFormativeBoundary,policyState:{cooldown_until:'2026-08-27T12:30:00.000Z',lifecycle:{phase}}});
+  assert.equal(d.displayAllowed,false,`honor explicit choice ${phase}`);
+}
+assert.equal(proactivePolicy.evaluate({...newFormativeBoundary,policyState:{student_preference:'off'}}).displayAllowed,false);
+assert.equal(proactivePolicy.evaluate({...newFormativeBoundary,evidence:{...formativeWrongEvidence,formativeAlreadyDelivered:true}}).displayAllowed,false);
+
 const snoozedFormativeCooldownDecision = proactivePolicy.evaluate({
   config: config({ PROACTIVE_POLICY_MODE: "active" }),
   assignment: treatment,

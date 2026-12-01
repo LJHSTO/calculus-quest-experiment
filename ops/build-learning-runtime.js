@@ -68,7 +68,9 @@ async function main() {
   const compressed = zlib.gzipSync(bytes, { level: 9 });
   fs.writeFileSync(path.join(root, "assets/learning-runtime.js.gz"), compressed);
   fs.writeFileSync(path.join(root, "assets/learning-runtime.json"), JSON.stringify(manifest, null, 2));
+  const adminAssets = require("./sync-admin-asset-versions").syncAdminAssetVersions(root);
   console.log(JSON.stringify({ scripts: scripts.length, bytes: bytes.length, gzipBytes: compressed.length,
-    styles: styles.length, cssGzipBytes: zlib.gzipSync(css).length, inlineIcons: icons.length }));
+    styles: styles.length, cssGzipBytes: zlib.gzipSync(css).length, inlineIcons: icons.length,
+    adminAssetVersionsSynced: adminAssets.updatedFiles.length }));
 }
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

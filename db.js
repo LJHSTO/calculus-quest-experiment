@@ -93,7 +93,8 @@ function writeDatabaseAtomically() {
   const data = db.export();
   const dir = path.dirname(DB_PATH);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(DB_PATH + ".tmp", data);
+  fs.writeFileSync(DB_PATH + ".tmp", data, { mode: 0o600 });
+  try { fs.chmodSync(DB_PATH + ".tmp", 0o600); } catch {}
   for (let attempt = 0; ; attempt++) {
     try { fs.renameSync(DB_PATH + ".tmp", DB_PATH); return; }
     catch (error) {
@@ -2920,6 +2921,7 @@ function resolveProactiveIntervention({
       "dismissed",
       "ignored",
       "snoozed",
+      "cue_closed",
       "alternative_requested",
       "expired",
       "acted",
@@ -2943,7 +2945,7 @@ function resolveProactiveIntervention({
       );
     } else {
       if (
-        ["accepted", "dismissed", "snoozed", "alternative_requested"].includes(requested)
+        ["accepted", "dismissed", "snoozed", "alternative_requested", "cue_closed"].includes(requested)
         && row.status === "offered"
       ) {
         d.run("ROLLBACK");
@@ -5419,6 +5421,18 @@ function recentInteractionEventsForUnit(userId, unitId, limit = 500) {
     });
 }
 
+function coreLearningTaskSubmissionRows(userId, unitId) {
+  return queryAll(`SELECT payload FROM events
+    WHERE user_id=? AND learning_generation=? AND type='interaction'
+      AND json_valid(payload) AND json_extract(payload,'$.unitId')=?
+      AND ((json_extract(payload,'$.eventType')='courseware_challenge_result'
+        AND json_extract(payload,'$.data.evidence_scope')='core_task_v1')
+        OR (json_extract(payload,'$.data.core_scene_version') IN ('openmaic-core-v1','openmaic-core-v2')
+          AND json_extract(payload,'$.eventType') IN ('courseware_challenge_result','courseware_attempt_submitted','courseware_observable_evidence_captured')))
+    ORDER BY created_at ASC`,[userId,currentLearningGeneration(userId),unitId])
+    .map(row=>{try{return JSON.parse(row.payload);}catch{return null;}}).filter(Boolean);
+}
+
 function updateQuizResultAiGrading(questionId, userId, {
   aiScore,
   aiConfidence,
@@ -5962,9 +5976,32 @@ function mergeRecords(existing = [], incoming = [], keyFor) {
 function mergeAnalytics(existing = {}, incoming = {}) {
   const left = existing && typeof existing === "object" ? existing : {};
   const right = incoming && typeof incoming === "object" ? incoming : {};
+  const interactionEvidence={...(left.interactionEvidence||{}),...(right.interactionEvidence||{})};
+  for(const [point,prior] of Object.entries(left.interactionEvidence||{})){
+    const incoming=right.interactionEvidence?.[point]||{},merged=interactionEvidence[point]||{};
+    const drafts={...(incoming.nativeCoursewareDrafts||{})};
+    for(const [key,saved] of Object.entries(prior?.nativeCoursewareDrafts||{})){
+      if(!drafts[key]||(Number(saved?._savedAt)||0)>(Number(drafts[key]?._savedAt)||0))drafts[key]=saved;
+    }
+    if(Object.keys(drafts).length)merged.nativeCoursewareDrafts=Object.fromEntries(Object.entries(drafts).sort((a,b)=>(Number(b[1]?._savedAt)||0)-(Number(a[1]?._savedAt)||0)).slice(0,2));
+    const priorOriginal=prior?.coreOriginal,nextOriginal=incoming.coreOriginal;
+    if(priorOriginal&&(!nextOriginal||priorOriginal.owner===nextOriginal.owner)){
+      const events=new Map();
+      for(const event of [...(priorOriginal.events||[]),...(nextOriginal?.events||[])])if(event?.eventId)events.set(event.eventId,event);
+      merged.coreOriginal={...priorOriginal,...nextOriginal,events:[...events.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at)))};
+    }
+    interactionEvidence[point]=merged;
+    const old=prior?.coreTask,next=right.interactionEvidence?.[point]?.coreTask;
+    if(!old||next&&old.owner!==next.owner)continue;
+    if(!next||Boolean(old.complete)>Boolean(next.complete)
+      ||Boolean(old.complete)===Boolean(next.complete)&&(Date.parse(old.updatedAt||'')||0)>(Date.parse(next.updatedAt||'')||0)){
+      interactionEvidence[point]={...interactionEvidence[point],coreTask:old};
+    }
+  }
   return {
     ...left,
     ...right,
+    interactionEvidence,
     visitedUnits: { ...(left.visitedUnits || {}), ...(right.visitedUnits || {}) },
     repeats: { ...(left.repeats || {}), ...(right.repeats || {}) },
     path: mergeRecords(left.path || [], right.path || [], (item) =>
@@ -8050,6 +8087,7 @@ module.exports = {
   proactiveExperimentAnalysis,
   researchAnalysisSource,
   recentInteractionEventsForUnit,
+  coreLearningTaskSubmissionRows,
   updateQuizResultAiGrading,
   normalizeFailedPendingQuizReviews,
   normalizeLegacyPendingShortAnswerFlags,

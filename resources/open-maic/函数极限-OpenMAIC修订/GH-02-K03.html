@@ -379,6 +379,7 @@ html,body{overflow-x:clip}</style><style>
             <button type="submit" class="btn">提交判断</button>
         </form>
         <p id="jump-feedback" role="status"></p>
+        <button id="jump-next-case" class="btn" type="button" hidden style="display:none">记录本次判断，继续修复挑战</button>
     </section>
 
     <section id="repair-hole" class="screen">
@@ -450,6 +451,10 @@ html,body{overflow-x:clip}</style><style>
 document.addEventListener('DOMContentLoaded', function() {
     const byId = id => document.getElementById(id);
     const fieldIds = ['jump-left','jump-right','jump-choice','hole-left','hole-right','hole-fix'];
+    const deeperRepairCore=new URLSearchParams(location.search).get('cqCoreScene')==='openmaic-core-v2';
+    let jumpAttempted=false;
+    function syncJumpNext(){const next=byId('jump-next-case');next.hidden=!deeperRepairCore||!jumpAttempted;next.style.display=next.hidden?'none':'';}
+    byId('jump-next-case').onclick=()=>{if(!deeperRepairCore||!jumpAttempted)return;CQ.start('第二轮');showScreen('repair-hole');};
 
     function showScreen(id, focus = true) {
         document.querySelectorAll('.screen').forEach(node => node.classList.toggle('active', node.id === id));
@@ -461,6 +466,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.startGame = () => showScreen('repair-jump', false);
     window.resetGame = () => {
+        jumpAttempted=false;syncJumpNext();
         byId('jump-form').reset();
         byId('hole-form').reset();
         byId('jump-feedback').textContent = '';
@@ -480,10 +486,14 @@ document.addEventListener('DOMContentLoaded', function() {
         const left = byId('jump-left').valueAsNumber;
         const right = byId('jump-right').valueAsNumber;
         const choice = byId('jump-choice').value;
+        if(!Number.isFinite(left)||!Number.isFinite(right)||!['can','cannot'].includes(choice))return;
         const correct = left === -1 && right === 4 && choice === 'cannot';
         CQ.attempt(correct,'比较两侧并判断能否只改点值',{task:'repair_decision',round:0,values:[left,right,choice]});
+        if(deeperRepairCore){jumpAttempted=true;syncJumpNext();}
         if (correct) {
-            CQ.complete(); CQ.start('第二轮');
+            CQ.complete();
+            if(deeperRepairCore){byId('jump-feedback').textContent='判断正确：左右趋向不同的数，单独改变中间点无法接上图像。';return;}
+            CQ.start('第二轮');
             showScreen('repair-hole');
             return;
         }
@@ -495,6 +505,7 @@ document.addEventListener('DOMContentLoaded', function() {
     byId('hole-form').addEventListener('submit', event => {
         event.preventDefault();
         const values = ['hole-left','hole-right','hole-fix'].map(id => byId(id).valueAsNumber);
+        if(!values.every(Number.isFinite))return;
         const correct = values.every(value => value === 5);
         CQ.attempt(correct,'比较新规则并修复点值',{task:'repair_value',round:1,values});
         if (correct) {
@@ -508,12 +519,13 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     CQGameProgress.register('GH-02-K03-repair-r40',{
-        get:() => Object.fromEntries(fieldIds.map(id => [id,byId(id).value])),
+        get:() => ({...Object.fromEntries(fieldIds.map(id => [id,byId(id).value])),jumpAttempted}),
         set:(draft,saved) => {
             showScreen(saved.screen,false);
             for (const id of fieldIds) {
                 if (typeof draft[id] === 'string') byId(id).value = draft[id];
             }
+            jumpAttempted=deeperRepairCore&&draft.jumpAttempted===true;syncJumpNext();
         }
     },['jump-feedback','hole-feedback','hint-display']);
 });

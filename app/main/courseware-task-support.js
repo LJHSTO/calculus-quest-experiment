@@ -18,13 +18,33 @@
   };
   let current, host, content, visibleRatio = 0, intersection, treeKey = "", layoutObserver;
   const send = (type, fields = {}) => parent.postMessage({ type, channel: current?.channel, ...fields }, "*");
-  let pointerHeld=false;
+  let pointerHeld=false, pendingPlace=false, pendingChannelSwap=false, clickGraceUntil=0, releaseTimer=0;
+  const deferringPlace=()=>pointerHeld||performance.now()<clickGraceUntil;
+  function flushPlace(){
+    if(deferringPlace()||!current)return;
+    pendingPlace=false;
+    if(pendingChannelSwap){pendingChannelSwap=false;clear();}
+    place();
+  }
+  function schedulePlace(){
+    if(deferringPlace()){pendingPlace=true;return;}
+    pendingPlace=false;
+    if(pendingChannelSwap){pendingChannelSwap=false;clear();}
+    place();
+  }
   function reportActivity(){
     const focus=host?.shadowRoot?.activeElement||document.activeElement;
     send("cq:task-busy",{busy:pointerHeld||Boolean(focus?.matches('textarea,input:not([type=button]):not([type=checkbox]):not([type=range]),[contenteditable=true]'))});
   }
-  document.addEventListener("pointerdown",()=>{pointerHeld=true;reportActivity();},true);
-  for(const event of ["pointerup","pointercancel"])document.addEventListener(event,()=>{pointerHeld=false;reportActivity();},true);
+  document.addEventListener("pointerdown",()=>{pointerHeld=true;clearTimeout(releaseTimer);reportActivity();},true);
+  for(const event of ["pointerup","pointercancel"])document.addEventListener(event,()=>{
+    pointerHeld=false;clickGraceUntil=performance.now()+120;reportActivity();
+    clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>{clickGraceUntil=0;flushPlace();},120);
+  },true);
+  document.addEventListener("click",()=>{
+    if(!pendingPlace)return;
+    clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>{clickGraceUntil=0;flushPlace();},20);
+  },true);
   document.addEventListener("focusin",reportActivity,true);
   document.addEventListener("focusout",()=>setTimeout(reportActivity,0),true);
   const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"
@@ -88,7 +108,7 @@
     if (item.pilotProbe) el.dataset.pilotProbe=String(item.pilotProbe).slice(0,100);
     for (const key of ["type","placeholder","aria-label","aria-pressed","role","aria-checked","min","max","step","rows","maxLength","display","mathvariant","stretchy","fence","separator","scriptlevel","columnalign"]) if (item.attrs?.[key] != null) el.setAttribute(key, String(item.attrs[key]).slice(0, 300));
     if(item.tag==="details") {el.open=item.open===true;el.addEventListener("toggle",()=>{send("cq:task-control",{id:item.id,kind:"toggle",open:el.open,revision});geometry();});}
-    if (item.tag === "button") el.type = "button";
+    if (item.tag === "button") el.type = item.attrs?.type === "submit" ? "submit" : "button";
     if (item.disabled) el.disabled = true;
     if (item.value != null) el.value = String(item.value);
     if (item.id) el.dataset.taskControl = item.id;
@@ -96,8 +116,8 @@
     if(item.tag==='select'&&item.value!=null)el.value=String(item.value);
     if(item.id&&item.tag==='select')el.addEventListener('change',()=>send('cq:task-control',{id:item.id,kind:'change',revision,value:el.value}));
     if (item.id && ["textarea","input"].includes(item.tag)) el.addEventListener("input", () => send("cq:task-control", { id:item.id, kind:"input", revision, value:el.value.slice(0,2000) }));
-    if (item.id && item.tag === "button") el.addEventListener("click", () => send("cq:task-control", { id:item.id, kind:"click", revision }));
-    if (item.id && item.tag === "form") el.addEventListener("submit", e => { e.preventDefault(); send("cq:task-control", { id:item.id, kind:"submit", revision }); });
+    if (item.id && item.tag === "button") el.addEventListener("click", () => { if (!(el.type === "submit" && el.closest("form"))) send("cq:task-control", { id:item.id, kind:"click", revision }); });
+    if (item.id && item.tag === "form") el.addEventListener("submit", e => { e.preventDefault(); send("cq:task-control", { id:item.id, kind:"submit", submitterId:e.submitter?.dataset?.taskControl || "", revision }); });
     return el;
   }
   function place() {
@@ -148,16 +168,19 @@
     if (data.type === "cq:task-show") {
       let contract; try{contract=JSON.parse(document.querySelector("#openmaic-semantic-contract")?.textContent || "{}");}catch{return;}
       if(!simulation[data.scope] || contract.knowledge_point_id!==data.scope || contract.scene_type!==data.sceneType || typeof data.channel!=="string" || data.channel.length>100 || !data.tree || JSON.stringify(data.tree).length>60000)return;
-      if(current?.channel!==data.channel)clear();current=data;place();reportActivity();
-      if(!layoutObserver){layoutObserver=new MutationObserver(()=>{if(current)place();});layoutObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});}
-    } else if(data.channel===current?.channel && data.type==="cq:task-clear"){current=null;clear();}
+      if(current?.channel&&current.channel!==data.channel){
+        if(deferringPlace())pendingChannelSwap=true;else{pendingChannelSwap=false;clear();}
+      }
+      current=data;schedulePlace();reportActivity();
+      if(!layoutObserver){layoutObserver=new MutationObserver(()=>{if(current)schedulePlace();});layoutObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});}
+    } else if(data.channel===current?.channel && data.type==="cq:task-clear"){pointerHeld=false;pendingPlace=false;pendingChannelSwap=false;clickGraceUntil=0;clearTimeout(releaseTimer);current=null;clear();}
     else if(data.channel===current?.channel && data.type==="cq:task-locate"){host?.scrollIntoView({block:"nearest"});host?.focus({preventScroll:true});}
     else if(data.channel===current?.channel && data.type==="cq:task-return"){
       const target=anchor()?.el;target?.scrollIntoView({block:'start'});
       target?.querySelector('input,button,textarea')?.focus({preventScroll:true});
     }
   });
-  document.addEventListener("focusin",()=>{if(current)place();});
+  document.addEventListener("focusin",()=>{if(current)schedulePlace();});
   document.addEventListener("scroll",geometry,true);document.addEventListener("visibilitychange",geometry);window.addEventListener("resize",geometry);
   parent.postMessage({type:"cq:task-ready"},"*");
 })();

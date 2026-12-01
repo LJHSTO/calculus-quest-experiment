@@ -458,6 +458,13 @@ function renderQuizPathNavigation(unit) {
 async function submitQuizWithRecovery(unit, answers) {
   const session = learningSession();
   try {
+    if(unit?.assessmentPhase==='formative'&&window.StudyEntry&&!window.LOCAL_REVIEW){
+      const point=getUnit(String(unit.id).replace(/-formative$/,''));
+      if(typeof coreLearningTaskEnabled==='function'&&coreLearningTaskEnabled(point)&&window.CoreLearningActivity?.isComplete(point)){
+        await window.CoreLearningActivity.ensureReceipt(point);
+        if(!learningSessionIsCurrent(session))return null;
+      }
+    }
     const result = await apiRequest("/api/learning/quiz/submit", {
       unitId: unit.id, chapterId: unit.chapterId, phase: unit.assessmentPhase || "", answers
     }, { timeoutMs: 15000 });

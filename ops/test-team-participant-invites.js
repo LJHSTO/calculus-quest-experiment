@@ -3,7 +3,49 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const http = require('node:http');
+const {mock} = require('node:test');
 const {execFileSync} = require('node:child_process');
+
+async function checkSchoolBridge() {
+  const bridge = require('../lib/team-participant-invitations');
+  const key = 'a'.repeat(64);
+  const input = {sessionId:'internal-study-1',arm:'B',allowedArms:'B'};
+  const invitation = {code:'CQ-QA',registrationUrl:'/calculus_quest/team-test/sequence/join#qa',expiresAt:'2030-01-01T00:00:00Z'};
+  let response = {status:200,body:JSON.stringify({ok:true,data:invitation})};
+  const received = [];
+  const upstream = http.createServer(async (req,res)=>{
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    received.push({path:req.url,method:req.method,key:req.headers['x-team-invite-key'],body:JSON.parse(body)});
+    if(req.url!=='/api/team-test/participant-invitation'){
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    res.writeHead(response.status).end(response.body);
+  });
+  await new Promise(resolve=>upstream.listen(0,'127.0.0.1',resolve));
+  const request = http.request;
+  const replacement = mock.method(http,'request',(options,handler)=>request({...options,port:upstream.address().port},handler));
+  const previousKey = process.env.TEAM_INVITATION_BRIDGE_KEY;
+  process.env.TEAM_INVITATION_BRIDGE_KEY = key;
+  try {
+    assert.deepEqual(await bridge.issueFromSchool(input),invitation);
+    assert.deepEqual(received,[{path:'/api/team-test/participant-invitation',method:'POST',key,body:input}]);
+    response = {status:404,body:'Not found'};
+    await assert.rejects(bridge.issueFromSchool(input),e=>e.status===502&&e.message.includes('找不到团队测试发码接口'));
+    response = {status:400,body:JSON.stringify({ok:false,message:'请填写简短的首日场次编号。'})};
+    await assert.rejects(bridge.issueFromSchool(input),e=>e.status===400&&e.message==='请填写简短的首日场次编号。');
+    response = {status:200,body:JSON.stringify({ok:true,data:{code:'CQ-QA'}})};
+    await assert.rejects(bridge.issueFromSchool(input),e=>e.status===502&&e.message.includes('邀请不完整'));
+    assert.equal(received.length,4,'each attempt sends exactly one POST');
+  } finally {
+    replacement.mock.restore();
+    if(previousKey===undefined)delete process.env.TEAM_INVITATION_BRIDGE_KEY;
+    else process.env.TEAM_INVITATION_BRIDGE_KEY=previousKey;
+    await new Promise(resolve=>upstream.close(resolve));
+  }
+}
 
 async function check(channel) {
   const db = require('../db');
@@ -15,6 +57,7 @@ async function check(channel) {
   if (channel !== 'sequence') {
     assert.throws(() => invite('B'), e => e.status === 403);
     if (!channel) {
+      await checkSchoolBridge();
       assert.throws(() => study.issueConsentCode({verified:true,receiptRef:'offline',version:'1',dataUse:'human_pilot'}), e => e.status === 503);
       study.protocol();
       const columns=db.getDbSync().exec('PRAGMA table_info(three_arm_wjx_codes)')[0].values.map(row=>row[1]);
@@ -26,7 +69,7 @@ async function check(channel) {
     }
     return;
   }
-  for (const arm of ['pending', ['A'], 'toString']) assert.throws(() => invite(arm));
+  for (const arm of ['pending', ['A','invalid'], 'toString']) assert.throws(() => invite(arm));
   assert.throws(() => study.issueTeamParticipantInvite({sessionId:'INVALID!',arm:'A'}));
   assert.equal(study.protocol().teacherReview.status,'pending');
   const owners = [], random = [], directed = [];
@@ -62,14 +105,18 @@ async function check(channel) {
     random.push(enroll(ordinary));
   }
   assert.deepEqual(random.map(r=>r.arm).sort(),['A','A','B','B','C','C']);
-  for (const group of [random,directed]) {
+  for (const group of [random,...['A','B','C'].map(arm=>directed.filter(run=>run.arm===arm))]) {
     for (let i=0;i<group.length;i+=2) assert.notEqual(group[i].assessmentOrder,group[i+1].assessmentOrder);
   }
+  const subset=Array.from({length:4},()=>enroll(invite(['B','C'])));
+  assert.deepEqual(subset.map(r=>r.arm).sort(),['B','B','C','C']);
+  assert.ok(subset.every(r=>r.allocationMode==='subset_random'&&r.allowedArms.join(',')==='B,C'));
+  for(let i=0;i<subset.length;i+=2)assert.notEqual(subset[i].assessmentOrder,subset[i+1].assessmentOrder);
   const bundle = study.exportData();
-  assert.equal(bundle.runs.length,12);
+  assert.equal(bundle.runs.length,16);
   assert.equal(bundle.runs.filter(r=>r.teamAllocationMode==='directed').length,6);
   assert.ok(bundle.runs.every(r=>r.dataUse==='team_test'&&r.testChannel==='sequence'));
-  assert.equal(new Set(study.consentRecords().map(r=>r.externalReference)).size,12);
+  assert.equal(new Set(study.consentRecords().map(r=>r.externalReference)).size,16);
   assert.equal(study.protocol().teacherReview.status,'pending');
 }
 
@@ -84,6 +131,6 @@ if (process.argv[2]==='child') {
         DB_PATH:channel?path.join(tmp,'data/rehearsal/team-test',channel+'-r38.db'):path.join(tmp,'formal.db')};
       execFileSync(process.execPath,[__filename,'child'],{cwd:tmp,env,stdio:'inherit'});
     }
-    console.log('PASS team-only invitations, allocation after the pretest, balanced random blocks and X/Y, isolated exports, legacy registrations and enrollment gates');
+    console.log('PASS school invitation bridge, team-only invitations, allocation after the pretest, balanced random blocks and X/Y, isolated exports, legacy registrations and enrollment gates');
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 }

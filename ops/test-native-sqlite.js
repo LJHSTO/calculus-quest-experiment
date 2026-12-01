@@ -24,6 +24,18 @@ async function main() {
   const issued = experiment().issueConsentCode(registration);
   assert.match(issued.code,/^CQ-[0-9A-F]{20}$/);
   assert.equal(experiment().issueConsentCode(registration).code,issued.code);
+  process.env.STUDY_NEW_ENROLLMENTS_PAUSED="true";
+  try {
+    for (const dataUse of ["human_pilot","formal"]) {
+      assert.throws(()=>experiment().issueConsentCode({...registration,receiptRef:"paused-"+dataUse,dataUse}),{status:503});
+    }
+    assert.throws(()=>experiment().claimRegistrationCode("new-participant",issued.code),{status:503});
+    assert.throws(()=>experiment().enroll({id:"new-participant"},{code:issued.code}),{status:503});
+    assert.equal(rows("SELECT count(*) AS n FROM three_arm_wjx_codes WHERE receipt_ref LIKE 'paused-%'")[0].n,0);
+    assert.equal(rows("SELECT owner_id FROM three_arm_wjx_codes WHERE code=?",[issued.code])[0].owner_id,null);
+  } finally {
+    delete process.env.STUDY_NEW_ENROLLMENTS_PAUSED;
+  }
   assert.deepEqual(rows("SELECT code,session_id FROM three_arm_wjx_codes WHERE receipt_ref='prior'"),[{code:"CQ-PRIOR",session_id:""}]);
   const reader=new SQL.Database(fs.readFileSync(filename));assert.equal(reader.exec("SELECT count(*) FROM sample")[0].values[0][0],2);reader.close();
   db.close();

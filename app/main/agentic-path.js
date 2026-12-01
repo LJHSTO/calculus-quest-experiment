@@ -1898,6 +1898,7 @@ function agenticNavigationFailure(unitId, from, reason, startedAt, source = "age
 }
 
 function agenticRestoreNavigationPosition(from = {}, previousReturnToQuiz = null, options = {}) {
+  if(currentChapterId===(from.chapterId||'')&&currentUnitId===(from.unitId||'')&&state.returnToQuiz===previousReturnToQuiz)return;
   currentChapterId = from.chapterId || "";
   currentUnitId = from.unitId || "";
   state.returnToQuiz = previousReturnToQuiz;
@@ -1915,6 +1916,10 @@ async function agenticOpenUnit(unitId, options = {}) {
     persist: options.persistRestore !== false
   });
   if (!targetId) return agenticNavigationFailure(targetId, from, "empty_target", startedAt, source);
+  if (globalThis.TaskSupport&&!globalThis.TaskSupport.canLeaveUnit(targetId))
+    return agenticNavigationFailure(targetId,from,'active_support',startedAt,source);
+  const beforeLoadToken=state.authToken;
+  const beforeLoadRevision=typeof navigationRevision==='number'?navigationRevision:null;
 
   agenticNavigationSignal("navigation_attempt", {
     source,
@@ -1933,12 +1938,14 @@ async function agenticOpenUnit(unitId, options = {}) {
   try {
     if (parsed?.chapterId && !exactChapter.loaded) {
       const loaded = await ensureChapterLoaded(parsed.chapterId, { showLoading: true });
+      if(state.authToken!==beforeLoadToken||(beforeLoadRevision!==null&&navigationRevision!==beforeLoadRevision))return false;
       if (loaded === false) {
         restorePosition();
         return agenticNavigationFailure(targetId, from, "chapter_load_rejected", startedAt, source);
       }
     }
   } catch (error) {
+    if(state.authToken!==beforeLoadToken||(beforeLoadRevision!==null&&navigationRevision!==beforeLoadRevision))return false;
     restorePosition();
     return agenticNavigationFailure(targetId, from, "chapter_load_failed", startedAt, source);
   }
@@ -1951,6 +1958,8 @@ async function agenticOpenUnit(unitId, options = {}) {
   }
 
   try {
+    if (globalThis.TaskSupport&&!globalThis.TaskSupport.canLeaveUnit(targetId))
+      return agenticNavigationFailure(targetId,from,'active_support',startedAt,source);
     if (targetId === currentUnitId && targetChapterId === currentChapterId) {
       agenticNavigationSignal("navigation_success", {
         source,
@@ -2137,6 +2146,22 @@ function agenticQuizRecordsForUnit(unitId) {
     })
     .filter(Boolean);
 }
+
+// An accelerated route keeps the six common core tasks and all measurements.
+// A high aggregate, server-scored baseline opens the choice to start a core
+// challenge directly. Item correctness stays protected, and the same lesson
+// task supplies the evidence about the specific knowledge point.
+function studyAccelerationEligible(score) {
+  return Number.isInteger(score) && score>=5 && score<=6;
+}
+globalThis.StudyAcceleration = Object.freeze({
+  strongBaseline: studyAccelerationEligible,
+  eligible(unit) {
+    if (!globalThis.StudyEntry || unit?.chapterId !== 'V14-C1' || unit.type !== 'knowledge') return false;
+    if (!(state.submittedQuizzes || []).includes('V14-C1-pre')) return false;
+    return studyAccelerationEligible(globalThis.ThreeArmStudyUI?.run?.allocatedObjectiveScore);
+  }
+});
 
 function agenticQuizHasPendingShortAnswer(records = []) {
   return records.some(({ question, result }) =>

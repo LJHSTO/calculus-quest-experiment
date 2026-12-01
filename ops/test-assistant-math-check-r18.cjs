@@ -76,3 +76,10 @@ assert.equal(authored.validateGuidedStep(guided,guided.correction).valid,true);a
 assert.equal(authored.guidedCheckStep({checkId:'unknown',sourceQuestionId:checkQuestion.sourceQuestionId,status:'incorrect',response:'9'}),null);
 assert.equal(authored.guidedCheckStep({checkId:checkQuestion.id,sourceQuestionId:checkQuestion.sourceQuestionId,status:'incorrect',response:'我还不会'}),null);
 console.log('PASS: substitution facts, contradictory verdicts, unsupported domain/expression abstention, explanatory vs guided intent');
+
+const {enforceQuizSafety}=require('../lib/learning-assistant');
+const explanation = '先把同一侧的两行记录并排比较，再看看另一侧是不是在靠近同一个数。';
+assert.equal(enforceQuizSafety(explanation + explanation), explanation);
+assert.equal(enforceQuizSafety(explanation + '\n' + explanation), explanation);
+assert.equal(enforceQuizSafety('x + x'), 'x + x');
+console.log('PASS: duplicate whole responses are collapsed; repeated operands are preserved');

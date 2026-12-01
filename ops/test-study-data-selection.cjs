@@ -25,7 +25,8 @@ async function main(){
  CREATE TABLE proactive_decisions(id,user_id,scope_key,learning_generation,action,candidate_kind);
  CREATE TABLE proactive_interventions(user_id,decision_id,presentation);
  CREATE TABLE events(user_id,learning_generation,payload);
- CREATE TABLE learning_assistant_messages(id,user_id,learning_generation,unit_id,role,context_json,conversation_id,created_at);
+ CREATE TABLE learning_assistant_messages(id,user_id,learning_generation,unit_id,role,context_json,conversation_id,created_at,provider);
+ CREATE TABLE learner_support_rounds(id,user_id,document);
  CREATE TABLE quiz_results(id,user_id,phase,unit_id,question_id,response,research_context_json,learning_generation,points,max_score,score,is_correct,question_type,status);
  CREATE TABLE proactive_outcome_attempts(user_id,stage,instrument_version,response_json,submitted_at,learning_generation);
  CREATE TABLE regulation_transfer_sessions(run_id,document);
@@ -98,6 +99,40 @@ async function main(){
  assert.deepEqual(packet.courseEvidence.lessons,{'GH-01-K01':one.visibility});
  assert.equal(packet.courseEvidence.generation,1);
  assert.equal(packet.tables.learner_support_cycles.length,7);
+ // Real provider identity, local guards, mock, fallback, cancellation and
+ // unknown historical data are separate outcome categories. Duplicate and
+ // previous-generation receipts must not increase the current count.
+ const finished=(requestId,data,generation=1)=>put('events','used',generation,JSON.stringify({eventType:'assistant_request_finished',unitId:'GH-01-K01',data:{requestId,...data}}));
+ const saved=(requestId,provider,modelAudit={})=>put('learning_assistant_messages','a-'+requestId,'used',1,'GH-01-K01','assistant',JSON.stringify({requestId,modelAudit}),'conv','today',provider);
+ const live={status:'completed',responseProvider:'openai-compatible',requestedModel:'gpt-6-luna',reportedModel:'gpt-6-luna',queueMs:5,totalMs:2000};
+ finished('live',live);finished('live',live);finished('old-generation',live,2);
+ finished('rule',{status:'completed',totalMs:1});saved('rule','grounding-guard');
+ finished('guard',{status:'fallback',requestedModel:'gpt-6-luna',reportedModel:'gpt-6-luna',totalMs:3000});saved('guard','course-math-guard',{responseValidation:{valid:false}});
+ finished('mock',{status:'fallback',responseProvider:'mock',totalMs:1});
+ finished('fallback',{status:'fallback',responseProvider:'fallback',attempts:2,totalMs:10000});
+ finished('failed',{status:'failed',attempts:1,totalMs:4000});
+ finished('cancelled',{status:'cancelled',queueMs:20,totalMs:20});
+ finished('legacy-unknown',{status:'completed',totalMs:1});
+ put('learner_support_rounds','round-1','used',JSON.stringify({id:'round-1',generation:1,content:{audit:{provider:'openai-compatible',fallback:false,model:{requestedModel:'gpt-6-luna',reportedModel:'gpt-6-luna'},latencyMs:6000}}}));
+ put('learner_support_rounds','round-2','used',JSON.stringify({id:'round-2',generation:1,content:{audit:{provider:'mock',fallback:true,latencyMs:2}}}));
+ put('learner_support_rounds','round-3','used',JSON.stringify({id:'round-3',generation:2,content:{audit:{provider:'openai-compatible',fallback:false,model:{requestedModel:'gpt-6-luna',reportedModel:'gpt-6-luna'}}}}));
+ const mq=query('formal','used').dashboard.modelQuality;
+ assert.deepEqual(Object.fromEntries(['totalRequests','liveCompleted','courseGuard','ruleOnly','mock','fallback','failed','cancelled','unknown'].map(k=>[k,mq[k]])),{totalRequests:10,liveCompleted:2,courseGuard:1,ruleOnly:1,mock:2,fallback:1,failed:1,cancelled:1,unknown:1});
+ assert.equal(mq.totalTimingN,6);assert.equal(mq.queueTimingN,2);
+ run('high','formal','active',true);
+ const highDoc=JSON.parse(db.prepare('SELECT document FROM three_arm_runs WHERE id=?').get('high').document);highDoc.allocatedObjectiveScore=6;
+ db.prepare('UPDATE three_arm_runs SET document=? WHERE id=?').run(JSON.stringify(highDoc),'high');
+ put('proactive_decisions','high-cue','high','GH-01-K01',1,'support','mastery_enrichment');
+ put('proactive_interventions','high','high-cue',JSON.stringify({authority:{level:'A2'}}));
+ put('events','high',1,JSON.stringify({eventType:'proactive_surface_visible',unitId:'GH-01-K01',data:{decisionId:'high-cue',exposureKind:'support_content',qualifiedVisible:true}}));
+ const strata=query('formal','used','high').dashboard.sources.byPretestStratum;
+ assert.deepEqual([strata.low0to3.observed,strata.low0to3.seenStudents,strata.high4to6.observed,strata.high4to6.seenStudents],[1,0,1,1]);
+ assert.deepEqual([strata.low0to3.byLesson[0].observed,strata.low0to3.byLesson[0].seenStudents,strata.high4to6.byLesson[0].observed,strata.high4to6.byLesson[0].seenStudents],[1,0,1,1]);
+ assert.equal(strata.high4to6.byLesson[1].observed,0,'unvisited knowledge points must not be counted as zero exposure');
+ const delivery=require('../app/shared/model-delivery-metrics');
+ assert.equal(delivery.classify({...live,reportedModel:'gpt-6-luna-2026-01-01',identityMatch:'dated_snapshot'}),'liveCompleted');
+ assert.equal(delivery.classify({...live,reportedModel:'another-model'}),'unknown');
+ assert.equal(delivery.classify({status:'completed'}),'unknown');
  db.exec('DROP TABLE learning_state_versions');
  assert.deepEqual(query('formal','old').participants[0].visibility,{status:'unknown',count:null,seen:null});
  console.log('PASS: authenticated multi-selection, deduplication, withdrawal/cohort rejection, empty vs zero, frozen scores, per-stage completion, version-matched visibility, and response size limit.');

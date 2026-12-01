@@ -117,7 +117,14 @@ function renderBottomNextButton() {
   nextBtn.addEventListener("click", outcomeAction
     ? () => window.KnowledgeAssistant?.openOutcomeStage?.(outcomeAction.stageId || "")
     : completeAndAdvanceCurrentUnit);
+  const originalCore=unit.type==='knowledge'&&document.querySelector(`.core-learning-workspace[data-classroom-surface="interactive"] .multi-scene-scene-panel:not([hidden]) [data-original-core-task="${CSS.escape(unit.id)}"]`);
+  const originalScene=window.CoreLearningTask?.originalScenes?.[unit.id];
+  if(originalCore&&originalScene&&knowledgeAction&&!['independent_check','lecture_next','enter_interaction','loading'].includes(knowledgeAction.kind)){
+    const status=document.createElement('span');status.className='original-core-status';status.dataset.originalCoreStatus='';status.dataset.originalCoreUnit=unit.id;status.setAttribute('role','status');status.textContent=originalScene.completion;
+    wrapper.append(status);
+  }
   wrapper.appendChild(nextBtn);
+  if(originalCore)window.CoreLearningActivity?.updateOriginalStatus?.(unit);
   wrapper.hidden = false;
   scheduleLearningActionDockPosition();
 }
@@ -612,6 +619,7 @@ window.addEventListener("cq:proactive-outcomes-change", () => {
 document.addEventListener("fullscreenchange", scheduleLearningActionDockPosition);
 
 async function init() {
+  const reloadPosition = learningPositionForReload();
   const safetyTimer = setTimeout(() => {
     document.getElementById("app-loader")?.classList.add("hidden");
   }, 8000);
@@ -675,6 +683,7 @@ async function init() {
 
     await loadCourseIndex();
     buildCurriculum();
+    if (reloadPosition) await restoreLearningPosition(reloadPosition);
     renderAll();
     if (typeof setupLearningCanvasLayoutSync === "function") {
       setupLearningCanvasLayoutSync();
@@ -706,11 +715,13 @@ async function init() {
     clearTimeout(safetyTimer);
     document.getElementById("app-loader")?.classList.add("hidden");
     els.lessonPlayer.innerHTML = `
-      <div class="empty-state">
-        <h2>资源加载失败</h2>
-        <p>请通过本地服务访问这个网站，而不是直接双击 HTML 文件。错误信息：${escapeHtml(error.message)}</p>
+      <div class="empty-state course-load-error" role="alert">
+        <h2>暂未加载课程资源</h2>
+        <p>${escapeHtml(error.message || '请检查网络连接后重试。')} 已保存的进度不会丢失。</p>
+        <button type="button" class="button primary" data-retry-course-load>重新加载</button>
       </div>
     `;
+    els.lessonPlayer.querySelector('[data-retry-course-load]')?.addEventListener('click',()=>window.location.reload());
   }
 }
 

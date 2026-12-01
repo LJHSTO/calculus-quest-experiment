@@ -1149,6 +1149,17 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
 #prediction-panel h4{font-size:1rem}#prediction-panel{margin:0 0 12px}#prediction-panel p{font-size:14px;line-height:1.5;margin:4px 0}
 #prediction-panel .prediction-input-row button{white-space:nowrap;width:auto;min-height:36px;padding:5px 9px}
 #prediction-panel .prediction-input-row input{min-width:0;width:5em;flex:1}
+body[data-core-table-v2] #core-point-question label{display:block;line-height:1.6;margin:8px 0 4px}
+body[data-core-table-v2] #core-point-change{display:block;width:100%;max-width:100%;min-height:39px;padding:7px 8px;border:1px solid #64748b;border-radius:6px;background:#253449;color:#f8fafc;font:inherit}
+body[data-core-table-v2] #core-point-change:disabled{opacity:1;background:#243548;color:#deebfa;border-color:#37516d}
+body[data-core-table-v2] #core-sample-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0}
+body[data-core-table-v2] #core-sample-status .sample-heading{grid-column:1/-1;font-size:13px;font-weight:700;color:#e2e8f0}
+body[data-core-table-v2] #core-sample-status .sample-slot{display:flex;flex-direction:column;gap:2px;padding:6px;border:1px dashed #4d607c;border-radius:6px;color:#b4c4d9;font-size:12px;line-height:1.4}
+body[data-core-table-v2] #core-sample-status .sample-slot.recorded{border-style:solid;border-color:#476a79;background:#1d3545;color:#dcf4f0}
+body[data-core-table-v2] #core-sample-status .sample-slot small{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+body[data-core-table-v2] #table-options [data-extra-function]{display:none!important}
+body[data-core-table-v2] #controls{scroll-padding-top:64px}
+body[data-core-table-v2] #table-auto-title{display:none!important}
 </style></head>
 <body>
 <script type="application/json" id="widget-config">
@@ -1222,8 +1233,13 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
 
     <form id="prediction-panel" class="prediction-panel">
       <h4>当 x 靠近 <span id="pred-a">2</span> 时，f(x) 靠近多少？</h4>
-      <label for="prediction-input">我的判断</label>
       <p id="prediction-help">可以先写下初猜。再从两侧取数，比较之后，保留或修改你的判断。</p>
+      <div id="core-sample-status" role="status" hidden></div>
+      <div id="core-point-question" hidden>
+        <label for="core-point-change">如果只规定目标点的输出等于 −1，附近的规则不变，趋近值会怎样？</label>
+        <select id="core-point-change"><option value="">请选择</option><option value="unchanged">趋近值保持不变</option><option value="new_point">趋近值也变成 −1</option><option value="uncertain">根据现有观察无法判断</option></select>
+      </div>
+      <label for="prediction-input">输出趋近值</label>
       <div class="prediction-input-row"><input type="number" id="prediction-input" step="any" required aria-describedby="prediction-help"><button type="submit">提交判断</button></div>
       <p id="pred-result" role="status"></p>
     </form>
@@ -1241,11 +1257,11 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
     <div class="section-title">➡️ 趋近方向</div>
     <p style="font-size:13px;line-height:1.5">切换方向时先移到目标另一侧的同等距离；再次点击按所选步长靠近。距目标只剩一个步长时，请减小步长继续观察。</p>
     <div class="dir-btns">
-      <button class="dir-btn left" onclick="stepToward('left')">◀ 从左侧趋近</button>
-      <button class="dir-btn right" onclick="stepToward('right')">▶ 从右侧趋近</button>
+      <button class="dir-btn left" onclick="stepToward('right')">◀ 从左侧趋近</button>
+      <button class="dir-btn right" onclick="stepToward('left')">▶ 从右侧趋近</button>
     </div>
 
-    <div class="section-title">▶️ 自动演示</div>
+    <div class="section-title" id="table-auto-title">▶️ 自动演示</div>
     <div class="action-btns">
       <button class="action-btn btn-start" id="main-btn" onclick="handleMainBtn()">启动</button>
       <button class="action-btn btn-reset" id="reset-btn" onclick="resetSimulation()">重置</button>
@@ -1260,7 +1276,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
             <th>x</th>
             <th>f(x)</th>
             <th>|x-a|</th>
-            <th>Δf(x)</th>
+            <th title="与上一条输出的绝对差值">Δf(x)</th>
           </tr>
         </thead>
         <tbody id="table-body"></tbody>
@@ -1268,8 +1284,8 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
     </div>
 
     <details id="table-options"><summary>更换函数与步长</summary>
-    <div class="section-title">📐 选择函数</div>
-    <div class="function-selector">
+    <div class="section-title" data-extra-function>📐 选择函数</div>
+    <div class="function-selector" data-extra-function>
       <button class="func-btn active" data-func="0" onclick="selectFunction(0)">f(x)=(x²-4)/(x-2)</button>
       <button class="func-btn" data-func="1" onclick="selectFunction(1)">f(x)=sin(x)/x</button>
       <button class="func-btn" data-func="2" onclick="selectFunction(2)">f(x)=(√x-2)/(x-4)</button>
@@ -1344,6 +1360,35 @@ const state = {
   initialPrediction: null,
   predictionChecked: false
 };
+const deeperTableCore=new URLSearchParams(location.search).get('cqCoreScene')==='openmaic-core-v2';
+const pointChangeInput=document.getElementById('core-point-change');
+if(deeperTableCore){
+  document.body.dataset.coreTableV2='true';
+  document.getElementById('prediction-help').textContent='拖动 x，从目标点的左侧和右侧分别取一条较远（距离 0.5–1）和一条较近（距离不超过 0.25）的记录，再根据数表判断。';
+  document.querySelector('#table-options summary').textContent='调整步长（可选）';
+  document.getElementById('core-point-question').hidden=false;document.getElementById('core-point-question').style.display='block';
+  document.getElementById('core-sample-status').hidden=false;pointChangeInput.required=true;
+}
+function coreTableSamples(){
+  const a=functions[state.funcIndex].target;
+  const sample=(left,near)=>state.records.filter(r=>r.student_sample===true&&(left?r.x<a:r.x>a)&&(near?r.delta>0&&r.delta<=.25:r.delta>=.5&&r.delta<=1))
+    .sort((x,y)=>near?x.delta-y.delta:Math.abs(x.delta-.75)-Math.abs(y.delta-.75))[0];
+  return [sample(true,false),sample(true,true),sample(false,false),sample(false,true)];
+}
+function syncCoreTableSamples(){
+  if(!deeperTableCore)return;
+  const samples=coreTableSamples(),labels=['左侧较远','左侧较近','右侧较远','右侧较近'];
+  const host=document.getElementById('core-sample-status'),code=samples.map(s=>s?`${s.x}:${s.fx}`:'-').join('|');
+  if(host.dataset.samples===code)return;host.dataset.samples=code;
+  const heading=document.createElement('strong');heading.className='sample-heading';heading.textContent='已记录 '+samples.filter(Boolean).length+'/4 组取样';
+  host.replaceChildren(heading,...labels.map((label,i)=>{const sample=samples[i],slot=document.createElement('span');slot.className='sample-slot'+(sample?' recorded':'');const name=document.createElement('strong');name.textContent=label+(sample?' ✓':'');const value=document.createElement('small');value.textContent=sample?'x = '+Number(sample.x.toFixed(3))+'，输出 '+Number(sample.fx.toFixed(4)):'待取样';slot.append(name,value);return slot;}));
+}
+function draftTableRecords(){
+  if(!deeperTableCore)return state.records.slice(-100);
+  // Save the four evidence-bearing positions even when long slider exploration
+  // produces more than the number of raw rows kept in the draft.
+  return [...new Set([...coreTableSamples().filter(Boolean),...state.records.slice(-96)])].sort((a,b)=>state.records.indexOf(a)-state.records.indexOf(b));
+}
 
 // ============ FUNCTION DEFINITIONS ============
 const functions = [
@@ -1655,7 +1700,10 @@ function drawCurrentPoint(fn) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 11px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('f(' + state.xPosition.toFixed(3) + ') = ' + (Number.isFinite(Number(fVal)) ? Number(fVal) : 0).toFixed(4), px + 12, py - 10);
+  const label='f(' + state.xPosition.toFixed(3) + ') = ' + Number(fVal).toFixed(4);
+  const labelWidth=ctx.measureText(label).width;
+  const labelX=Math.max(8,Math.min(W-labelWidth-8,px+12+labelWidth>W-8?px-labelWidth-12:px+12));
+  ctx.fillText(label,labelX,Math.max(22,Math.min(H-10,py-10)),Math.max(1,W-16));
 }
 
 function drawRecordPoints(fn) {
@@ -1779,6 +1827,7 @@ function rememberInitialPrediction() {
 function showPrediction(checked, feedback='') {
   document.getElementById('prediction-input').disabled=checked;
   document.querySelector('#prediction-panel button').disabled=checked;
+  if(deeperTableCore)pointChangeInput.disabled=checked;
   document.getElementById('pred-result').textContent=feedback;
 }
 function addRecord() {
@@ -1793,11 +1842,13 @@ function addRecord() {
     x: state.xPosition,
     fx: fVal,
     delta: delta,
-    dfx: dfx
+    dfx: dfx,
+    student_sample:!window.__cqAuthoredPlayback&&!window.__cqRestoringProgress
   };
 
   rememberInitialPrediction();
   state.records.push(record);
+  syncCoreTableSamples();
   state.lastFVal = fVal;
 
   // Update table
@@ -1959,6 +2010,7 @@ function resetSimulation() {
   document.getElementById('table-body').innerHTML = '';
   document.getElementById('evidence-bar').classList.remove('show');
   document.getElementById('prediction-input').value = '';
+  pointChangeInput.value='';syncCoreTableSamples();
   showPrediction(false);
   document.getElementById('hint-bar').textContent = '拖动滑块或使用步长按钮，观察 f(x) 如何变化';
 
@@ -2004,6 +2056,7 @@ function selectFunction(index) {
 
   document.getElementById('table-body').innerHTML = '';
   document.getElementById('prediction-input').value = '';
+  pointChangeInput.value='';syncCoreTableSamples();
   showPrediction(false);
   document.getElementById('main-btn').textContent = '启动';
   document.getElementById('hint-bar').textContent = '拖动滑块或使用步长按钮，观察 f(x) 如何变化';
@@ -2016,6 +2069,7 @@ function selectFunction(index) {
 document.getElementById('prediction-panel').addEventListener('submit',event=>{
   event.preventDefault();
   if (state.predictionChecked) return;
+  if(window.__cqRestoringProgress||window.__cqAuthoredPlayback)return;
   const input=document.getElementById('prediction-input');
   const value=input.valueAsNumber;
   if (!Number.isFinite(value)) return;
@@ -2024,12 +2078,27 @@ document.getElementById('prediction-panel').addEventListener('submit',event=>{
     return;
   }
   const fn=functions[state.funcIndex];
-  const correct=Math.abs(value-fn.limit)<1e-9;
-  state.predictionChecked=true;
+  const coreScene=new URLSearchParams(location.search).has('cqCoreScene');
+  const nearest=(side)=>state.records.filter(r=>Number.isFinite(r.fx)&&Math.abs(r.x-fn.target)<=1&&
+    (side==='left'?r.x<fn.target:r.x>fn.target)).sort((a,b)=>Math.abs(a.x-fn.target)-Math.abs(b.x-fn.target))[0];
+  const left=nearest('left'),right=nearest('right');
+  const fourSamples=deeperTableCore?coreTableSamples():null;
+  if(deeperTableCore&&fourSamples.some(sample=>!sample)){
+    showPrediction(false,'还缺少取样定位。左右各取一条较远（距离 0.5–1）和一条较近（距离不超过 0.25）的记录，再提交判断。');return;
+  }
+  if(coreScene&&(!left||!right)){
+    showPrediction(false,'从目标点左、右两侧各取一个距离不超过 1 的数，再提交你的判断。');
+    return;
+  }
+  const agentMode = new URLSearchParams(location.search).get('cqStudySupport') === 'agent' || window.frameElement?.dataset?.studySupport === 'agent';
+  const correct=Math.abs(value-fn.limit)<1e-9&&(!deeperTableCore||pointChangeInput.value==='unchanged');
+  state.predictionChecked=(!deeperTableCore&&!coreScene&&!agentMode)||correct;
   emitPrediction('attempt_submitted',{stage:'after_table_observations',initial_estimate:state.initialPrediction,
-    has_initial_estimate:state.initialPrediction!==null,final_estimate:value,observation_count:state.records.length,correct});
+    has_initial_estimate:state.initialPrediction!==null,final_estimate:value,observation_count:state.records.length,correct,
+    ...(deeperTableCore?{observations:fourSamples.map(r=>({x:r.x,fx:r.fx})),point_change:pointChangeInput.value}:left&&right?{observations:[{x:left.x,fx:left.fx},{x:right.x,fx:right.fx}]}:{})});
   const rule=['x ≠ 2 时，原式等于 x + 2','x 从左右靠近 0 时，sin(x)/x 的值都靠近 1','x ≠ 4 时，原式等于 1/(√x + 2)'][state.funcIndex];
-  showPrediction(true,(correct?'判断正确。':'你提交的判断是 '+value+'。')+rule+'，极限为 '+fn.limit+'。');
+  if((deeperTableCore||coreScene||agentMode)&&!correct)showPrediction(false,'已记录本次判断。比较左右两侧靠近目标点时的输出趋势，并区分单个点的取值和附近变化后再试一次。');
+  else showPrediction(true,(correct?'判断正确。':'你提交的判断是 '+value+'。')+rule+'，极限为 '+fn.limit+'。');
   draw();
 });
 
@@ -2169,11 +2238,12 @@ function init() {
 }
 
 init();
+syncCoreTableSamples();
 
 
 CQSimulationState.install('GH-02-K01',{
- get:()=>({funcIndex:state.funcIndex,x:state.xPosition,step:state.stepSize,records:state.records.slice(-100).map(r=>({x:r.x,fx:r.fx,delta:r.delta,dfx:r.dfx})),lastFVal:state.lastFVal,started:state.running||state.paused||state.ended,ended:state.ended,initialPrediction:state.initialPrediction,predictionChecked:state.predictionChecked,predictionInput:document.getElementById('prediction-input').value.slice(0,100),predictionResult:document.getElementById('pred-result').textContent.slice(0,300)}),
- set:s=>{const num=CQSimulationState.number;if(!Number.isInteger(s.funcIndex)||!functions[s.funcIndex])return;if(state.autoStepTimer)clearInterval(state.autoStepTimer);if(state.animFrame)cancelAnimationFrame(state.animFrame);selectFunction(s.funcIndex);const fn=functions[s.funcIndex];state.xPosition=num(s.x,fn.target+1.5,fn.xMin,fn.xMax);state.targetA=fn.target;state.stepSize=num(s.step,.01,.000001,10);state.records=(Array.isArray(s.records)?s.records:[]).slice(-100).filter(r=>Number.isFinite(r.x)&&r.x>=fn.xMin&&r.x<=fn.xMax&&Number.isFinite(fn.fn(r.x))).map(r=>({x:r.x,fx:fn.fn(r.x),delta:Math.abs(r.x-fn.target),dfx:Number.isFinite(r.dfx)&&r.dfx>=0?r.dfx:null}));state.lastFVal=typeof s.lastFVal==='number'&&Number.isFinite(s.lastFVal)?s.lastFVal:null;state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.initialPrediction=Number.isFinite(s.initialPrediction)?s.initialPrediction:null;state.predictionChecked=s.predictionChecked===true;const tbody=document.getElementById('table-body');tbody.replaceChildren();state.records.forEach((r,i)=>{const row=document.createElement('tr');if(i>=2&&r.delta<.01)row.className='highlight-row';for(const v of [i+1,r.x.toFixed(6),r.fx.toFixed(6),r.delta.toFixed(6),r.dfx===null?'—':r.dfx.toFixed(6)]){const cell=document.createElement('td');cell.textContent=v;row.append(cell);}tbody.append(row);});setStepSize(state.stepSize);updateUI();document.getElementById('prediction-input').value=typeof s.predictionInput==='string'?s.predictionInput.slice(0,100):'';showPrediction(state.predictionChecked,typeof s.predictionResult==='string'?s.predictionResult.slice(0,300):'');document.getElementById('main-btn').textContent=state.paused?'继续':'启动';updateStateBadge(state.ended?'reached':'idle');}
+ get:()=>({funcIndex:state.funcIndex,x:state.xPosition,step:state.stepSize,records:draftTableRecords().map(r=>({x:r.x,fx:r.fx,delta:r.delta,dfx:r.dfx,student_sample:r.student_sample===true})),lastFVal:state.lastFVal,started:state.running||state.paused||state.ended,ended:state.ended,initialPrediction:state.initialPrediction,predictionChecked:state.predictionChecked,pointChange:pointChangeInput.value,predictionInput:document.getElementById('prediction-input').value.slice(0,100),predictionResult:document.getElementById('pred-result').textContent.slice(0,300)}),
+ set:s=>{const num=CQSimulationState.number;if(!Number.isInteger(s.funcIndex)||!functions[s.funcIndex])return;if(state.autoStepTimer)clearInterval(state.autoStepTimer);if(state.animFrame)cancelAnimationFrame(state.animFrame);selectFunction(s.funcIndex);const fn=functions[s.funcIndex];state.xPosition=num(s.x,fn.target+1.5,fn.xMin,fn.xMax);state.targetA=fn.target;state.stepSize=num(s.step,.01,.000001,10);state.records=(Array.isArray(s.records)?s.records:[]).slice(-100).filter(r=>Number.isFinite(r.x)&&r.x>=fn.xMin&&r.x<=fn.xMax&&Number.isFinite(fn.fn(r.x))).map(r=>({x:r.x,fx:fn.fn(r.x),delta:Math.abs(r.x-fn.target),dfx:Number.isFinite(r.dfx)&&r.dfx>=0?r.dfx:null,student_sample:r.student_sample===true}));state.lastFVal=typeof s.lastFVal==='number'&&Number.isFinite(s.lastFVal)?s.lastFVal:null;state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.initialPrediction=Number.isFinite(s.initialPrediction)?s.initialPrediction:null;state.predictionChecked=s.predictionChecked===true;const tbody=document.getElementById('table-body');tbody.replaceChildren();state.records.forEach((r,i)=>{const row=document.createElement('tr');if(i>=2&&r.delta<.01)row.className='highlight-row';for(const v of [i+1,r.x.toFixed(6),r.fx.toFixed(6),r.delta.toFixed(6),r.dfx===null?'—':r.dfx.toFixed(6)]){const cell=document.createElement('td');cell.textContent=v;row.append(cell);}tbody.append(row);});setStepSize(state.stepSize);updateUI();document.getElementById('prediction-input').value=typeof s.predictionInput==='string'?s.predictionInput.slice(0,100):'';pointChangeInput.value=['unchanged','new_point','uncertain'].includes(s.pointChange)?s.pointChange:'';syncCoreTableSamples();showPrediction(state.predictionChecked,typeof s.predictionResult==='string'?s.predictionResult.slice(0,300):'');document.getElementById('main-btn').textContent=state.paused?'继续':'启动';updateStateBadge(state.ended?'reached':'idle');}
 });
 </script>
 <script id="openmaic-audit-repair-shim-v5">
@@ -2833,7 +2903,7 @@ CQSimulationState.install('GH-02-K01',{
   '先猜输入增加1时，输出会增加多少，再用滑块比较2x、x+3和x²。每次先固定一条规则，用图上的点和计算过程核对自己的预测。',
   '先把横坐标 2 代入 y = 2x + 1，拖动橙点或填入你算出的纵坐标。还想试别的规则时，展开“更多函数与拖动设置”。',
   '先关闭趋势指示器，按横坐标从小到大的顺序观察，再打开提示核对。试着反向拖动：鼠标的移动方向变了，函数在该区间的增减是否改变？',
-  '先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。',
+  deeperTableCore?'观察目标点左、右两侧各一组远近读数，比较附近输出的趋势，再提交趋近值及点值变化后的判断。':'先写下你对趋近值的初猜。从两侧靠近目标，比较数表里的输出，然后保留或修改同一处的数值，提交最后的判断。',
   '先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。',
   '先判断紫点应移到哪里，再拖动并检查连续性；随后故意移开一点，观察哪一项条件失效。空心圈的大小只影响显示，不删除邻近输入。'
  ],

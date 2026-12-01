@@ -447,6 +447,15 @@
     }
 
     const progressFrames = new WeakMap();
+    function releaseProgressFrame(frame,binding=progressFrames.get(frame)) {
+      if(!binding?.restoring)return;
+      win.clearTimeout(binding.restoreTimer);
+      binding.restoring=false;
+      frame.inert=Boolean(binding.priorInert);
+      frame.removeAttribute('data-native-progress-restoring');
+      if(binding.priorBusy===null)frame.removeAttribute('aria-busy');else frame.setAttribute('aria-busy',binding.priorBusy);
+      binding.notice?.remove();
+    }
     function progressIdentity(frame) {
       const scope = options.getProgressScope?.(), meta = currentCourseMeta();
       if (!scope?.owner || !scope.runId || !Number.isInteger(scope.generation) || scope.generation<1 || !meta.unitId) return null;
@@ -458,8 +467,24 @@
     }
     function configureProgress(frame) {
       const key = progressIdentity(frame); if (!key) return;
-      const channel = win.crypto.randomUUID(); progressFrames.set(frame,{key,channel});
+      releaseProgressFrame(frame);
+      const channel = win.crypto.randomUUID(),binding={key,channel};progressFrames.set(frame,binding);
       let saved = null; try { saved = JSON.parse(win.localStorage.getItem(key)||'null'); } catch {}
+      const remote=frame.dataset.coreScene==='true'?options.readNativeProgress?.(key):null;
+      if(remote&&(!saved||(Number(remote._savedAt)||0)>(Number(saved._savedAt)||0)))saved=remote;
+      if(saved?.version===1&&Array.isArray(saved.fields)){
+        binding.restoring=true;binding.priorInert=frame.inert;binding.priorBusy=frame.getAttribute('aria-busy');
+        frame.inert=true;frame.setAttribute('data-native-progress-restoring','');frame.setAttribute('aria-busy','true');
+        const notice=frame.ownerDocument.createElement('p');
+        notice.className='native-progress-notice';
+        notice.setAttribute('role','status');
+        notice.textContent='正在恢复本页草稿…';
+        frame.before(notice);
+        binding.notice=notice;
+        // Old exported resources may lack a ready hook. Release the current
+        // frame after the bounded recovery window rather than leave it locked.
+        binding.restoreTimer=win.setTimeout(()=>{if(progressFrames.get(frame)===binding)releaseProgressFrame(frame,binding);},3500);
+      }
       postFrame(frame,{type:'cq:progress-config',channel,saved});
     }
     function syncProgressFrames() {
@@ -468,7 +493,7 @@
         if(!key||!bridgeFrames.has(frame)||progressFrames.get(frame)?.key===key)continue;
         if(progressFrames.has(frame)){
           // 换账号或新轮次先清空旧文档，不能把屏上旧输入归入新身份。
-          progressFrames.delete(frame);bridgeFrames.delete(frame);frame.src=frame.src;
+          releaseProgressFrame(frame);progressFrames.delete(frame);bridgeFrames.delete(frame);frame.src=frame.src;
         }else configureProgress(frame);
       }
     }
@@ -1156,8 +1181,20 @@
       if (type === 'cq:progress-save') {
         const binding = progressFrames.get(frame);
         if (!binding || binding.channel !== event.data.channel || binding.key !== progressIdentity(frame)) return;
-        try { const value=JSON.stringify(event.data.saved); if(value.length>24000)throw Error('progress_size');win.localStorage.setItem(binding.key,value); }
+        try {
+          let previous;try{previous=JSON.parse(win.localStorage.getItem(binding.key)||'null');}catch{}
+          if(previous&&JSON.stringify({...previous,_savedAt:undefined,_coreSceneVersion:undefined})===JSON.stringify(event.data.saved))return;
+          const saved={...event.data.saved,_savedAt:Date.now(),...(frame.dataset.coreSceneVersion?{_coreSceneVersion:frame.dataset.coreSceneVersion}:{})};
+          const value=JSON.stringify(saved); if(value.length>24000)throw Error('progress_size');
+          win.localStorage.setItem(binding.key,value);
+          if(frame.dataset.coreScene==='true')options.storeNativeProgress?.(binding.key,saved);
+        }
         catch {postFrame(frame,{type:'cq:progress-save-error',channel:binding.channel});}
+        return;
+      }
+      if(type==='cq:progress-restored'){
+        const binding=progressFrames.get(frame);
+        if(binding?.channel===event.data.channel&&binding.key===progressIdentity(frame))releaseProgressFrame(frame,binding);
         return;
       }
 

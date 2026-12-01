@@ -6,7 +6,7 @@
   let configurationWindow=null,selectionSource='reviewed_choices',lastStep='';
   let preparation=null,refreshing=null,routing=false,currentGeneration=null,posttestComplete=false;
   let continuing=null;
-  const hasSavedPreferences=()=>Boolean(record&&configurationWindow?.kind!=='initial_configuration'&&(record.generation==null||record.generation===currentGeneration));
+  const hasSavedPreferences=()=>Boolean(record&&(configurationWindow?.kind!=='initial_configuration'||preparation?.rehearsal===true)&&(record.generation==null||record.generation===currentGeneration));
   let study=null;
   let orientation=null,orientationAnswers={},orientationFeedback=[];
   let configurationClock=null,configurationTimeQueue=Promise.resolve();
@@ -98,7 +98,14 @@
     if(e.stage==='configuration'){await open(isCurrent);return;}
     if(e.stage==='pretest'){mode='pretest';show();return;}
     const next=await request();if(!isCurrent())return;applyData(next);mode='study';show();}
-  async function goPretest(){dialog?.close();await ensureChapterLoaded('V14-C1');switchView('learn');selectUnit('V14-C1-pre');renderGuide();}
+  async function goPretest(){
+    const token=state.authToken;
+    dialog?.close();await ensureChapterLoaded('V14-C1');
+    if(token!==state.authToken)return;
+    switchView('learn');
+    if(!selectUnit('V14-C1-pre'))throw new Error('暂未打开知识前测，请重试。');
+    renderGuide();
+  }
   async function continueAfterPretest(){
     if(continuing)return continuing;
     const origin={token:state.authToken,unit:currentUnitId,view:currentView,generation:currentGeneration};

@@ -406,7 +406,16 @@ assert.match(
 );
 assert.equal(sandbox.renderQuizReturnNotice({ id: "knowledge-other" }), "");
 assert.match(eventsSource, /targetUnitId:\s*targetUnit\?\.id\s*\|\|\s*targetUnitId/);
-assert.match(eventsSource, /quizResourceTargetAccessible\(targetUnitId\)/);
+assert.match(eventsSource, /quizResourceTargetAccessible\(targetUnitId,\s*sourceUnit\)/);
+// Study measures must not expose a clickable resource before completion.
+sandbox.StudyEntry={arm:'assigned'};
+sandbox.state.submittedQuizzes=[];
+assert.equal(sandbox.quizResourceAllowedForPhase('knowledge-target',{id:'measure',type:'quiz',assessmentPhase:'formative'}),false);
+for(const phase of ['pre','post','retention','transfer']){
+  sandbox.state.submittedQuizzes=['measure'];
+  assert.equal(sandbox.quizResourceAllowedForPhase('knowledge-target',{id:'measure',type:'quiz',assessmentPhase:phase}),false);
+}
+delete sandbox.StudyEntry;
 
 let questionCount = 0;
 const observedCoverageGaps = [];

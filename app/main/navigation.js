@@ -1,6 +1,23 @@
 // View, chapter, unit, completion, and activity-log navigation.
 let completionNavigationInFlight = "";
 let navigationRevision = 0;
+let suspendedLearningViewport = null;
+const learningViewportSelectors=['#lesson-player','.core-learning-activity','.multi-scene-slide-panel','.multi-scene-scene-panel','.player'];
+function captureLearningViewport(){
+  const owner=state.participant?.participantId||'';
+  suspendedLearningViewport={owner,unitId:currentUnitId,windowY:window.scrollY,
+    offsets:learningViewportSelectors.map(selector=>[selector,document.querySelector(selector)?.scrollTop||0])};
+}
+function restoreLearningViewport(){
+  const saved=suspendedLearningViewport;
+  if(!saved||saved.owner!==(state.participant?.participantId||'')||saved.unitId!==currentUnitId)return false;
+  requestAnimationFrame(()=>{
+    if(currentView!=='learn'||currentUnitId!==saved.unitId||saved.owner!==(state.participant?.participantId||''))return;
+    window.scrollTo({top:saved.windowY,behavior:'instant'});
+    for(const [selector,top] of saved.offsets){const node=document.querySelector(selector);if(node)node.scrollTop=top;}
+  });
+  return true;
+}
 function scrollLearningStart() {
   const targetUnit=currentUnitId;
   requestAnimationFrame(()=>{
@@ -54,18 +71,27 @@ function captureLastLearningContext() {
 
 function switchView(view) {
   const nextView = validViews.has(view) ? view : "home";
-  if (typeof ReturnContext !== "undefined" && ReturnContext.shouldReturnToLearning(nextView)) {
+  if(nextView===currentView&&nextView==='learn')return;
+  const leavingLearning=currentView==='learn'&&nextView!=='learn';
+  const returningLearning=currentView!=='learn'&&nextView==='learn';
+  if (leavingLearning) {
     captureLastLearningContext();
+    captureLearningViewport();
   }
   analyticsTrack("switch_view", { data: { from: currentView, to: nextView } });
   currentView = nextView;
   applyView(currentView);
   if (currentView === "feedback" && typeof renderFeedbackPage === "function") renderFeedbackPage();
   saveState();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if(leavingLearning&&typeof syncLearningSnapshot==='function')syncLearningSnapshot('leave_learning_view').catch(()=>{});
+  if (!(returningLearning && restoreLearningViewport())) {
+    // The course iframe can receive input as soon as the learning view opens.
+    // Finish the viewport reset before a learner presses one of its controls.
+    window.scrollTo({ top: 0, behavior: returningLearning ? "instant" : "smooth" });
+  }
   trackLearningEvent("switch_view", { view: currentView });
   if(currentView==='learn'&&window.LearnerSetup)window.LearnerSetup.allowsUnit(getUnit()||{});
-  if(currentView==='learn'&&getUnit()?.assessmentPhase==='pre')scrollLearningStart();
+  if(currentView==='learn'&&getUnit()?.assessmentPhase==='pre'&&!returningLearning)scrollLearningStart();
 }
 
 async function returnToLearningCourseware() {
@@ -80,13 +106,15 @@ async function returnToLearningCourseware() {
     ? fallback
     : ReturnContext.resolveLearningContext(state.lastLearningContext, fallback);
 
+  const sameLesson=context.unitId===currentUnitId&&context.chapterId===currentChapterId;
+  if(!sameLesson&&context.unitId&&window.TaskSupport&&!window.TaskSupport.canLeaveUnit(context.unitId))return false;
   currentChapterId = context.chapterId || currentChapterId;
   currentUnitId = context.unitId || currentUnitId;
-  if (context.sceneType && currentUnitId && typeof setKnowledgeSceneType === "function") {
-    setKnowledgeSceneType(currentUnitId, context.sceneType);
-  }
+  const changedScene=context.sceneType&&currentUnitId&&typeof setKnowledgeSceneType==='function'
+    ?setKnowledgeSceneType(currentUnitId,context.sceneType):false;
   switchView("learn");
-  renderAll();
+  const player=document.querySelector('#lesson-player');
+  if(!sameLesson||changedScene||!player?.childElementCount||player.querySelector('.loading-state,.course-load-error'))renderAll();
 
   if (currentChapterId && (!currentUnitId || !getUnit(currentUnitId)) && typeof ensureChapterLoaded === "function") {
     try {
@@ -98,7 +126,7 @@ async function returnToLearningCourseware() {
   }
 
   const playerTop = document.querySelector(".player-top");
-  if (playerTop) {
+  if (playerTop&&!restoreLearningViewport()) {
     scrollLearningStart();
   }
 }
@@ -108,6 +136,7 @@ function returnToQuizFromCourseware(unitId = currentUnitId) {
     ? quizResourceReviewContext(unitId)
     : null;
   if (!context?.quizUnit) return false;
+  if(window.TaskSupport&&!window.TaskSupport.canLeaveUnit(context.quizUnit.id))return false;
   const questionId = context.questionId || "";
   state.returnToQuiz = null;
   if (typeof analyticsTrack === "function") {
@@ -165,6 +194,8 @@ function retireQuizReturnContext(nextUnitId = "") {
 async function selectChapter(chapterId) {
   const targetChapter = getChapter(chapterId);
   if (!targetChapter) return false;
+  if(chapterId===currentChapterId&&currentUnitId&&targetChapter.loaded)return true;
+  if(window.TaskSupport&&!window.TaskSupport.canLeaveUnit(`chapter:${chapterId}`))return false;
   if (
     chapterId !== currentChapterId
     && typeof agenticPendingKnowledgeTransitionFor === "function"
@@ -231,6 +262,9 @@ async function selectChapter(chapterId) {
 }
 
 function selectUnit(unitId) {
+  const player=document.querySelector('#lesson-player');
+  if(unitId===currentUnitId&&currentView==='learn'&&player?.childElementCount&&
+      !player.querySelector('.loading-state,.course-load-error'))return true;
   if(window.TaskSupport&&!window.TaskSupport.canLeaveUnit(unitId))return false;
   const unit = getUnit(unitId);
   if (!unit) return false;
@@ -263,6 +297,13 @@ function selectUnit(unitId) {
 function completeCurrentUnit() {
   const unit = getUnit();
   if (!unit) return false;
+  if(typeof coreLearningTaskEnabled==='function'&&coreLearningTaskEnabled(unit)
+    &&!(state.completed||[]).includes(unit.id)&&!window.CoreLearningActivity?.isComplete(unit)) {
+    window.LearningWorkspace?.openCore?.();
+    addLog('完成本节互动任务后，再进入检测。');
+    return false;
+  }
+  if(typeof coreLearningTaskEnabled==='function'&&coreLearningTaskEnabled(unit)&&window.CoreLearningActivity?.canContinue(unit)===false)return false;
   if (typeof quizResourceReviewContext === "function" && quizResourceReviewContext(unit.id)) {
     return false;
   }
@@ -364,6 +405,10 @@ async function completeAndAdvanceCurrentUnit(event) {
   }
 
   if (unit.type === 'knowledge' && window.LearningWorkspace?.advanceKnowledge?.(unit)) return true;
+
+  // A blocked transition must not first mark the task complete or unlock the
+  // next assessment. Let the help surface display the exact available choice.
+  if(window.TaskSupport&&!window.TaskSupport.canLeaveUnit('next-learning-unit'))return false;
 
   if (unit.type === "knowledge" && !selectedKnowledgeSceneType(unit)) {
     addLog("请先选择一个互动场景，再完成本节。");

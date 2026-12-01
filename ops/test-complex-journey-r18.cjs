@@ -90,7 +90,7 @@ async function journey(browser,arm){
    await send('请根据我的原始作答，说明我漏用了哪个条件，分两步解释，并让我判断下一步。');
    await send('刚才第二步还是不懂。请换一个具体数值例子，不要把原题数字直接换成答案。');
    await page.getByRole('button',{name:'用一道题独立检验',exact:true}).click();await page.waitForFunction(()=>Boolean(KnowledgeAssistant.designSpaceSnapshot().check));
-   if(index%3===2){await page.getByRole('button',{name:'暂不检查',exact:true}).click();await page.waitForFunction(()=>!KnowledgeAssistant.designSpaceSnapshot().check);}
+   if(index%3===2){await page.getByRole('button',{name:'结束本轮帮助',exact:true}).click();await page.waitForFunction(()=>!KnowledgeAssistant.designSpaceSnapshot().check);}
    else await answerCheck(index%3===1);
    if(index%3===0){const before=row.replies.length;await page.getByRole('button',{name:'还没弄懂，继续讲解',exact:true}).first().click();await completed(before);
     await send('我明白了一部分。请对照我刚才选错的检查选项，把它为什么不成立说清楚，再给一个我能自己判断的小问题。');}

@@ -277,6 +277,54 @@ currentView = validViews.has(state.currentView) ? state.currentView : "home";
 currentChapterId = state.currentChapterId || chapters[0].id;
 currentUnitId = state.currentUnitId || "";
 
+const LEARNING_POSITION_KEY = "calculus-learning-position-v1";
+
+function rememberLearningPosition() {
+  if (!learningSnapshotReady) return;
+  const run = state.participant?.study;
+  const unit = currentView === "learn" ? getUnit(currentUnitId) : null;
+  try {
+    if (run?.status === "active" && run.id === state.participant.participantId
+        && learningSnapshotGeneration && coreLearningTaskEnabled(unit)) {
+      sessionStorage.setItem(LEARNING_POSITION_KEY, JSON.stringify({
+        runId: run.id, chapterId: unit.chapterId, unitId: unit.id,
+        generation: learningSnapshotGeneration, revision: learningSnapshotRevision
+      }));
+    } else {
+      sessionStorage.removeItem(LEARNING_POSITION_KEY);
+    }
+  } catch {}
+}
+
+function learningPositionForReload() {
+  if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return null;
+  try { return JSON.parse(sessionStorage.getItem(LEARNING_POSITION_KEY) || "null"); }
+  catch { return null; }
+}
+
+async function restoreLearningPosition(position) {
+  const run = state.participant?.study;
+  if (!position || !learningSnapshotReady || run?.status !== "active"
+      || run.id !== position.runId || run.id !== state.participant.participantId
+      || position.generation !== learningSnapshotGeneration || position.revision !== learningSnapshotRevision
+      || currentView !== "learn" || position.chapterId !== currentChapterId || position.unitId === currentUnitId) return;
+  const unit = getUnit(position.unitId);
+  if (unit?.chapterId !== position.chapterId || !coreLearningTaskEnabled(unit)) return;
+  const session = learningSession();
+  const previousUnitId = currentUnitId;
+  if (!window.LOCAL_REVIEW) {
+    try { await window.LearnerSetup.refreshPreparation(); }
+    catch { return; }
+    if (!learningSessionIsCurrent(session) || currentUnitId !== previousUnitId || currentView !== "learn"
+        || position.generation !== learningSnapshotGeneration || position.revision !== learningSnapshotRevision
+        || window.ThreeArmStudyUI?.run?.id !== run.id || window.LearnerSetup.preparation?.stage !== "ready"
+        || !window.LearnerSetup.allowsUnit(unit) || window.FirstSessionBudget?.closed) return;
+  }
+  if (window.TaskSupport?.canLeaveUnit(unit.id) === false
+      || !agenticGuardNavigation(unit.id, { allowPrevious: true, silent: true })) return;
+  currentUnitId = unit.id;
+}
+
 function persistStateLocally() {
   state.currentChapterId = currentChapterId;
   state.currentUnitId = currentUnitId;
@@ -287,6 +335,7 @@ function persistStateLocally() {
   const persisted = { ...state };
   delete persisted.authToken;
   localStorage.setItem(key, JSON.stringify(persisted));
+  rememberLearningPosition();
 }
 
 function saveState() {
@@ -426,22 +475,36 @@ async function loadMultiSceneLearningRoute() {
   if (multiSceneLearningRoute) return multiSceneLearningRoute;
   const token = state.authToken, participantId = state.participant?.participantId;
   const current = () => token === state.authToken && participantId === state.participant?.participantId;
-  let response=await fetch(appRelativeUrl('api/course/multi-scene-learning-route'),{headers:token?{Authorization:'Bearer '+token}:{}});
-  if (!current()) throw new Error('登录账号已变化，请重新打开学习页面。');
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),15000);
+  const fetchRoute=(authToken)=>fetch(appRelativeUrl('api/course/multi-scene-learning-route'),{
+    headers:authToken?{Authorization:'Bearer '+authToken}:{},signal:controller.signal
+  });
+  try {
+    let response=await fetchRoute(token);
     if (!current()) throw new Error('登录账号已变化，请重新打开学习页面。');
-    if (response.status === 409 && error.code === 'study_enrollment_required' && window.StudyEntry?.arm === 'assigned') {
-      // Before consent, show only the same public route available to signed-out visitors.
-      response = await fetch(appRelativeUrl('api/course/multi-scene-learning-route'));
-    } else throw Object.assign(new Error(error.message || '多场景学习路线加载失败'), { status: response.status, code: error.code });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      if (!current()) throw new Error('登录账号已变化，请重新打开学习页面。');
+      if (response.status === 409 && ((error.code === 'study_enrollment_required' && window.StudyEntry?.arm === 'assigned') ||
+          (error.code === 'study_withdrawn' && state.participant?.study?.status === 'withdrawn'))) {
+        // Onboarding or an ended research run only needs the public route.
+        response = await fetchRoute('');
+      } else throw Object.assign(new Error(error.message || '多场景学习路线加载失败'), { status: response.status, code: error.code });
+    }
+    if (!response.ok) throw new Error('多场景学习路线加载失败');
+    const route = await response.json();
+    if (!current()) throw new Error('登录账号已变化，请重新打开学习页面。');
+    if(!route?.chapters?.length)throw new Error('课程内容暂不可用，请重试。');
+    multiSceneLearningRoute=route;
+    applyMultiSceneLearningRoute(multiSceneLearningRoute);
+    return multiSceneLearningRoute;
+  } catch(error) {
+    if(controller.signal.aborted)throw Object.assign(new Error('课程资源加载超时，请检查网络后重试。'),{code:'course_load_timeout'});
+    throw error;
+  } finally {
+    clearTimeout(deadline);
   }
-  if (!response.ok) throw new Error('多场景学习路线加载失败');
-  const route = await response.json();
-  if (!current()) throw new Error('登录账号已变化，请重新打开学习页面。');
-  multiSceneLearningRoute=route;
-  applyMultiSceneLearningRoute(multiSceneLearningRoute);
-  return multiSceneLearningRoute;
 }
 
 function beijingNow() {
@@ -798,7 +861,8 @@ function renderAuth() {
   const testAccount = document.querySelector('[data-team-login-code]');
   if (testAccount) {
     const code = signedIn ? state.participant.nickname || '' : '';
-    testAccount.textContent = code ? '　测试登录编号　' + code : '';
+    testAccount.hidden = !code;
+    testAccount.textContent = code ? '登录编号 ' + code : '';
   }
   const subtitle = signedIn ? participantSubtitle() : "学习者";
   if (els.authStatus) els.authStatus.textContent = displayName;
@@ -917,8 +981,9 @@ function learningUiCursorContext(unitId = currentUnitId) {
     ||unit?.type!=='knowledge'||window.OperationGuide?.active||window.FirstSessionBudget?.closed
     ||window.ThreeArmStudyUI?.judgmentActive||window.KnowledgeAssistant?.pendingIndependentCheck?.())return null;
   const support=window.KnowledgeAssistant?.designSpaceSnapshot?.();
-  if(!support?.loaded||support.locked||support.check||support.offer||support.prompt
-    ||support.supportCycle&&support.supportCycle.status!=='closed')return null;
+  // The cursor is presentation state for an authenticated lesson. An active
+  // invitation or dialogue must not erase the learner's chosen scene or page.
+  if(support?.locked||support?.check||support?.supportCycle?.status==='awaiting_check')return null;
   if(window.StudyEntry&&!run?.id)return null;
   const owner=String(state.participant?.participantId||''),runId=run?.id||'ordinary';
   return {unit,owner,runId,generation:learningSnapshotGeneration,key:`learning-ui-cursor-v1:${owner}:${runId}:${learningSnapshotGeneration}:${unitId}`};
@@ -931,8 +996,12 @@ function readLearningUiCursor(unitId = currentUnitId) {
     if(cursor?.version!==1||cursor.owner!==context.owner||cursor.runId!==context.runId
       ||cursor.generation!==context.generation||cursor.unitId!==unitId)return null;
     const result={};
-    if(['slide','interactive'].includes(cursor.surface))result.surface=cursor.surface;
-    if(knowledgeInteractionTypes(context.unit).some(type=>type.id===cursor.sceneType))result.sceneType=cursor.sceneType;
+    const saved=learningSurfaceRestoreFor(unitId);
+    const currentCursor=!saved||Number(cursor.revision||0)>=learningSnapshotRevision;
+    if(currentCursor&&['slide','interactive'].includes(cursor.surface))result.surface=cursor.surface;
+    const allowedScene=knowledgeInteractionTypes(context.unit).some(type=>type.id===cursor.sceneType)
+      &&(!coreLearningTaskEnabled(context.unit)||cursor.sceneType==='core'||window.CoreLearningActivity?.alternateAllowed(context.unit,cursor.sceneType));
+    if(currentCursor&&allowedScene)result.sceneType=cursor.sceneType;
     const lecture=context.unit.scene?.content?.knowledgePoint?.slide;
     const lectureVersion=lecture?.lectureVersion||'lecture';
     if(cursor.lecturePagesSeen?.version===lectureVersion&&Array.isArray(cursor.lecturePagesSeen.pages)){
@@ -964,7 +1033,7 @@ function rememberLearningUiCursor(value = {}) {
     cursor.lecturePage=value.lecturePage;cursor.pageId=value.pageId.slice(0,180);cursor.lectureVersion=value.lectureVersion.slice(0,180);
   }
   try{localStorage.setItem(context.key,JSON.stringify({version:1,owner:context.owner,runId:context.runId,
-    generation:context.generation,unitId:currentUnitId,...cursor,updatedAt:new Date().toISOString()}));return true;}catch{return false;}
+    generation:context.generation,unitId:currentUnitId,...cursor,revision:learningSnapshotRevision,updatedAt:new Date().toISOString()}));return true;}catch{return false;}
 }
 
 function learningSnapshot() {
@@ -1187,6 +1256,15 @@ async function hydrateLearningState(options = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!learningSessionIsCurrent(session)) return false;
   if (!response.ok || payload.ok === false) {
+    if (response.status === 409 && payload.code === 'study_withdrawn' && state.participant?.study?.status === 'withdrawn') {
+      // The account is authenticated; only its selected research run ended.
+      // Do not restore or save study progress under the ordinary account.
+      learningSnapshotReady = false;
+      learningSnapshotGeneration = 0;
+      learningSnapshotRevision = 0;
+      window.ThreeArmStudyUI?.setRun(state.participant.study);
+      return false;
+    }
     if (response.status === 409 && payload.code === 'study_enrollment_required' && window.StudyEntry?.arm === 'assigned') {
       // Authentication succeeded; this account has no study run until explicit consent.
       applyServerLearningSnapshot(null, { replace: true });
@@ -1536,7 +1614,7 @@ async function loginParticipant(credentials = {}) {
     learningSnapshotGeneration = 0;
     learningSnapshotRevision = 0;
     await hydrateLearningState({ replace: !isSameUser && !hasSavedState });
-    if (typeof agenticRecoverInterruptedGrading === "function") {
+    if (state.participant?.study?.status !== 'withdrawn' && typeof agenticRecoverInterruptedGrading === "function") {
       await agenticRecoverInterruptedGrading();
     }
 
@@ -1745,7 +1823,8 @@ async function loadChapterManifest(chapterId) {
 }
 
 async function ensureChapterLoaded(chapterId, options = {}) {
-  if (options.showLoading !== false) {
+  const alreadyLoaded=isMultiSceneLearningRoute()?Boolean(multiSceneLearningRoute):manifests.has(chapterId);
+  if (!alreadyLoaded && options.showLoading !== false) {
     const chapter = chapters.find((item) => item.id === chapterId) || chapters[0];
     renderLoadingStatus(chapter.label);
   }
@@ -1826,13 +1905,11 @@ function preloadChapterResources(chapterId) {
 function renderLoadingStatus(chapterLabel = "课程") {
   if (!els.lessonPlayer) return;
   els.lessonPlayer.innerHTML = `
-    <div class="empty-state loading-state">
+    <div class="empty-state loading-state" role="status" aria-live="polite">
       <h2>正在加载课程资源</h2>
       <p>正在读取「${escapeHtml(chapterLabel)}」的课程内容、互动实验和测验数据。</p>
-      <div class="progress-line" aria-label="资源加载中">
-        <span style="width:42%"></span>
-      </div>
-      <small>现在按章节加载，互动实验和音频会在打开时按需读取。</small>
+      <progress aria-label="资源加载中" style="width:100%"></progress>
+      <small>互动实验和音频会在打开时按需读取。</small>
     </div>
   `;
 }
@@ -2162,10 +2239,28 @@ function normalizeResourceCandidates(candidates = []) {
 }
 
 function knowledgeInteractionTypes(unit) {
-  return unit?.scene?.content?.interactionTypes || routeInteractionTypes();
+  const types=unit?.scene?.content?.interactionTypes || routeInteractionTypes();
+  return coreLearningTaskEnabled(unit)
+    ? [{id:'core',title:'核心互动',label:'核心互动',widgetType:'core'},...types.filter(t=>t.id!=='core'&&t.id!==window.CoreLearningTask.originalScenes?.[unit.id]?.sceneType)]
+    : types;
+}
+
+function coreLearningTaskEnabled(unit) {
+  return Boolean(window.StudyEntry&&unit?.type==='knowledge'&&window.CoreLearningTask?.definitions[unit.id]);
 }
 
 function knowledgeResourceCandidate(unit, typeId = "") {
+  if(typeId==='core'&&coreLearningTaskEnabled(unit)){
+    const definition=window.CoreLearningTask.definitions[unit.id];
+    const native=window.CoreLearningTask.originalScenes?.[unit.id];
+    if(native&&!window.CoreLearningActivity?.usingLegacy?.(unit)){
+      const original=knowledgeResourceCandidate(unit,native.sceneType);
+      if(original)return {...original,type:'core',widgetType:'core',nativeSceneType:native.sceneType,coreSceneVersion:window.CoreLearningActivity?.originalSceneVersion?.(unit)||window.CoreLearningTask.originalVersion,
+        title:native.title,description:native.instruction};
+    }
+    return {type:'core',widgetType:'core',root:'core-learning',file:definition.id,title:definition.title,
+      description:definition.premise,teachingContext:{task:definition.experiment,objective:definition.topic,fact:definition.feedback}};
+  }
   const candidates = unit?.resourceCandidates || unit?.scene?.content?.knowledgePoint?.resourceCandidates || [];
   if (!typeId) return candidates[0] || null;
   const type = knowledgeInteractionTypes(unit).find((item) => item.id === typeId) || {};
@@ -2181,6 +2276,12 @@ function knowledgeResourceCandidate(unit, typeId = "") {
     const widgetType = String(candidate?.widgetType || "").toLowerCase();
     return aliases.has(candidateType) || aliases.has(widgetType);
   }) || null;
+}
+
+// The saved route remains "core"; the actual OpenMAIC widget determines
+// assistance context and semantic evidence.
+function effectiveKnowledgeSceneType(unit,typeId=selectedKnowledgeSceneType(unit)){
+  return typeId==='core'?(knowledgeResourceCandidate(unit,typeId)?.nativeSceneType||'core'):typeId;
 }
 
 function knowledgeSceneRecommendation(unit) {
@@ -2219,6 +2320,7 @@ function knowledgeSceneDisplayLabel(typeOrId = "") {
     : { id: String(typeOrId || "") };
   const id = type.id === "diagram" ? "mindMap" : type.id;
   return {
+    core: "核心互动",
     simulation: "动手调一调",
     game: "找错并改正",
     mindMap: "知识怎么连",
@@ -2234,18 +2336,21 @@ function selectedKnowledgeSceneType(unit) {
   const canPersist = typeof agenticUnitCompletionAllowed !== "function"
     || agenticUnitCompletionAllowed(unit.id);
   if (typeof KnowledgeSceneSelection !== "undefined") {
-    return KnowledgeSceneSelection.selectedTypeForAccess(
+    const selected=KnowledgeSceneSelection.selectedTypeForAccess(
       unit.id,
       state.selectedKnowledgeScenes,
       previewKnowledgeScenes,
       types,
       canPersist
     );
+    if(coreLearningTaskEnabled(unit)&&selected&&selected!=='core'&&!window.CoreLearningActivity?.alternateAllowed(unit,selected))return 'core';
+    return selected || (coreLearningTaskEnabled(unit)?'core':'');
   }
   const validIds = new Set(types.map((type) => type.id));
   const selections = canPersist ? state.selectedKnowledgeScenes : previewKnowledgeScenes;
   const existing = selections[unit.id];
-  return existing && validIds.has(existing) ? existing : "";
+  if(coreLearningTaskEnabled(unit)&&existing&&existing!=='core'&&!window.CoreLearningActivity?.alternateAllowed(unit,existing))return 'core';
+  return existing && validIds.has(existing) ? existing : coreLearningTaskEnabled(unit)?'core':'';
 }
 
 function clearPreviewKnowledgeSceneSelections(unitId = "") {
@@ -2267,6 +2372,9 @@ function clearKnowledgeSceneSelectionForUnit(unitId = "") {
 function setKnowledgeSceneType(unitId, typeId) {
   const unit = getUnit(unitId);
   if (!unit || unit.type !== "knowledge") return false;
+  if(coreLearningTaskEnabled(unit)&&typeId===window.CoreLearningTask.originalScenes?.[unit.id]?.sceneType&&!window.CoreLearningActivity?.usingLegacy?.(unit))typeId='core';
+  if(currentUnitId===unitId&&selectedKnowledgeSceneType(unit)!==typeId&&window.TaskSupport?.canSwitchScene(effectiveKnowledgeSceneType(unit,typeId))===false)return false;
+  if(coreLearningTaskEnabled(unit)&&typeId!=='core'&&!window.CoreLearningActivity?.alternateAllowed(unit,typeId))return false;
   const types = knowledgeInteractionTypes(unit);
   state.selectedKnowledgeScenes = state.selectedKnowledgeScenes || {};
   previewKnowledgeScenes = previewKnowledgeScenes || {};

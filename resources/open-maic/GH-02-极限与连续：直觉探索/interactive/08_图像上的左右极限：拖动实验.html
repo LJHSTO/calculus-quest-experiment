@@ -1159,21 +1159,21 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   <div class="controls-panel">
     <div class="controls-grid">
       <div class="control-group full-width">
-        <h3>⚙️ 函数设置</h3>
+        <h3 id="side-case-heading">⚙️ 函数设置</h3>
         <div class="btn-row" style="margin-top:0;">
           <button class="preset-btn active" onclick="setFunctionType(0)">可去间断</button>
           <button class="preset-btn" onclick="setFunctionType(1)">跳跃间断</button>
           <button class="preset-btn" onclick="setFunctionType(2)">无穷间断</button>
           <button class="preset-btn" onclick="setFunctionType(3)">连续函数</button>
         </div>
-        <div class="slider-row" style="margin-top:8px;">
+        <div class="slider-row" style="margin-top:8px;" id="side-breakpoint-options">
           <label>断点位置 a</label>
           <input type="range" id="breakpoint-slider" min="-3" max="3" step="0.5" value="0">
           <span class="slider-val" id="breakpoint-slider-val">0</span>
         </div>
       </div>
 
-      <div class="control-group">
+      <div class="control-group" id="side-motion-options">
         <h3>🐜 蚂蚁控制</h3>
         <div class="slider-row">
           <label>趋近速度</label>
@@ -1194,7 +1194,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
         </div>
       </div>
 
-      <div class="control-group">
+      <div class="control-group" id="side-start-options">
         <h3>🐜 起始位置</h3>
         <div class="slider-row">
           <label>左蚂蚁起始</label>
@@ -1220,6 +1220,18 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
           <button class="btn btn-secondary" id="resetBtn" onclick="resetSimulation()">↺ 重置</button>
         </div>
       </div>
+      <form id="core-side-classification" class="control-group full-width" hidden style="display:none">
+        <h3>根据刚才的图像，判断两侧趋势</h3>
+        <label for="core-side-judgment">选择你看到的情形</label>
+        <select id="core-side-judgment" required>
+          <option value="">请选择</option>
+          <option value="same">两侧趋向同一个有限数</option>
+          <option value="different">两侧趋向不同的有限数</option>
+          <option value="unbounded">两侧都在增大，没有有限趋近值</option>
+        </select>
+        <button class="btn btn-primary" type="submit">提交本组判断</button>
+        <p id="core-side-result" role="status"></p>
+      </form>
     </div>
   </div>
 </div>
@@ -1233,7 +1245,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
    window.CQSimulationProgress={get:()=>({version:'simulation-ui-r12-v1',scope,state:hooks.get()}),set:saved=>{
     if(saved?.version!=='simulation-ui-r12-v1'||saved.scope!==scope||!saved.state||typeof saved.state!=='object'||Array.isArray(saved.state))return;
     const restoring=window.__cqRestoringProgress;window.__cqRestoringProgress=true;
-    try{hooks.set(saved.state);}finally{window.__cqRestoringProgress=restoring;}
+    try{hooks.set(saved.state);hooks.after?.(saved.state);}finally{window.__cqRestoringProgress=restoring;}
    }};
    window.dispatchEvent(new Event('cq:progress-ready'));
   }
@@ -1299,6 +1311,63 @@ let state = {
   leftLimitY: null,
   rightLimitY: null
 };
+const originalCoreScene=new URLSearchParams(location.search).has('cqCoreScene');
+const deeperSideCore=new URLSearchParams(location.search).get('cqCoreScene')==='openmaic-core-v2';
+let latestSideObservation=null,sideVerdict=null;
+const submittedSideCases=new Set();
+const sideForm=document.getElementById('core-side-classification'),sideInput=document.getElementById('core-side-judgment');
+if(deeperSideCore){
+  document.body.dataset.coreSideV2='true';
+  state.speed=2;document.getElementById('approach_speed-slider').value='2';document.getElementById('approach_speed-slider-val').textContent='2.0';
+  document.getElementById('side-case-heading').textContent='观察三种情形，分别提交判断';
+  const cases=document.querySelector('.preset-btn').closest('.control-group');
+  const options=document.createElement('details');options.id='core-side-options';options.className='control-group full-width';
+  const title=document.createElement('summary');title.textContent='调整观察参数（可选）';options.append(title);
+  options.append(document.getElementById('side-breakpoint-options'),document.getElementById('side-motion-options'),document.getElementById('side-start-options'));
+  cases.after(options);
+  const progress=document.createElement('p');progress.id='core-side-progress';progress.setAttribute('role','status');cases.append(progress);
+  const styles=document.createElement('style');styles.textContent='body[data-core-side-v2] .preset-btn[hidden]{display:none!important}body[data-core-side-v2] .preset-btn[data-submitted=true]{border-color:#65a99b}body[data-core-side-v2] .control-group:has(>#startValidation[hidden]):not(:has(.btn-row)){display:none!important}#core-side-progress{margin:8px 0 0;font-size:13px;color:#c7e9df}#core-side-options summary{cursor:pointer;font-size:13px;color:#dbe6f6}#core-side-options[open]>:not(summary){margin-top:8px}#core-side-judgment{display:block;width:100%;min-height:39px;margin:5px 0 9px;padding:7px;border:1px solid #64748b;border-radius:6px;background:#253449;color:#f8fafc;font:inherit}';document.head.append(styles);
+}
+function syncSideCaseProgress(){
+  if(!deeperSideCore)return;
+  const labels=['情形 A','情形 B','情形 C','情形 D'];
+  document.querySelectorAll('.preset-btn').forEach((button,i)=>{
+    const submitted=submittedSideCases.has(i)||(i===0&&submittedSideCases.has(3));
+    button.textContent=labels[i]+(submitted?' ✓':'');button.dataset.submitted=String(submitted);
+    if(i===3)button.hidden=state.functionType!==3;
+    button.setAttribute('aria-label',labels[i]+(submitted?'，已提交':'，尚未提交'));
+  });
+  const groups=new Set([...submittedSideCases].map(mode=>mode===3?0:mode));
+  document.getElementById('core-side-progress').textContent='已提交 '+groups.size+'/3 组判断';
+}
+syncSideCaseProgress();
+function syncSideChallenge(){
+  const show=deeperSideCore&&Boolean(latestSideObservation)&&state.ended;
+  sideForm.hidden=!show;sideForm.style.display=show?'block':'none';
+}
+sideForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!deeperSideCore||!state.ended||!latestSideObservation||!['same','different','unbounded'].includes(sideInput.value)||window.__cqRestoringProgress||window.__cqAuthoredPlayback)return;
+  const observation=latestSideObservation,expected=[0,3].includes(observation.mode)?'same':observation.mode===1?'different':'unbounded';
+  sideVerdict=sideInput.value===expected;
+  window.OpenMaicLearningEvidence?.recordChallenge({evidence_scope:'native_left_right_classification_v2',
+    challenge_id:'GH-02-K02-classification-'+observation.mode,independent:false,emission_source:'student',is_correct:sideVerdict,
+    parameters:{...observation,judgment:sideInput.value}});
+  submittedSideCases.add(observation.mode);syncSideCaseProgress();
+  document.getElementById('core-side-result').textContent=sideVerdict?'判断与图像趋势相符。可以切换另一种情形。':'已记录。再看曲线如何靠近目标，尤其是趋近同一个数与某次读数是否相等的区别。';
+  updateReadingPanel();
+});
+let studentStartedCoreObservation=false;
+document.getElementById('mainBtn').addEventListener('click',event=>{
+  if(originalCoreScene&&event.isTrusted&&state.running&&!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback)
+    studentStartedCoreObservation=true;
+});
+window.addEventListener('message',event=>{
+  if(!originalCoreScene||event.source!==window.parent||event.data?.type!=='cq:host-layout'||!state.running)return;
+  if(event.data.viewport?.width===0||event.data.viewport?.height===0){
+    state.running=false;state.paused=true;updateStatus('paused');document.getElementById('mainBtn').textContent='▶ 继续';
+  }
+});
 
 // ====== Functions ======
 function f_left(x, a, type) {
@@ -1647,10 +1716,20 @@ function animate(timestamp) {
     state.rightLimitY = rightL;
 
     updateReadingPanel();
-    showMessage(limitObservation(leftL, rightL).message, 'observed');
+    if(!deeperSideCore)showMessage(limitObservation(leftL, rightL).message, 'observed');
     updateStatus('ended');
 
     document.getElementById('mainBtn').innerHTML = '▶ 启动';
+    if(originalCoreScene&&studentStartedCoreObservation&&!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback){
+      studentStartedCoreObservation=false;
+      latestSideObservation={mode:state.functionType,a,epsilon:eps,left_x:state.leftAntX,right_x:state.rightAntX,
+          left_y:f_eval(state.leftAntX,a,state.functionType),right_y:f_eval(state.rightAntX,a,state.functionType)};
+      window.OpenMaicLearningEvidence?.emit('observable_evidence_captured',{
+        evidence_scope:'native_left_right_comparison_v1',independent:false,emission_source:'student',
+        parameters:latestSideObservation
+      });
+      syncSideChallenge();
+    }
   }
 
   updateHUD();
@@ -1679,8 +1758,9 @@ function updateReadingPanel() {
   const rightL = getLimitY(a, 'right', type);
   const fa = f_at_a(a, type);
 
-  document.getElementById('leftLimitVal').textContent = (leftL !== null && isFinite(leftL)) ? (Number.isFinite(Number(leftL)) ? Number(leftL) : 0).toFixed(3) : '+∞';
-  document.getElementById('rightLimitVal').textContent = (rightL !== null && isFinite(rightL)) ? (Number.isFinite(Number(rightL)) ? Number(rightL) : 0).toFixed(3) : '+∞';
+  const reveal=!deeperSideCore||sideVerdict===true;
+  document.getElementById('leftLimitVal').textContent = !reveal?'待判断':(leftL !== null && isFinite(leftL)) ? (Number.isFinite(Number(leftL)) ? Number(leftL) : 0).toFixed(3) : '+∞';
+  document.getElementById('rightLimitVal').textContent = !reveal?'待判断':(rightL !== null && isFinite(rightL)) ? (Number.isFinite(Number(rightL)) ? Number(rightL) : 0).toFixed(3) : '+∞';
   document.getElementById('fAtAVal').textContent = (fa !== null && isFinite(fa)) ? (Number.isFinite(Number(fa)) ? Number(fa) : 0).toFixed(3) : '无定义';
 
   const leftY = f_eval(state.leftAntX, a, type);
@@ -1689,7 +1769,7 @@ function updateReadingPanel() {
   document.getElementById('rightYVal').textContent = (rightY !== null && isFinite(rightY)) ? (Number.isFinite(Number(rightY)) ? Number(rightY) : 0).toFixed(3) : '—';
 
   if (state.ended) {
-    document.getElementById('conclusionVal').textContent = limitObservation(leftL, rightL).label;
+    document.getElementById('conclusionVal').textContent = reveal?limitObservation(leftL, rightL).label:'请根据图像判断';
     document.getElementById('conclusionVal').style.color = '#c4ddff';
   }
 }
@@ -1773,6 +1853,8 @@ function handleMainButton() {
 }
 
 function resetSimulation() {
+  studentStartedCoreObservation=false;
+  latestSideObservation=null;sideVerdict=null;sideInput.value='';document.getElementById('core-side-result').textContent='';syncSideChallenge();
   state.running = false;
   state.paused = false;
   state.ended = false;
@@ -1808,6 +1890,7 @@ function setFunctionType(type) {
     btn.classList.toggle('active', i === type);
   });
   resetSimulation();
+  syncSideCaseProgress();
 }
 
 function toggleDirectionLock() {
@@ -1852,9 +1935,11 @@ document.getElementById('epsilon-slider').addEventListener('input', function() {
 
 // Keyboard shortcuts
 document.addEventListener('keydown', function(e) {
+  if(e.target.closest?.('button,input,textarea,select,[contenteditable]'))return;
   if (e.code === 'Space') {
     e.preventDefault();
     handleMainButton();
+    if(originalCoreScene&&e.isTrusted&&state.running&&!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback)studentStartedCoreObservation=true;
   } else if (e.code === 'KeyR') {
     resetSimulation();
   }
@@ -1935,7 +2020,19 @@ animId = requestAnimationFrame(animate);
 
 
 CQSimulationState.install('GH-02-K02',{
- get:()=>({functionType:state.functionType,a:state.breakpoint,left:state.leftAntX,right:state.rightAntX,leftStart:state.leftAntStartX,rightStart:state.rightAntStartX,speed:state.speed,directionLock:state.directionLock,readingSync:state.readingSync,epsilon:state.epsilon,started:state.running||state.paused||state.ended,ended:state.ended,leftReached:state.leftLimitReached,rightReached:state.rightLimitReached,leftY:Number.isFinite(state.leftLimitY)?state.leftLimitY:state.leftLimitY===Infinity?'infinity':null,rightY:Number.isFinite(state.rightLimitY)?state.rightLimitY:state.rightLimitY===Infinity?'infinity':null,message:document.getElementById('messageBanner').textContent.slice(0,300)}),
+ after:s=>{
+  if(!deeperSideCore)return;
+  latestSideObservation=s.sideObserved===true&&state.ended?{mode:state.functionType,a:state.breakpoint,epsilon:state.epsilon,left_x:state.leftAntX,right_x:state.rightAntX,
+    left_y:f_eval(state.leftAntX,state.breakpoint,state.functionType),right_y:f_eval(state.rightAntX,state.breakpoint,state.functionType)}:null;
+  sideInput.value=['same','different','unbounded'].includes(s.sideJudgment)?s.sideJudgment:'';
+  sideVerdict=typeof s.sideVerdict==='boolean'?s.sideVerdict:null;
+  submittedSideCases.clear();for(const mode of Array.isArray(s.sideSubmitted)?s.sideSubmitted:[])if([0,1,2,3].includes(mode))submittedSideCases.add(mode);
+  if(typeof s.sideVerdict==='boolean'&&latestSideObservation)submittedSideCases.add(state.functionType);
+  syncSideCaseProgress();
+  document.getElementById('core-side-result').textContent=String(s.sideResult||'').slice(0,300);
+  document.getElementById('messageBanner').className='message-banner';syncSideChallenge();updateReadingPanel();
+ },
+ get:()=>({functionType:state.functionType,a:state.breakpoint,left:state.leftAntX,right:state.rightAntX,leftStart:state.leftAntStartX,rightStart:state.rightAntStartX,speed:state.speed,directionLock:state.directionLock,readingSync:state.readingSync,epsilon:state.epsilon,started:state.running||state.paused||state.ended,ended:state.ended,leftReached:state.leftLimitReached,rightReached:state.rightLimitReached,leftY:Number.isFinite(state.leftLimitY)?state.leftLimitY:state.leftLimitY===Infinity?'infinity':null,rightY:Number.isFinite(state.rightLimitY)?state.rightLimitY:state.rightLimitY===Infinity?'infinity':null,sideObserved:Boolean(latestSideObservation),sideJudgment:sideInput.value,sideVerdict,sideSubmitted:[...submittedSideCases],sideResult:document.getElementById('core-side-result').textContent.slice(0,300),message:document.getElementById('messageBanner').textContent.slice(0,300)}),
  set:s=>{const num=CQSimulationState.number;state.functionType=[0,1,2,3].includes(s.functionType)?s.functionType:0;state.breakpoint=num(s.a,0,-10,10);state.leftAntStartX=num(s.leftStart,-4,-10,10);state.rightAntStartX=num(s.rightStart,4,-10,10);state.leftAntX=num(s.left,state.leftAntStartX,-20,20);state.rightAntX=num(s.right,state.rightAntStartX,-20,20);state.speed=num(s.speed,1,.01,10);state.directionLock=s.directionLock===true;state.readingSync=s.readingSync!==false;state.epsilon=num(s.epsilon,.1,.000001,10);state.running=false;state.paused=s.started===true;state.ended=s.ended===true;state.leftLimitReached=s.leftReached===true;state.rightLimitReached=s.rightReached===true;state.leftLimitY=s.leftY==='infinity'?Infinity:typeof s.leftY==='number'&&Number.isFinite(s.leftY)?s.leftY:null;state.rightLimitY=s.rightY==='infinity'?Infinity:typeof s.rightY==='number'&&Number.isFinite(s.rightY)?s.rightY:null;document.querySelectorAll('.preset-btn').forEach((b,i)=>b.classList.toggle('active',i===state.functionType));document.getElementById('direction_lock-toggle').classList.toggle('active',state.directionLock);document.getElementById('reading_panel_sync-toggle').classList.toggle('active',state.readingSync);for(const [key,value]of [['approach_speed',state.speed],['breakpoint',state.breakpoint],['leftStart',state.leftAntStartX],['rightStart',state.rightAntStartX],['epsilon',state.epsilon]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-slider-val').textContent=value;}document.getElementById('mainBtn').textContent=state.ended?'▶ 重新开始':state.paused?'▶ 继续':'▶ 启动';updateHUD();updateReadingPanel();updateStatus(state.ended?'ended':state.paused?'paused':'idle');validateStartConfiguration();if(state.ended)showMessage(limitObservation(getLimitY(state.breakpoint,'left',state.functionType),getLimitY(state.breakpoint,'right',state.functionType)).message,'observed');draw();}
 });
 </script>
@@ -2597,7 +2694,7 @@ CQSimulationState.install('GH-02-K02',{
   '先选一种函数，代入一两个横坐标算出应有的高度，再启动并拖动橙点验证。吸附容差只是操作辅助；点是否属于图像，仍由公式决定。',
   '先关闭趋势指示器，按横坐标从小到大的顺序观察，再打开提示核对。试着反向拖动：鼠标的移动方向变了，函数在该区间的增减是否改变？',
   '先预测初始函数的输出趋近哪个数，再分别从左右靠近2并减小步长。利用原有数表与预测框验证；最后用x≠2时的规则x+2解释观察，而不只看最后一行。',
-  '先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。',
+  deeperSideCore?'观察情形 A、B、C 的左右曲线，各启动一次并提交判断。有限的两次读数不完全相等，也不代表两侧趋近不同的数；要看它们靠近目标时的趋势。':'先比较跳跃情形的两侧读数，再切换到可去间断。分开看运动点当前高度、两侧趋近值和单点取值。δ是输入靠近目标的停止距离，不是输出误差。',
   '先判断紫点应移到哪里，再拖动并检查连续性；随后故意移开一点，观察哪一项条件失效。空心圈的大小只影响显示，不删除邻近输入。'
  ],
  mindMap:[

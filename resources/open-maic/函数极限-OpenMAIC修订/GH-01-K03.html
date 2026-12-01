@@ -487,6 +487,8 @@ document.addEventListener('DOMContentLoaded', function() {
     let points = [0, 0, 0, 0]; // y0, y1, y2, y3
     let hintUsed = false;
     let gameActive = false;
+    const deeperCore=new URLSearchParams(location.search).get('cqCoreScene')==='openmaic-core-v2';
+    let editedConstruction=false;
 
     // Initialize Canvas Size
     function resize() {
@@ -523,6 +525,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function initLevel(idx) {
         gameActive=true;
+        editedConstruction=false;
         currentLevel = idx; if(idx===0) CQ.start('第一轮'); if(idx===1) CQ.start('第二轮：正值下降'); if(idx===3) CQ.start('第三轮：四点折线');
         const level = config.levels[idx];
         document.getElementById('level-info').textContent = `关卡 ${level.id}`;
@@ -531,12 +534,17 @@ document.addEventListener('DOMContentLoaded', function() {
         // Setup Inputs
         const inputContainer = document.getElementById('input-controls');
         inputContainer.innerHTML = '';
+        const reasoningOnly=deeperCore&&idx===2;
+        canvas.parentElement.style.display=reasoningOnly?'none':'';
+        inputContainer.style.display=reasoningOnly?'none':'';
+        document.querySelector('.action-bar').style.display=reasoningOnly?'none':'';
+        for(const button of document.querySelectorAll('#explanation .option-btn'))button.disabled=false;
         
         for (let i = 0; i < level.points; i++) {
             const group = document.createElement('div');
             group.className = 'input-group';
             group.innerHTML = `
-                <label>端点 ${i} 纵坐标 (y${i})</label>
+                <label>${deeperCore?'x = '+2*i+' 时的纵坐标 y':'端点 '+i+' 纵坐标 (y'+i+')'}</label>
                 <input type="number" min="-9" max="9" value="0" 
                        oninput="updatePoint(${i}, this.value)">
             `;
@@ -548,11 +556,12 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('feedback').style.display = 'none';
         
         points = [0, 0, 0, 0];
-        draw();
+        if(!reasoningOnly)resize();
     }
 
     window.updatePoint = function(idx, val) {
         points[idx] = parseFloat(val) || 0;
+        if(!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback)editedConstruction=true;
         draw();
     };
 
@@ -560,6 +569,35 @@ document.addEventListener('DOMContentLoaded', function() {
         const w = canvas.width / window.devicePixelRatio;
         const h = canvas.height / window.devicePixelRatio;
         ctx.clearRect(0, 0, w, h);
+
+        if(deeperCore){
+            if(currentLevel===2||w<50||h<70)return;
+            // The allowed y inputs range from −9 to 9. Keep every endpoint visible
+            // with labelled axes, including a very wide desktop plot.
+            const n=config.levels[currentLevel].points,lastX=(n-1)*2;
+            const left=38,right=w-26,top=16,bottom=h-28;
+            const bound=Math.max(5,Math.min(10,Math.ceil(Math.max(...points.slice(0,n).map(Math.abs)))+1));
+            const px=x=>left+x*(right-left)/Math.max(lastX,4);
+            const py=y=>top+(bound-y)*(bottom-top)/(2*bound);
+            ctx.font='12px sans-serif';ctx.strokeStyle='#e0e0e0';ctx.lineWidth=1;
+            ctx.fillStyle='#425168';ctx.textAlign='center';ctx.textBaseline='top';
+            for(let x=0;x<=lastX;x++){
+                ctx.beginPath();ctx.moveTo(px(x),top);ctx.lineTo(px(x),bottom);ctx.stroke();
+                if(x%2===0)ctx.fillText(String(x),px(x),bottom+5);
+            }
+            const tick=bound>6?2:1;ctx.textAlign='right';ctx.textBaseline='middle';
+            for(let y=-Math.floor(bound/tick)*tick;y<=bound;y+=tick){
+                ctx.beginPath();ctx.moveTo(left,py(y));ctx.lineTo(right,py(y));ctx.stroke();
+                ctx.fillText(String(y),left-5,py(y));
+            }
+            ctx.strokeStyle='#465163';ctx.lineWidth=1.7;
+            ctx.beginPath();ctx.moveTo(left,py(0));ctx.lineTo(right+8,py(0));ctx.moveTo(left,top-5);ctx.lineTo(left,bottom);ctx.stroke();
+            ctx.textAlign='left';ctx.fillText('x',right+9,py(0));ctx.fillText('y',left+5,top-5);
+            ctx.strokeStyle=varColor('--primary');ctx.lineWidth=3;ctx.beginPath();
+            points.slice(0,n).forEach((value,i)=>i===0?ctx.moveTo(px(i*2),py(value)):ctx.lineTo(px(i*2),py(value)));ctx.stroke();
+            ctx.fillStyle=varColor('--primary');points.slice(0,n).forEach((value,i)=>{ctx.beginPath();ctx.arc(px(i*2),py(value),5,0,Math.PI*2);ctx.fill();});
+            return;
+        }
 
         // Grid
         ctx.strokeStyle = '#e0e0e0';
@@ -599,6 +637,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const level = config.levels[currentLevel];
         const feedback = document.getElementById('feedback');
         feedback.style.display = 'block';
+        if(deeperCore&&(!editedConstruction||[...document.querySelectorAll('#input-controls input')].some(input=>!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>9))){
+            feedback.textContent='先调整折线端点的高度，再提交你的构造。';feedback.className='feedback';return;
+        }
         
         let success = false;
         let errorMsg = "";
@@ -645,6 +686,10 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             feedback.className = 'feedback error';
             feedback.innerHTML = `<strong>未达成：</strong> ${errorMsg}`;
+            if(deeperCore&&currentLevel<2){
+                window.R7Continue(()=>initLevel(currentLevel+1));
+                const next=document.querySelector('.r7-continue');if(next)next.textContent='记录本次尝试，继续挑战';
+            }
         }
     };
 
@@ -653,6 +698,12 @@ document.addEventListener('DOMContentLoaded', function() {
         feedback.style.display='block';
         if(currentLevel!==2) return; CQ.attempt(choice==='B','构造理由',{task:'reason',round:currentLevel,values:[choice]});
         if (choice === 'B') {
+            if(deeperCore){
+                if(gameActive){CQ.complete();gameActive=false;}
+                feedback.className='feedback success';feedback.textContent='判断正确。两组构造和解释均已记录，可以进入本节检测。';
+                for(const button of document.querySelectorAll('#explanation .option-btn'))button.disabled=true;
+                return;
+            }
             CQ.complete(); initLevel(3); return;
             feedback.className = 'feedback success';
             feedback.innerHTML = '<strong>完全正确！</strong> 你理解了位置与方向的独立性。挑战完成！';
@@ -664,16 +715,18 @@ document.addEventListener('DOMContentLoaded', function() {
             feedback.className = 'feedback error';
             let msg = choice === 'A' ? "不对哦，你刚才构造的折线在横轴下方，但第一段是上升的，说明负数也可以上升。" : "不对哦，横坐标的正负不影响上升下降，关键看纵坐标的变化。";
             feedback.innerHTML = `<strong>解释有误：</strong> ${msg}`;
+            if(deeperCore)feedback.textContent='判断已记录。比较纵坐标位于横轴哪一侧，以及相邻输出的大小。你可以再判断一次，或继续本节检测。';
         }
     };
 
     CQGameProgress.register('GH-01-K03',{
-      get:()=>({currentLevel,points:points.slice(),hintUsed,gameActive,started:document.getElementById('start-screen').classList.contains('hidden'),finished:currentLevel===3&&!gameActive&&!document.querySelector('#input-controls input')}),
+      get:()=>({currentLevel,points:points.slice(),hintUsed,gameActive,editedConstruction,started:document.getElementById('start-screen').classList.contains('hidden'),finished:currentLevel===3&&!gameActive&&!document.querySelector('#input-controls input')}),
       set:s=>{if(!Number.isInteger(s.currentLevel)||s.currentLevel<0||s.currentLevel>=config.levels.length)return false;initLevel(s.currentLevel);document.getElementById('start-screen').classList.toggle('hidden',s.started===true);
         points=Array.from({length:4},(_,i)=>Number.isFinite(s.points?.[i])&&Math.abs(s.points[i])<=9?s.points[i]:0);
-        [...document.querySelectorAll('#input-controls input')].forEach((n,i)=>n.value=String(points[i]));hintUsed=s.hintUsed===true;gameActive=s.gameActive===true;draw();
+        [...document.querySelectorAll('#input-controls input')].forEach((n,i)=>n.value=String(points[i]));hintUsed=s.hintUsed===true;gameActive=s.gameActive===true;editedConstruction=s.editedConstruction===true||points.some(v=>v!==0);draw();
+        if(deeperCore&&currentLevel===2&&!gameActive)for(const button of document.querySelectorAll('#explanation .option-btn'))button.disabled=true;
         if(s.finished){document.getElementById('target-text').textContent='全部构造完成';document.getElementById('input-controls').textContent='三组数据均通过数学条件校验。';}
-      },after:(s,saved)=>{if(saved.pending&&currentLevel<2)window.R7Continue(()=>initLevel(currentLevel+1));}
+      },after:(s,saved)=>{if(saved.pending&&currentLevel<2){window.R7Continue(()=>initLevel(currentLevel+1));if(deeperCore&&document.getElementById('feedback').classList.contains('error')){const next=document.querySelector('.r7-continue');if(next)next.textContent='记录本次尝试，继续挑战';}}}
     },['feedback']);
 });
 </script>

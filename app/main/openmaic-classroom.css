@@ -176,7 +176,7 @@
   #learn-view.active .core-learning-workspace.has-learning-assistant .player-top { top: 0; }
   #learn-view .core-learning-workspace {
     --classroom-path-width: 236px;
-    --classroom-agent-width: 336px;
+    --classroom-agent-width: clamp(310px,25vw,376px);
     grid-template-columns: var(--classroom-path-width) minmax(0, 1fr) var(--classroom-agent-width);
     grid-template-rows: 44px minmax(0, 1fr);
     height: calc(100dvh - var(--learning-header-height, 64px));
@@ -310,7 +310,7 @@
   #learn-view .core-learning-workspace:is(:fullscreen, .is-local-fullscreen-target) { height: 100dvh; --classroom-path-width: 0px; --classroom-agent-width: 0px; grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 1700px) {
-  #learn-view .core-learning-workspace { --classroom-path-width: 252px; --classroom-agent-width: 360px; }
+  #learn-view .core-learning-workspace { --classroom-path-width: 252px; }
 }
 @media (min-width: 1181px) and (max-height: 800px) {
   .classroom-lecture { min-height: 76px; padding: 10px 20px; }
@@ -437,12 +437,6 @@
 }
 .support-memory-controls { border-top: 1px solid #d8dedb; margin-top: 12px; padding-top: 12px; }
 .support-memory-controls button { white-space: normal; max-width: 100%; margin: 4px; }
-
-@media(min-width:1181px){
-  #learn-view .core-learning-workspace .task-support-workspace:not(.support-focus-help){height:100%;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;}
-  #learn-view .task-support-workspace:not(.support-focus-help)>:is([data-knowledge-scene-stage],[data-resource-fullscreen-target]){min-height:0!important;height:100%!important;}
-  #learn-view .task-support-workspace:not(.support-focus-help)>.task-support-panel{max-height:100%;}
-}
 
 .openmaic-page-nav{display:flex;align-items:center;justify-content:center;gap:12px;flex:0 0 auto;padding:6px 10px;color:#263d56;background:#f6f8fc}.openmaic-page-nav button{font:inherit;padding:7px 12px;min-height:38px;cursor:pointer;border:1px solid #ccd7e6;border-radius:6px;background:white;color:inherit}.openmaic-page-nav button:focus-visible{outline:3px solid #7b6ccc;outline-offset:2px}.openmaic-page-nav button:disabled{opacity:.5;cursor:default}.openmaic-page-nav span{font-size:13px;white-space:nowrap}
 .classroom-controlbar .openmaic-page-nav{gap:5px;margin:0;padding:0;border:0;background:transparent;min-width:0}

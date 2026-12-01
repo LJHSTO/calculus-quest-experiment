@@ -4,11 +4,18 @@
 
   const PARENT = window.parent;
   const studySupport = window.location?.search && new URLSearchParams(window.location.search).get("cqStudySupport") === "agent";
+  const originalCore = new URLSearchParams(window.location.search).has('cqCoreScene');
+  if(originalCore){
+    const layout=document.createElement('style');
+    layout.textContent='html body[data-activity-type="game"] .r8-guidance:not(.r9-native),html body[data-activity-type="game"] #cq-record{display:none!important}@media(min-width:1250px){html body[data-activity-type="game"] #game-container{max-width:min(1320px,100%)!important}}';
+    document.head.append(layout);
+  }
   if (studySupport) {
     // The host reveals the iframe after load. Suppress the native controls
     // during initial layout as well as when an earlier activity is restored.
     const style = document.createElement("style");
     style.textContent = '.r10-explanation,button[onclick*="showHint("],#hint-box,#prediction-hint,#hint-container,#hint-display{display:none!important}';
+    if(originalCore)style.textContent += 'button[onclick*="resetGame("],#reset-btn,#resetBtn,.controls:has(>button[onclick*="showHint("]):not(:has(>button:not([onclick*="showHint("]):not([onclick*="resetGame("]))),.cq-correct-verdict{display:none!important}';
     document.head.append(style);
     const useStudyHelp = () => {
       // Keep the details element in its original slot for old progress fields.
@@ -16,22 +23,17 @@
         example.replaceChildren();
         example.hidden = true;
       }
-      for (const localHint of document.querySelectorAll('button[onclick*="showHint("]')) {
-        const ask = document.createElement("button");
-        ask.type = "button";
-        ask.className = localHint.className;
-        ask.textContent = "向知点提问";
-        ask.addEventListener("click", event => {
-          if (event.isTrusted) post("cq:open-courseware-assistant");
-        });
-        localHint.replaceWith(ask);
-      }
+      // The movable 知点 companion is the single, consistently placed help
+      // entry. A second button inside each export competes with that entry
+      // and can be mistaken for part of the required interaction.
+      for (const localHint of document.querySelectorAll('button[onclick*="showHint("]')) localHint.hidden = true;
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", useStudyHelp, {once:true});
     else useStudyHelp();
   }
   let progressChannel = '';
   let pendingProgress = null;
+  let pendingTaskFocus = false;
   function progressFields() {
     return [...document.querySelectorAll('input:not([type=password]):not([type=file]),textarea,select,details')].slice(0,100);
   }
@@ -67,7 +69,7 @@
       const reveal=document.getElementById('rv');
       if(reveal&&document.querySelector('#stage .steps'))for(let i=document.querySelectorAll('.step.on').length;i<Math.min(3,Number(saved.revealed)||0);i++)reveal.click();
       pendingProgress=null;
-    } finally {requestAnimationFrame(()=>{window.__cqRestoringProgress=false;});}
+    } finally {requestAnimationFrame(()=>{window.__cqRestoringProgress=false;post('cq:progress-restored',{channel:progressChannel});if(pendingTaskFocus){pendingTaskFocus=false;focusNativeTask();}});}
   }
   document.addEventListener('DOMContentLoaded',()=>restoreProgress(pendingProgress));
   window.addEventListener('cq:progress-ready',()=>restoreProgress(pendingProgress));
@@ -1390,6 +1392,17 @@
     if (target) reportInteraction("interactive_submit", target);
   }
 
+  function focusNativeTask(extension=false) {
+    if(pendingProgress||window.__cqRestoringProgress){pendingTaskFocus=true;return;}
+    const visible=n=>Boolean(n?.getClientRects().length&&!n.closest('[hidden]')&&getComputedStyle(n).visibility!=='hidden'&&!n.disabled);
+    if(extension&&document.querySelector('#placement-options'))document.querySelector('#placement-options').open=true;
+    // Prioritize the live exercise phase, not an earlier hidden step. The
+    // native state remains untouched; this message is navigation only.
+    const preferred=extension?['#placement-options button','.func-btn:not(.active)','.preset-btn:not(.active)']
+      :['#conclusion-section #options-container button','#input-section #out-a','#input-controls input','#explanation button','#repair-jump.active input','#repair-hole.active input','#height-task input','#prediction-panel input','#core-side-judgment','#mainBtn','#main-btn','.screen.active .r7-continue','.screen.active input','.screen.active button'];
+    const target=preferred.map(selector=>[...document.querySelectorAll(selector)].find(visible)).find(Boolean);
+    if(target){target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true});}
+  }
   window.addEventListener("message", (event) => {
     if (event.source === PARENT && event.data?.type === 'cq:note-drop-mode') {
       noteDropChannel = typeof event.data.channel === 'string' ? event.data.channel.slice(0, 100) : '';
@@ -1398,6 +1411,10 @@
     }
     if (event.source !== PARENT || !event.data || typeof event.data !== "object") return;
     const type = String(event.data.type || "");
+    if(originalCore&&['cq:focus-core-task','cq:focus-core-extension'].includes(type)){
+      focusNativeTask(type==='cq:focus-core-extension');
+      return;
+    }
     if(type==='cq:progress-config'){
       progressChannel=typeof event.data.channel==='string'?event.data.channel.slice(0,100):'';
       const saved=event.data.saved;
@@ -1453,8 +1470,14 @@
   document.addEventListener('change',saveProgress,true);
   document.addEventListener('toggle',saveProgress,true);
   document.addEventListener('click',()=>setTimeout(saveProgress,0),true);
+  document.addEventListener('click',saveProgress);
+  document.addEventListener('submit',saveProgress);
   for(const type of ['pointerup','mouseup','touchend'])document.addEventListener(type,()=>setTimeout(saveProgress,0),true);
   window.addEventListener('blur',()=>setTimeout(saveProgress,0));
+  window.addEventListener('openmaic:learning-evidence',event=>{
+    if(originalCore&&['challenge_result','attempt_submitted','observable_evidence_captured'].includes(event.detail?.event_type)
+      &&event.detail?.counts_as_student_evidence!==false)setTimeout(saveProgress,0);
+  });
   document.addEventListener("click", scheduleCoursewareLayoutRepair, true);
   window.addEventListener("resize", scheduleCoursewareLayoutRepair);
   window.addEventListener("cq:host-layout", scheduleCoursewareLayoutRepair);

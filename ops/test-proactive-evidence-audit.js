@@ -162,7 +162,7 @@ async function main() {
     assert.equal(result.status, 200, JSON.stringify({ response: result.data, server: logs.slice(-3000) })); return id;
   };
   const quiet = (p, recheck = false) => call("/api/learning/assistant/intervention", { chapterId: "V14-C1", unitId: p.point.id,
-    sceneType: p.scene, signal: { kind: "quiet_dwell", dwellSeconds: 180, boundaryRecheck: recheck }, contextRef: { kind: "unit", scope: "lesson" } }, p.token);
+    sceneType: p.scene, signal: { kind: "quiet_dwell", dwellSeconds: recheck?0:180, boundaryRecheck: recheck }, contextRef: { kind: "unit", scope: "lesson" } }, p.token);
   const hint = async p => {
     await formative(p, false);
     const result = await call("/api/learning/assistant/intervention", { chapterId: "V14-C1", unitId: `${p.point.id}-formative`,
@@ -347,8 +347,27 @@ async function main() {
       await event(p, "interactive_submit"); const result = await quiet(p, true);
       assert.ok(result.data.study.observation.d1.facts.sceneFailures > 0);
       assert.equal(result.data.study.observation.d2.recheck.reason, "current_process_struggle_persists");
-      assert.equal(result.data.study.deliveryDecision, "intervene");
-      passed.push("API过程挣扎：无测验缺口的候选在边界仍可达");
+      assert.equal(result.data.study.deliveryDecision, "stay_silent");
+      assert.ok(result.data.study.observation.d2.reasons.includes('need_confirmation_unavailable'), '一次旧式未核验课件失败不足以形成询问');
+      passed.push("API过程挣扎：无测验缺口时重查到达规则层；旧式单次失败不足以自动询问");
+    }
+    for(const kind of ['exploration_reflection','task_difficulty','mastery_enrichment']){
+      const p=await participant();p.scene='core';
+      const model=require('../app/shared/core-learning-task'),task=model.definitions[p.point.id];
+      const prediction=kind==='exploration_reflection'?task.predictions.find(o=>o.id!==task.predictionForCorrect&&o.id!=='uncertain').id:task.predictionForCorrect;
+      const comparison=task.groups.map(group=>{const c=task.conditions.find(c=>c.group===group);return {condition:c.id,values:c.values}});
+      const base={task_version:model.version,task_id:task.id,attempt_id:'api-'+kind,evidence_scope:model.observationScope,parameters:{prediction,comparison}};
+      await event(p,'courseware_exploration_observed',0,base);
+      if(kind!=='exploration_reflection')await event(p,'courseware_challenge_result',0,{...base,evidence_scope:model.attemptScope,parameters:{...base.parameters,verification:kind==='task_difficulty'?task.answers.find(o=>o.id!==task.correct).id:task.correct}});
+      const result=await call('/api/learning/assistant/intervention',{chapterId:'V14-C1',unitId:p.point.id,sceneType:'core',signal:{kind},contextRef:{kind:'unit',scope:'lesson'}},p.token);
+      assert.equal(result.status,200,JSON.stringify(result.data));
+      const cycle=result.data.study.supportCycles.find(c=>c.scope===p.point.id&&c.status==='awaiting_confirmation');
+      assert.ok(cycle,JSON.stringify(result.data.study.observation));
+      assert.equal(cycle.inquiry.purpose,({exploration_reflection:'reflection_opportunity',mastery_enrichment:'enrichment_opportunity',task_difficulty:'difficulty_support'})[kind]);
+      assert.ok(cycle.inquiry.sources.length);
+      const again=await call('/api/learning/assistant/intervention',{chapterId:'V14-C1',unitId:p.point.id,sceneType:'core',signal:{kind},contextRef:{kind:'unit',scope:'lesson'}},p.token);
+      assert.equal(again.status,200);assert.equal(again.data.study.supportCycles.filter(c=>c.scope===p.point.id).length,1);
+      passed.push(`真实本地API ${kind} 根据课件结构证据形成唯一询问`);
     }
     const report = { at: new Date().toISOString(), result: "通过", count: passed.length, tests: passed,
       limitations: ["verified恢复仅做严格pure helper/策略分支测试；现有真实候选缺少独立子技能映射，API明确保持unknown。",

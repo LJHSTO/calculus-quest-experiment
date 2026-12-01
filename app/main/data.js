@@ -229,7 +229,8 @@ function inferredSceneMetadata(chapterId = "", scene = {}, sceneOrder = 0, asses
     difficultyBand: scene.difficultyBand || (sceneOrder >= 13 ? "extension" : sceneOrder >= 11 ? "remedial" : "core")
   };
 }
-const validViews = new Set(["home", "learn", "progress"]);
+const validViews = new Set(document.documentElement.classList.contains("study-learner")
+  ? ["home", "learn"] : ["home", "learn", "progress"]);
 let state = null;
 let currentView = "home";
 let currentChapterId = chapters[0].id;

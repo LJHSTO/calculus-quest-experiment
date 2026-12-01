@@ -128,7 +128,7 @@ async function main(){
    await teacher.getByRole('button',{name:'用一题检查',exact:true}).click();await page.waitForFunction(()=>Boolean(KnowledgeAssistant.designSpaceSnapshot().check));
    assert.equal(await page.locator('#three-arm-review').isEnabled(),false,'实际独立检查时菜单提前禁用回顾');
    const blocked=await page.evaluate(async()=>{const r=await fetch('api/study/review',{headers:{Authorization:`Bearer ${state.authToken}`}});return r.status;});assert.equal(blocked,409,'真正的独立检查期间仍保护作答');
-   await teacher.getByRole('button',{name:'暂不检查',exact:true}).click();await page.waitForFunction(()=>!KnowledgeAssistant.designSpaceSnapshot().check);
+   await teacher.getByRole('button',{name:'结束本轮帮助',exact:true}).click();await page.waitForFunction(()=>!KnowledgeAssistant.designSpaceSnapshot().check);
    const recovered=await page.evaluate(async()=>{const r=await fetch('api/study/review',{headers:{Authorization:`Bearer ${state.authToken}`}});return r.status;});assert.equal(recovered,200,'跳过检查后立即恢复回顾，不残留测量锁');
    assert.equal(await page.locator('#three-arm-review').isEnabled(),true,'独立检查结束后菜单恢复');
   }

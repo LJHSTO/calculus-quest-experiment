@@ -600,31 +600,26 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         let allCorrect = true;
         let hasWrongPoint = false;
+        const wrongIndices = [];
 
         state.points.forEach((p, idx) => {
             const calcVal = parseFloat(document.getElementById(`calc-${idx}`).value);
             const on=document.getElementById(`on-${idx}`);
             const hasChoice=on.classList.contains('active')||on.nextElementSibling.classList.contains('active');
-            const isOnGraph = on.classList.contains('active'); if(!hasChoice) allCorrect=false;
+            const isOnGraph = on.classList.contains('active');
             
-            // Check calculation
-            if (calcVal !== p.expectedY) {
+            const calcWrong = calcVal !== p.expectedY;
+            const membershipWrong = !hasChoice || isOnGraph !== p.correct;
+            if (calcWrong || membershipWrong) {
                 allCorrect = false;
-                showFeedback(`计算错误：${p.ruleText} 代入 x=${p.x} 应该得到 ${p.expectedY}。`, 'error');
-            }
-
-            // Check membership
-            if (isOnGraph !== p.correct) {
-                allCorrect = false;
-                if (p.correct) {
-                    showFeedback(`判断错误：(${p.x}, ${p.expectedY}) 是在图像上的。`, 'error');
-                } else {
-                    showFeedback(`判断错误：(${p.x}, ${p.y}) 不在图像上，因为 ${p.ruleText} 代入 x=${p.x} 得到 ${p.expectedY}，不等于 ${p.y}。`, 'error');
-                }
+                wrongIndices.push(idx + 1);
             }
 
             if (!p.correct) hasWrongPoint = true;
         });
+        if (!allCorrect) {
+            showFeedback(`第 ${wrongIndices.join('、')} 个点的代入结果或图像判断还需核对：把横坐标 x 重新代入当前规则计算，再比较算出的结果与点中的纵坐标是否一致。`, 'error');
+        }
 
         CQ.attempt(allCorrect,"坐标审核",{task:"audit",round:state.currentLevel,values:state.points.flatMap((p,i)=>{const input=document.getElementById(`calc-${i}`),on=document.getElementById(`on-${i}`);return [input.value===""?null:Number(input.value),on.classList.contains("active")?true:on.nextElementSibling.classList.contains("active")?false:null];})});
         if (allCorrect) {

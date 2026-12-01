@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const button=(f,name)=>f.getByRole('button',{name,exact:true});
 async function start(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count())return require('./openmaic-game-steps-r10').start(f,id);
  const names={'GH-01-K01':'开始挑战','GH-01-K02':'开始审核','GH-01-K03':'开始游戏','GH-02-K01':'开始挑战','GH-02-K02':'开始诊断','GH-02-K03':'开始修复'};
  await f.locator('#cq-course-actions').waitFor({state:'visible'});
  await button(f,names[id]).click();
@@ -9,6 +10,7 @@ async function start(f,id){
  assert.equal(await f.locator('#cq-visible-feedback').isVisible(),false,'未操作时不展示提示答案');
 }
 async function wrong(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count())return require('./openmaic-game-steps-r10').wrong(f,id);
  if(id==='GH-01-K01'){
   await f.locator('#input-grid').getByRole('button',{name:'2',exact:true}).click();
   await f.locator('#out-a').fill('5');await f.locator('#out-b').fill('5');await button(f,'比较并提交').click();
@@ -30,6 +32,7 @@ async function wrong(f,id){
  }
 }
 async function finish(f,id){
+ if(id==='GH-02-K03'&&await f.locator('#jump-form').count())return require('./openmaic-game-steps-r10').finish(f,id);
  if(id==='GH-01-K01'){
   for(const [x,a,b]of [[2,5,7],[0,-1,1]]){
    await f.locator('#input-grid').getByRole('button',{name:String(x),exact:true}).click();

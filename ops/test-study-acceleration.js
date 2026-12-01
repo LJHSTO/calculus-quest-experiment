@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('node:fs');
+const vm=require('node:vm');
+const assert=require('node:assert/strict');
+const sandbox={};
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../app/main/agentic-path.js'),'utf8'),sandbox);
+const unit={chapterId:'V14-C1',type:'knowledge',id:'GH-01-K01'};
+sandbox.StudyEntry={arm:'assigned'};
+sandbox.state={submittedQuizzes:['V14-C1-pre']};
+sandbox.ThreeArmStudyUI={run:{allocatedObjectiveScore:5}};
+assert(sandbox.StudyAcceleration.eligible(unit));
+for(const score of [0,1,2,3,4,7,null,undefined,'6'])assert(!sandbox.StudyAcceleration.strongBaseline(score));
+assert(sandbox.StudyAcceleration.strongBaseline(6));
+sandbox.state.submittedQuizzes=[];assert(!sandbox.StudyAcceleration.eligible(unit));
+sandbox.state.submittedQuizzes=['V14-C1-pre'];assert(!sandbox.StudyAcceleration.eligible({...unit,type:'quiz'}));
+console.log('PASS strong aggregate baseline, protected pretest, missing evidence and assessment boundary');

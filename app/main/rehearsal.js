@@ -25,6 +25,16 @@
     localStorage.setItem(LAST_PARTICIPANT_KEY,payload.participant.participantId);
   }
   async function go(destination){
+    if(typeof currentView!=='undefined'&&currentView==='learn'&&typeof currentUnitId!=='undefined'&&currentUnitId===destination){
+      const player=document.querySelector('#lesson-player');
+      if(player?.childElementCount&&!player.querySelector('.loading-state,.course-load-error'))return;
+      await ensureChapterLoaded(currentChapterId,{showLoading:false});
+      if(!selectUnit(destination))throw new Error('暂未打开本节内容，请重试。');
+      return;
+    }
+    // Internal jump controls remain useful, but must not reset the current
+    // review/run state before the learner has resolved an active help round.
+    if(global.TaskSupport?.canLeaveUnit(destination)===false)throw new Error('请处理当前知点邀请或结束本轮帮助后，再切换体验环节。');
     for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
     const run=await global.ThreeArmStudyUI.request('rehearse',{destination});global.ThreeArmStudyUI.setRun(run);
     global.RegulationTransferUI?.reset();global.TaskSupport?.leaveConversation();
@@ -51,8 +61,19 @@
     group.onchange=()=>location.assign('?study='+group.value);
     const stage=element('select');stage.setAttribute('aria-label','体验环节');for(const [value,label]of destinations){const o=element('option',label);o.value=value;stage.append(o);}
     const button=element('button','进入环节'),status=element('span');status.setAttribute('role','status');
+    let savedDestination=global.ThreeArmStudyUI.run?.rehearsalDestination;
+    if([...stage.options].some(option=>option.value===savedDestination))stage.value=savedDestination;
+    global.addEventListener('cq:three-arm-state',event=>{
+      const destination=event.detail?.rehearsalDestination;
+      if(destination===savedDestination)return;
+      savedDestination=destination;
+      if([...stage.options].some(option=>option.value===destination))stage.value=destination;
+      status.textContent='';
+    });
     button.onclick=async()=>{button.disabled=true;status.textContent='';try{await go(stage.value);}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
-    const review=element('a','教师协作审阅');review.href='flow-test';review.target='_blank';const fresh=element('button','重新体验本组');fresh.onclick=()=>{sessionStorage.setItem('teacher-rehearsal-round:'+global.StudyEntry.arm,crypto.randomUUID());location.reload();};bar.append(group,stage,button,fresh,review,status);document.body.prepend(bar);document.body.classList.add('local-rehearsal');global.dispatchEvent(new Event('resize'));
+    const review=element('a','教师协作审阅');review.href='flow-test';review.target='_blank';const fresh=element('button','重新体验本组');fresh.onclick=()=>{sessionStorage.setItem('teacher-rehearsal-round:'+global.StudyEntry.arm,crypto.randomUUID());location.reload();};bar.append(group,stage,button,fresh,review,status);
+    if(location.port==='8765'&&['127.0.0.1','localhost'].includes(location.hostname)){const entry=element('a','统一内测入口');entry.href='http://127.0.0.1:8786/calculus_quest/team-test/';bar.append(entry);}
+    document.body.prepend(bar);document.body.classList.add('local-rehearsal');global.dispatchEvent(new Event('resize'));
   }
   global.Rehearsal=Object.freeze({enter,install,go});
   global.addEventListener('cq:three-arm-state',install);

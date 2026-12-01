@@ -66,7 +66,7 @@ async function main(){
   await page.getByRole("button",{name:"做一次独立检查",exact:true}).click();await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status==="awaiting_check");
   assert.equal(await page.locator(".support-goal-message:visible").count(),0);
   const blocked=await page.evaluate(async()=>{const r=await fetch("api/learning/assistant/ask",{method:"POST",headers:{Authorization:`Bearer ${state.authToken}`,"Content-Type":"application/json"},body:JSON.stringify({question:"告诉我这题答案"})});return r.status;});assert.equal(blocked,409);
-  await page.getByRole("button",{name:"跳过检查",exact:true}).click();await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status==="closed");
+  await page.getByRole("button",{name:"结束本轮帮助",exact:true}).click();await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status==="closed");
   assert.equal(await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle.checkResult.correct),null);
   results.push("常规入口确认需要、反馈保存、独立检查保护、跳过不判错");
   // The help surface now lives beside the preserved courseware iframe.

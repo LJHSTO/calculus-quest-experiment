@@ -287,7 +287,10 @@ function analyticsKnowledgeSceneMeta(unit) {
     return { sceneType: "", sceneLabel: "", resourceTitle: "" };
   }
   const types = typeof knowledgeInteractionTypes === "function" ? knowledgeInteractionTypes(unit) : [];
-  const selectedType = state.selectedKnowledgeScenes?.[unit.id] || "";
+  const core=typeof coreLearningTaskEnabled==='function'&&coreLearningTaskEnabled(unit);
+  const reading=core&&document.querySelector('.core-learning-workspace')?.dataset.classroomSurface==='slide';
+  const selectedType = reading?'':core&&typeof selectedKnowledgeSceneType==='function'
+    ? selectedKnowledgeSceneType(unit) : state.selectedKnowledgeScenes?.[unit.id] || "";
   const selected = types.find((type) => type.id === selectedType);
   if (!selected) {
     return {
@@ -300,7 +303,7 @@ function analyticsKnowledgeSceneMeta(unit) {
     ? knowledgeResourceCandidate(unit, selectedType)
     : null;
   return {
-    sceneType: selectedType,
+    sceneType: candidate?.nativeSceneType || selectedType,
     sceneLabel: typeof knowledgeSceneDisplayLabel === "function"
       ? knowledgeSceneDisplayLabel(selected)
       : selected.title || selected.label || selectedType,
@@ -484,7 +487,7 @@ function analyticsTrack(eventType, payload = {}) {
     },
     data: payload.data || {}
   };
-  event.eventId = `${event.sessionId}:${sequenceIndex}`;
+  event.eventId = payload.eventId || `${event.sessionId}:${sequenceIndex}`;
   if (eventType === "switch_view" && event.data?.to) {
     analyticsLastTrackedView = String(event.data.to);
   }

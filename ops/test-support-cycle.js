@@ -29,9 +29,12 @@ async function main(){
  const timeout=await goals.generateSupport({scope:'GH-01-K01',need:input,plan:goals.selectPlan(input,defaults)},{live:true,complete:async()=>{throw Object.assign(new Error('synthetic'),{name:'TimeoutError'});}});
  assert.equal(timeout.audit.failure,'timeout');
  assert.equal(timeout.audit.attempts.length,1,'模型超时后不立即重试，避免挤占课堂队列');
+ const connection=await goals.generateSupport({scope:'GH-01-K01',need:input,plan:goals.selectPlan(input,defaults)},{live:true,complete:async()=>{throw Object.assign(new TypeError('fixture connection failure'),{transport:{attempts:2,connectionRetryCode:'UND_ERR_CONNECT_TIMEOUT',networkFailureCode:'UND_ERR_CONNECT_TIMEOUT'}});}});
+ assert.equal(connection.audit.attempts.length,1,'连接重试耗尽后，支架层不重复网络请求');
+ assert.equal(connection.audit.transport.attempts,2);
  let providerAttempts=0;
  const recovered=await goals.generateSupport({scope:'GH-01-K01',need:input,plan:goals.selectPlan(input,defaults)},{live:true,complete:async()=>{
-   if(providerAttempts++===0)throw new TypeError('synthetic connection failure');
+   if(providerAttempts++===0)throw Object.assign(new Error('synthetic upstream response'),{code:'MODEL_HTTP_ERROR',status:503});
    return {provider:'synthetic',text:JSON.stringify({message:'先区分输入与输出，再说明它们之间使用了什么规则。',nextStep:'你可以先试一小步。'})};
  }});
  assert.equal(recovered.audit.fallback,false);assert.deepEqual(recovered.audit.attempts.map(a=>a.outcome),['provider_error','received']);

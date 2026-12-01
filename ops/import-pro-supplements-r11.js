@@ -23,8 +23,7 @@ for (const [index, scene] of scenes.entries()) {
   // The fallback must say the same thing as this page's narration, even if its HTML cannot load.
   page.canvas.elements = [
     { id: id+'-title', type:'text', left:40, top:30, width:920, height:65, rotate:0, content:'<p style="font-size:27px;color:#1e3a8a;font-weight:700">'+escape(scene.title)+'</p>', defaultFontName:'Microsoft YaHei' },
-    ...actions.map((a,i)=>({ id:id+'-step-'+i, type:'text', left:55, top:115+i*125, width:890, height:115, rotate:0, content:'<p style="font-size:20px;line-height:1.5;color:#334155">'+escape(a.text)+'</p>', defaultFontName:'Microsoft YaHei' })),
-    { id:id+'-fallback', type:'text', left:55, top:515, width:890, height:30, rotate:0, content:'<p style="font-size:14px;color:#64748b">交互页暂时未能加载，先阅读同页讲解；切回上一页后可重新进入。</p>', defaultFontName:'Microsoft YaHei' }
+    ...actions.map((a,i)=>({ id:id+'-step-'+i, type:'text', left:55, top:115+i*125, width:890, height:115, rotate:0, content:'<p style="font-size:20px;line-height:1.5;color:#334155">'+escape(a.text)+'</p>', defaultFontName:'Microsoft YaHei' }))
   ];
   for (const action of actions) {
     assert(/^audio\/audio-\d+\.mp3$/.test(action.audioRef), '媒体路径无效');

@@ -140,4 +140,3 @@ def question(d,q,seen_context=None):
  if q.get('dimensions'):
   table(d,[['设置','当前情况','可讨论选项']]+[[x['label'],next(o[1] for o in x['options'] if o[0]==q['currentSettings'][x['id']]),' / '.join(o[1] for o in x['options'])] for x in q['dimensions']],[1.1,2.5,3.4]);p(d,'补充：哪些具体情况支持你的安排？下一次观察什么，出现什么情况时重新考虑？若选择调整，最多选一至两项。')
  rubric(d,q.get('rubric'))
-

@@ -893,10 +893,6 @@ body.is-resource-local-fullscreen { overflow: hidden; }
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   background: var(--paper);
@@ -7508,3 +7504,6 @@ body.knowledge-outcomes-open .learning-action-dock {
   height: 18px;
   flex: 0 0 18px;
 }
+
+.study-learner .review-only,
+.study-learner #announcement-banner { display: none !important; }

@@ -216,7 +216,7 @@ const reorderedQuizAttempt = buildQuizAttemptSummary({
   ]
 });
 assert.equal(reorderedQuizAttempt.incorrectItems[0].questionId, "visible-first");
-assert.equal(reorderedQuizAttempt.incorrectItems[0].studentResponse, "C. 页面选项 C");
+assert.equal(reorderedQuizAttempt.incorrectItems[0].studentResponse, "页面选项 C");
 
 const resolved = resolveAssistantContext({
   index,
@@ -343,8 +343,8 @@ quizContext.quizAttempt = buildQuizAttemptSummary({
 quizContext.quizSubmitted = true;
 assert.equal(quizContext.quizAttempt.incorrect, 1);
 assert.equal(quizContext.quizAttempt.pendingReview, 1);
-assert.match(quizContext.quizAttempt.incorrectItems[0].studentResponse, /A\./);
-assert.match(quizContext.quizAttempt.incorrectItems[0].correctAnswer, /B\./);
+assert.equal(quizContext.quizAttempt.incorrectItems[0].studentResponse, '完全没有关系');
+assert.equal(quizContext.quizAttempt.incorrectItems[0].correctAnswer, '逐步逼近瞬时速度');
 assert.doesNotMatch(
   JSON.stringify(quizContext.quizAttempt.pendingItems),
   /correctAnswer/,

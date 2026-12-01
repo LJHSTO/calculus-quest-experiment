@@ -16,6 +16,8 @@
   let toolsCollapsed = true;
   let lectureCollapsed = false;
   let compactLecturePrepared = false;
+  let mobileCourseViewport = null;
+  let layoutWasCompact = compactWorkspace();
   let focusRestore = null;
   let coachKey = "";
   let coachVisible = false;
@@ -289,8 +291,26 @@
   $('.classroom-footer').append(noticeStatus,supportNotice);
   let pendingSnapshot = null;
   let announcedHelp="";
+  let collapsedHelpId="";
+  let activeHelpId="";
   let fullscreenSupportNotice=null;
-  function updateSupportLocator() {
+  let noticePointerHeld=false,noticeReleaseTimer=0;
+  let supportLayoutDeferred=false;
+  supportNotice.addEventListener('pointerdown',()=>{noticePointerHeld=true;clearTimeout(noticeReleaseTimer);});
+  for(const ev of ['pointerup','pointercancel'])global.addEventListener(ev,()=>{
+    if(!noticePointerHeld)return;
+    noticePointerHeld=false;clearTimeout(noticeReleaseTimer);
+    noticeReleaseTimer=setTimeout(updateSupportLocator,20);
+  },true);
+  function holdSupportLayout(next=pendingSnapshot) {
+    // Independent/closed contexts must immediately remove or lock help, even
+    // if an old course control is still pressed. Ordinary help layout can wait.
+    return Boolean(next?.signedIn&&next.active&&!next.locked&&!next.check&&next.supportCycle?.status!=='awaiting_check'
+      &&(next.unitType==='knowledge'||next.unitType==='quiz'&&next.quizSubmitted)
+      &&global.TaskSupport?.layoutInteractionHeld);
+  }
+  function updateSupportLocator(force=false) {
+    if(force!==true&&holdSupportLayout()){supportLayoutDeferred=true;return;}
     const visible=[...document.querySelectorAll('.task-support-panel,.learning-support-surface,.support-inquiry,.knowledge-proactive-inline-offer,.knowledge-proactive-verification')].some(node=>{
       if(node.closest('[hidden],[inert],[aria-hidden="true"],details:not([open])'))return false;
       if(node.checkVisibility&&!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))return false;
@@ -302,17 +322,36 @@
       const height=Math.max(0,Math.min(innerHeight,rect.bottom)-Math.max(0,rect.top));
       return width*height/(rect.width*rect.height)>=.5;
     });
-    supportNotice.hidden=!supportNotice.textContent||visible;
+    const nextHidden=!supportNotice.textContent||visible;
+    if(!noticePointerHeld||!nextHidden||!supportNotice.textContent)supportNotice.hidden=nextHidden;
     if(visible&&fullscreenSupportNotice)fullscreenSupportNotice.remove();
   }
   function syncSupportNotice(next=global.KnowledgeAssistant?.designSpaceSnapshot?.()) {
+    const previous=pendingSnapshot;
     pendingSnapshot=next;
-    const eligible=next?.signedIn&&next.active&&!next.locked&&(next.unitType==='knowledge'||next.unitType==='quiz'&&next.quizSubmitted)&&next.taskReady!==false;
+    shell.dataset.assistantLocked=String(next?.locked===true);
+    const sameTask=previous&&next&&previous.ownerKey===next.ownerKey&&previous.runId===next.runId
+      &&(previous.learningGeneration??previous.generation)===(next.learningGeneration??next.generation)
+      &&previous.unitId===next.unitId&&previous.sceneType===next.sceneType&&previous.learningSurface===next.learningSurface;
+    // Inserting a footer locator or folding a chat rail also changes the
+    // course-control position. Wait for the same gesture guard as the panel.
+    if(sameTask&&holdSupportLayout(next)){supportLayoutDeferred=true;return;}
+    supportLayoutDeferred=false;
+    const eligible=next?.signedIn&&next.active&&!next.locked&&(next.unitType==='knowledge'||next.unitType==='quiz'&&next.quizSubmitted)&&(next.taskReady!==false||next.surfaceReady);
     const cycle=next?.supportCycle;
     // Research probes have their own compact entry and dialog.
     const checking=eligible&&(next.check||cycle?.status==='awaiting_check');
     const inquiry=eligible&&cycle?.status==='awaiting_confirmation'&&!global.SupportCycleUI?.deferInquiry(cycle);
     const support=eligible&&!checking&&(next.offer||next.prompt||['offered','engaged'].includes(cycle?.status));
+    const inlineHelp=eligible&&next.view.placement==='inline'&&(checking||inquiry||support||next.returnScene||global.TaskSupport?.hasConversation(next));
+    const sidebarHelp=eligible&&next.view.placement==='sidebar'&&(checking||inquiry||support||next.returnScene||next.feedback||next.muted||global.SupportCycleUI?.active(cycle)||global.SupportCycleUI?.manualOpen(next)||global.TaskSupport?.hasConversation(next));
+    // With the floating locator, a blank tools rail consumes valuable task
+    // space. Inline ownership always closes it; an explicit manual chat or
+    // the independent sidebar placement is the only reason to show chat here.
+    if(inlineHelp||next?.locked||eligible&&tab==='chat'&&!next.assistantOpen&&!sidebarHelp){
+      if(!toolsCollapsed)setToolsCollapsed(true,false,false);
+      if(compactWorkspace()&&shell.dataset.workspacePane==='assistant')setMobilePane('course');
+    }
     const label=checking?'继续独立检查':inquiry?'知点想帮你':support?'查看知点的帮助':'';
     if(supportNotice.textContent!==label){supportNotice.textContent=label;noticeStatus.textContent=label;}
     const full=document.fullscreenElement||document.querySelector('.is-local-fullscreen-target');
@@ -322,17 +361,21 @@
       fullscreenSupportNotice.textContent=label;fullscreenSupportNotice.hidden=false;
     }else if(fullscreenSupportNotice){fullscreenSupportNotice.remove();}
     const helpId=label&&`${next.unitId}:${checking?'check:'+ (next.check?.id||cycle?.check?.id):cycle?.id||next.offer?.id||next.prompt?.id}`;
+    activeHelpId=helpId||(sidebarHelp?`${next.unitId}:sidebar`:'');
     if(helpId&&helpId!==announcedHelp&&!global.SupportCycleUI?.interactionBusy){
       announcedHelp=helpId;
+      collapsedHelpId="";
       if(next.view.placement==='sidebar'&&!compactWorkspace()){setToolsCollapsed(false,false,false);selectTab('chat');}
-    }
+    }else if(!activeHelpId){collapsedHelpId="";}
     // Do not briefly insert the footer notice before measuring the visible help.
     // That relayout can cover the pressed send button before pointerup.
-    updateSupportLocator();
+    updateSupportLocator(true);
     updateToolsIndicator();
   }
+  global.addEventListener('cq:support-layout-settled',()=>{if(supportLayoutDeferred)syncSupportNotice(pendingSnapshot);else updateSupportLocator();});
   supportNotice.addEventListener('click',async()=>{
     const s=pendingSnapshot;if(!s||s.locked)return;
+    collapsedHelpId="";
     setCoachVisible(false);
     if(s.view.placement==='inline'){
       if(compactWorkspace())setMobilePane('course');
@@ -372,7 +415,10 @@
       try { localStorage.setItem("classroomToolsCollapsed", toolsCollapsed ? "1" : "0"); } catch {}
     }
     global.dispatchEvent(new CustomEvent("cq:learning-layout-change"));
-    if (focus) button.focus({ preventScroll: true });
+    if (focus) {
+      const companion=$('#zhidi-floating-companion');
+      (companion&&!companion.hidden&&companion.getClientRects().length?companion:button).focus({ preventScroll: true });
+    }
   }
 
   function setLectureCollapsed(collapsed) {
@@ -472,6 +518,7 @@
   }
 
   function attemptedKnowledgeActivity(unit) {
+    if(typeof coreLearningTaskEnabled==='function'&&coreLearningTaskEnabled(unit))return global.CoreLearningActivity?.isComplete(unit)===true;
     const readiness = state.analytics?.interactionEvidence?.[unit.id]?.coursewareReadiness;
     const generation = typeof learningSnapshotGeneration === 'number' ? learningSnapshotGeneration : 0;
     return readiness?.version === readinessVersion && readiness.generation === generation
@@ -573,6 +620,7 @@
       rememberLearningUiCursor({lecturePagesSeen:{version,pages:seen.pages}});
     }
     const ready=pages.length<=1||seen.pages.length>=pages.length
+      ||coreLearningTaskEnabled(unit)&&global.CoreLearningActivity?.wasAccelerated(unit)
       ||(state.completed||[]).includes(unit.id);
     return {ready,seen:seen.pages.length,total:pages.length};
   }
@@ -596,13 +644,17 @@
       const next = nextLectureButton();
       return next && !next.disabled
         ? { kind: 'lecture_next', label: '继续本节讲解', disabled: false }
-        : { kind: 'enter_interaction', label: '进入互动探索', disabled: false };
+        : { kind: 'enter_interaction', label: coreLearningTaskEnabled(unit)?'开始核心互动':'进入互动探索', disabled: false };
     }
     const sceneType = typeof selectedKnowledgeSceneType === 'function' ? selectedKnowledgeSceneType(unit) : '';
     if (!sceneType) return { kind: 'choose_interaction', label: '选择一个互动场景', disabled: false };
     const finishedBefore = (state.completed || []).includes(unit.id) && submitted;
     if (!finishedBefore && !attemptedKnowledgeActivity(unit)) {
-      return { kind: 'attempt_interaction', label: '请先完成一次互动操作', disabled: true };
+      if(coreLearningTaskEnabled(unit)&&sceneType!=='core')return {kind:'return_core',label:'返回核心互动',disabled:false};
+      return { kind: 'attempt_interaction', label: coreLearningTaskEnabled(unit)?'先完成本节互动任务':'请先完成一次互动操作', disabled: true };
+    }
+    if(!finishedBefore&&coreLearningTaskEnabled(unit)&&global.CoreLearningActivity?.canContinue(unit)===false){
+      return {kind:'settle_core_help',label:'正在整理本次互动记录…',disabled:true};
     }
     const next = hasCommonTableTask(unit) ? '进入本节检测 · 先读数表' : '完成学习，进入检测';
     return { kind: 'complete', label: finishedBefore ? '继续下一节' : next, disabled: false };
@@ -613,6 +665,7 @@
     if (!action || action.kind === 'complete') return false;
     if (action.kind === 'independent_check') resumeIndependentCheck();
     if (action.kind === 'lecture_next') nextLectureButton()?.click();
+    if (action.kind === 'return_core') openCore();
     if (['enter_interaction', 'choose_interaction'].includes(action.kind)) {
       setCanvasMode('interactive');
       const target = $('.multi-scene-scene-panel:not([hidden]) [data-knowledge-scene]')
@@ -626,11 +679,33 @@
     return true;
   }
 
+  function showCoreOrAlternate(type){
+    const unit=typeof getUnit==='function'?getUnit():null;
+    if(!coreLearningTaskEnabled(unit)||independentCheckActive())return false;
+    if(type===global.CoreLearningTask.originalScenes?.[unit.id]?.sceneType&&!global.CoreLearningActivity?.usingLegacy?.(unit))type='core';
+    if((selectedKnowledgeSceneType(unit)!==type||canvasMode!=='interactive')&&global.TaskSupport?.canSwitchScene?.(effectiveKnowledgeSceneType(unit,type))===false)return false;
+    if(type!=='core'&&!global.CoreLearningActivity?.authorizeAlternate(unit,type))return false;
+    const current=selectedKnowledgeSceneType(unit);
+    if(current!==type&&setKnowledgeSceneType(unit.id,type))renderAll();
+    if(compactWorkspace())setMobilePane('course');
+    setCanvasMode('interactive');
+    return selectedKnowledgeSceneType(unit)===type&&canvasMode==='interactive';
+  }
+
+  function openCore(){return showCoreOrAlternate('core');}
+  function openCoreExtension(origin = null){
+    const unit=typeof getUnit==='function'?getUnit():null;
+    if(!global.CoreLearningActivity?.result(unit)?.correct)return false;
+    return openCore()&&global.CoreLearningActivity.openExtension(unit, origin);
+  }
+
   function syncKnowledgePrimaryAction() {
     const lecture=lectureReadiness();
+    const unit = typeof getUnit === 'function' ? getUnit() : null;
+    const skip=$('[data-core-lecture-acceleration]');
+    if(skip)skip.hidden=!coreLearningTaskEnabled(unit)||lecture.ready||canvasMode!=='slide'||!global.StudyAcceleration?.eligible(unit)||Boolean(global.OperationGuide?.active);
     const interactionTab=$('[data-workspace-canvas="interactive"]');
     if(interactionTab){interactionTab.setAttribute('aria-disabled',String(!lecture.ready));interactionTab.title=lecture.ready?'进入互动探索':`先阅读讲解页（已查看 ${lecture.seen}/${lecture.total} 页），再进入互动探索。`;}
-    const unit = typeof getUnit === 'function' ? getUnit() : null;
     const action = knowledgePrimaryAction(unit);
     const key = JSON.stringify([unit?.id, action]);
     if (key === primaryActionKey) return;
@@ -680,7 +755,12 @@
       if (interactive) { interactive.style.height = ""; interactive.style.maxWidth = ""; }
       return;
     }
-    if (interactive?.clientHeight > 0) {
+    if(interactive?.closest('[data-original-core-task]')){
+      // The native task claims the available stage through flex layout. An
+      // explicit height based on the whole pane can exceed the task's own
+      // scrollport, especially when the help card is present.
+      interactive.style.removeProperty('height');interactive.style.removeProperty('max-width');
+    }else if (interactive?.clientHeight > 0) {
       const pane = interactive.closest(".multi-scene-scene-panel");
       if (pane?.clientHeight > 0) {
         const style = getComputedStyle(pane);
@@ -766,13 +846,18 @@
       kind: "viewport", scope: canvasMode === "slide" ? "slide" : "interactive",
       label: `${unit.label} · ${canvasMode === "slide" ? "讲解" : "互动探索"}`,
       excerpt: canvasMode === "slide" ? $(".slide-stage")?.innerText?.trim().slice(0, 1200) || unit.label : unit.label,
-      sceneType: canvasMode === "interactive" ? selectedKnowledgeSceneType(unit) : "",
+      sceneType: canvasMode === "interactive" ? effectiveKnowledgeSceneType(unit) : "",
       confidence: "low", coarse: true
     };
     global.KnowledgeAssistant.useContext(ref, "classroom-toolbar");
   }
 
   function setMobilePane(pane) {
+    const previous=shell.dataset.workspacePane;
+    const unit=typeof getUnit==='function'?getUnit():null;
+    if(compactWorkspace()&&previous==='course'&&pane!=='course'){
+      mobileCourseViewport={unitId:unit?.id,windowY:global.scrollY,stageY:$('.core-learning-activity')?.scrollTop||0};
+    }
     shell.dataset.workspacePane = pane;
     if (pane === "path" && typeof setLessonRailCollapsed === "function") {
       setLessonRailCollapsed(false, { persist: false, focusCurrent: false });
@@ -782,6 +867,14 @@
     });
     global.dispatchEvent(new CustomEvent("cq:learning-layout-change"));
     global.KnowledgeAssistant?.sync?.();
+    if(previous!==pane&&compactWorkspace())requestAnimationFrame(()=>{
+      if(shell.dataset.workspacePane!==pane)return;
+      if(pane==='assistant')global.scrollTo({top:0,behavior:'instant'});
+      else if(pane==='course'&&mobileCourseViewport?.unitId===getUnit()?.id){
+        global.scrollTo({top:mobileCourseViewport.windowY,behavior:'instant'});
+        const stage=$('.core-learning-activity');if(stage)stage.scrollTop=mobileCourseViewport.stageY;
+      }
+    });
   }
 
   function selectTab(next, focus = false) {
@@ -899,7 +992,10 @@
   }
 
   function setCanvasMode(mode) {
-    if(mode==='interactive'&&!lectureReadiness().ready){
+    const unit=typeof getUnit==='function'?getUnit():null;
+    if(mode!==canvasMode&&global.TaskSupport?.canSwitchScene?.(mode==='slide'?'slide':effectiveKnowledgeSceneType(unit))===false)return false;
+    const permittedAlternate=coreLearningTaskEnabled(unit)&&selectedKnowledgeSceneType(unit)!=='core'&&global.CoreLearningActivity?.alternateAllowed(unit,selectedKnowledgeSceneType(unit));
+    if(mode==='interactive'&&!lectureReadiness().ready&&!permittedAlternate){
       const tab=$('[data-workspace-canvas="interactive"]');
       let note=$('#lecture-order-note');
       if(!note){note=document.createElement('p');note.id='lecture-order-note';note.className='workspace-lecture-order-note';note.setAttribute('role','status');$('.workspace-header-controls')?.append(note);}
@@ -910,6 +1006,10 @@
     if (mode !== canvasMode && typeof pauseNarrationQueue === "function") pauseNarrationQueue();
     canvasMode = mode;
     shell.dataset.classroomSurface = mode;
+    if(mode==='interactive'&&coreLearningTaskEnabled(unit)&&selectedKnowledgeSceneType(unit)==='core'
+      &&state.selectedKnowledgeScenes?.[unit.id]!=='core'){
+      setKnowledgeSceneType(unit.id,'core');
+    }
     const slide = $(".multi-scene-slide-panel");
     const interactive = $(".multi-scene-scene-panel");
     if (!slide || !interactive) return;
@@ -938,12 +1038,35 @@
     syncKnowledgePrimaryAction();
     if(typeof rememberLearningUiCursor==='function')rememberLearningUiCursor({surface:mode,sceneType:mode==='interactive'?selectedKnowledgeSceneType(getUnit()):''});
     if (changed && typeof saveState === 'function') saveState();
+    return true;
+  }
+
+  function syncReviewerSceneMenu(unit=typeof getUnit==='function'?getUnit():null){
+    const toolbar=document.querySelector('#rehearsal-toolbar');if(!toolbar)return;
+    let menu=toolbar.querySelector('.core-reviewer-scenes');
+    const enabled=Boolean(global.LOCAL_REVIEW&&coreLearningTaskEnabled(unit));
+    if(!enabled){menu?.remove();return;}
+    if(menu?.dataset.pointId===unit.id)return;
+    menu?.remove();menu=document.createElement('select');menu.className='core-reviewer-scenes';menu.dataset.pointId=unit.id;
+    menu.setAttribute('aria-label','教师体验其他课件');menu.title='教师体验用的其他互动资源';
+    const option=document.createElement('option');option.value='';option.textContent='其他课件';menu.append(option);
+    const primary=global.CoreLearningTask?.originalScenes?.[unit.id]?.sceneType;
+    for(const type of knowledgeInteractionTypes(unit)){
+      if(type.id==='core'||type.id===primary||!knowledgeResourceCandidate(unit,type.id))continue;
+      const choice=document.createElement('option');choice.value=type.id;choice.textContent=knowledgeSceneDisplayLabel(type);menu.append(choice);
+    }
+    menu.addEventListener('change',()=>{const value=menu.value;menu.value='';if(value&&getUnit()?.id===unit.id)showCoreOrAlternate(value);});
+    toolbar.append(menu);
   }
 
   function sync() {
     // Bootstrap can render cached units before auth/snapshot hydration has completed.
     if (state.authToken && typeof learningSnapshotReady !== 'undefined' && !learningSnapshotReady) return;
     const unit = typeof getUnit === "function" ? getUnit() : null;
+    if(unit?.type==='quiz'&&!(state.submittedQuizzes||[]).includes(unit.id)){
+      shell.dataset.assistantLocked='true';
+      if(!toolsCollapsed)setToolsCollapsed(true,false,false);
+    }
     let scene = unit?.type === "knowledge" ? selectedKnowledgeSceneType(unit) : "";
     const owner = `${state.participant?.participantId || ''}:${typeof learningSnapshotGeneration === 'undefined' ? '' : learningSnapshotGeneration}`;
     const resetPanels = unit?.id !== lastUnitId || owner !== lastSurfaceOwner;
@@ -975,7 +1098,7 @@
       tabs.className = "workspace-canvas-tabs";
       tabs.setAttribute("role", "tablist");
       tabs.setAttribute("aria-label", "课件内容");
-      [["slide", "讲解"], ["interactive", "互动探索"]].forEach(([mode, label]) => {
+      [["slide", "讲解"], ["interactive", coreLearningTaskEnabled(unit)?"核心互动":"互动探索"]].forEach(([mode, label]) => {
         const button = textElement("button", label);
         button.type = "button";
         button.id = `workspace-canvas-tab-${mode}`;
@@ -994,6 +1117,11 @@
       toolbar.className = "workspace-canvas-toolbar";
       const headerControls=document.createElement('div');headerControls.className='workspace-header-controls';
       headerControls.append(tabs);titleBar?.querySelector('.player-actions')?.before(headerControls);
+      if(coreLearningTaskEnabled(unit)){
+        const skip=textElement('button','我已熟悉 · 直接做互动','core-lecture-skip');
+        skip.type='button';skip.dataset.coreLectureAcceleration='true';skip.hidden=true;
+        headerControls.append(skip);
+      }
       const readingButton=textElement('button','查看课件整页','workspace-reading-toggle');
       readingButton.type='button';readingButton.setAttribute('aria-pressed','false');
       readingButton.addEventListener('click',()=>{
@@ -1027,9 +1155,15 @@
     $("#workspace-progress-label").textContent = `${done} / ${units.length} 个学习单元已完成`;
     renderTools();
     syncPlayback();
+    syncReviewerSceneMenu(unit);
   }
 
   shell.addEventListener("click", (event) => {
+    if(event.target.closest('[data-core-lecture-acceleration]')){
+      const unit=getUnit();
+      if(coreLearningTaskEnabled(unit)&&global.CoreLearningActivity?.accelerate(unit))openCore();
+      return;
+    }
     if (event.target.closest("#workspace-coach-toggle")) {
       if(typeof getUnit==='function'&&global.LearnerSetup?.afterPretest(getUnit())){global.LearnerSetup.continueAfterPretest();return;}
       coachDismissedUnit = coachVisible && typeof currentUnitId === "string" ? currentUnitId : "";
@@ -1037,6 +1171,7 @@
     }
     if (event.target.closest("#workspace-tools-toggle")) {
       const nextCollapsed = !toolsCollapsed;
+      collapsedHelpId = nextCollapsed ? activeHelpId : "";
       setToolsCollapsed(nextCollapsed, true);
       const snapshot = global.KnowledgeAssistant?.workspaceSnapshot?.();
       if (nextCollapsed && $("#knowledge-assistant-root").classList.contains("is-open")) {
@@ -1082,8 +1217,8 @@
     if (tool) selectTab(tool.dataset.workspaceTab);
     const pane = event.target.closest("button[data-workspace-pane]");
     if (pane) {
-      setMobilePane(pane.dataset.workspacePane);
-      if (pane.dataset.workspacePane === 'assistant' && tab === 'chat') global.KnowledgeAssistant?.open?.();
+      if(pane.dataset.workspacePane==='assistant'&&tab==='chat')global.KnowledgeAssistant?.open?.();
+      else setMobilePane(pane.dataset.workspacePane);
     }
     const canvas = event.target.closest("[data-workspace-canvas]");
     if (canvas) setCanvasMode(canvas.dataset.workspaceCanvas);
@@ -1092,7 +1227,7 @@
   shell.addEventListener("keydown", (event) => {
     const list = event.target.closest(".workspace-tabs, .workspace-canvas-tabs");
     if (!list || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    const buttons = Array.from(list.querySelectorAll('[role="tab"]'));
+    const buttons = Array.from(list.querySelectorAll('[role="tab"]')).filter(button => button.getClientRects().length);
     const index = buttons.indexOf(document.activeElement);
     if (index < 0) return;
     event.preventDefault();
@@ -1103,6 +1238,7 @@
   });
   $("#workspace-note-new").addEventListener("click", () => global.KnowledgeAssistant?.editWorkspaceNote?.());
   global.addEventListener("cq:lesson-rendered", sync);
+  global.addEventListener('cq:three-arm-state',()=>requestAnimationFrame(()=>syncReviewerSceneMenu()));
   global.addEventListener('cq:proactive-state',()=>{
     const unit=typeof getUnit==='function'?getUnit():null;
     const scope=`${state.participant?.participantId||''}:${typeof learningSnapshotGeneration==='undefined'?'':learningSnapshotGeneration}:${global.ThreeArmStudyUI?.run?.id||'ordinary'}:${unit?.id||''}`;
@@ -1115,14 +1251,24 @@
     hideFullscreenHint();
   });
   global.addEventListener("cq:knowledge-assistant-visibility", async (event) => {
-    if (event.detail?.open) {
+    if (event.detail?.open || event.detail?.expandTools) {
+      collapsedHelpId = "";
       setToolsCollapsed(false);
       selectTab("chat");
       if (compactWorkspace()) setMobilePane("assistant");
-    } else if (event.detail?.open === false && !compactWorkspace()) {
+    } else if (event.detail?.collapseTools) {
+      collapsedHelpId = activeHelpId;
+      if (compactWorkspace()) setMobilePane('course');
+      if (!toolsCollapsed) setToolsCollapsed(true, !compactWorkspace(), false);
+    } else if (event.detail?.open === false && compactWorkspace()) {
+      setMobilePane('course');
+    } else if (event.detail?.open === false) {
       const s=global.KnowledgeAssistant?.designSpaceSnapshot?.();
       if(event.detail.preserveSupport || s?.offer || s?.prompt || s?.check || global.SupportCycleUI?.active(s?.supportCycle)){
-        if(s?.view.placement==='sidebar'){setToolsCollapsed(false,false,false);selectTab('chat');}
+        if(s?.view.placement==='sidebar'){
+          if(!activeHelpId||collapsedHelpId!==activeHelpId){setToolsCollapsed(false,false,false);selectTab('chat');}
+        }
+        else if(!toolsCollapsed)setToolsCollapsed(true,false,false);
       }else setToolsCollapsed(true, true);
     }
   });
@@ -1159,7 +1305,17 @@
     cancelAnimationFrame(layoutFrame);
     layoutFrame = requestAnimationFrame(() => {
       const headerHeight = document.querySelector(".app-header")?.getBoundingClientRect().bottom || 64;
-      document.documentElement.style.setProperty("--learning-header-height", `${Math.ceil(headerHeight)}px`);
+      document.documentElement.style.setProperty("--learning-header-height", `${Math.ceil(Math.max(0,headerHeight))}px`);
+      const viewportHeight=global.visualViewport?.height||global.innerHeight;
+      document.documentElement.style.setProperty('--learning-viewport-height',`${Math.round(viewportHeight)}px`);
+      const nowCompact=compactWorkspace();
+      if(nowCompact!==layoutWasCompact){
+        layoutWasCompact=nowCompact;
+        if(nowCompact&&document.querySelector('#learn-view.active')&&!toolsCollapsed&&tab==='chat'&&
+          (document.querySelector('#knowledge-assistant-root.is-open')||$('.learning-support-surface:not([hidden])'))){
+          setMobilePane('assistant');
+        }
+      }
       fitClassroomCanvas();
       syncPlayback();
       syncFocusButton();
@@ -1169,6 +1325,8 @@
   new ResizeObserver(scheduleClassroomLayout).observe($("#lesson-player"));
   const appHeader = document.querySelector(".app-header");
   if (appHeader) new ResizeObserver(scheduleClassroomLayout).observe(appHeader);
+  global.addEventListener('resize',scheduleClassroomLayout);
+  global.visualViewport?.addEventListener('resize',scheduleClassroomLayout);
   new MutationObserver(() => {
     scheduleClassroomLayout();
     syncIndependentNavigationLock();
@@ -1188,6 +1346,7 @@
     syncKnowledgePrimaryAction();
   });
   global.LearningWorkspace = Object.freeze({ sync, syncPlayback, hasCommonTableTask, knowledgePrimaryAction, advanceKnowledge, regulationCourseProtected, resumeRegulationTask,
+    openCore,openCoreExtension,openAlternate: showCoreOrAlternate,refreshCoreTaskGate:syncKnowledgePrimaryAction,
     openGuide,
     showCoach: () => {
       coachDismissedUnit = "";
@@ -1199,7 +1358,17 @@
     },
     showLecture: () => { if (compactWorkspace()) setMobilePane('course'); setCanvasMode("slide"); },
     showInteractive: () => { if (compactWorkspace()) setMobilePane('course'); setCanvasMode("interactive"); },
-    showTask: () => { if (compactWorkspace()) setMobilePane('course'); setCoachVisible(false); } });
+    showTask: ({hideAssistant=false}={}) => {
+      if (compactWorkspace()&&shell.dataset.workspacePane!=='course') setMobilePane('course');
+      if(coachVisible)setCoachVisible(false);
+      if(hideAssistant&&!toolsCollapsed)setToolsCollapsed(true,false,false);
+    },
+    showHelp: () => {
+      if(coachVisible)setCoachVisible(false);
+      if(toolsCollapsed)setToolsCollapsed(false,false,false);
+      if(tab!=='chat')selectTab('chat');
+      if(compactWorkspace()&&shell.dataset.workspacePane!=='assistant')setMobilePane('assistant');
+    } });
   setToolsCollapsed(toolsCollapsed);
   syncCoachSurface();
   sync();
