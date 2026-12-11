@@ -23,7 +23,7 @@ async function main(){
     const r48=require('../lib/assessments/regulation-transfer-r48');
     const r50=require('../lib/assessments/regulation-transfer-r50');
     const r51=require('../lib/assessments/regulation-transfer-r51');
-    const instrument=require('../lib/assessments/regulation-transfer-r53');assert.equal(p.regulationVersion,instrument.version);
+    const instrument=require('../lib/assessments/regulation-transfer-r54');assert.equal(p.regulationVersion,instrument.version);
     const date=new Date().toISOString(),old={...p,id:'synthetic-historic-protocol',fingerprint:'f'.repeat(64),regulationVersion:historical.version};
     const oldR48={...p,id:'synthetic-r48-protocol',fingerprint:'e'.repeat(64),regulationVersion:r48.version};
     const oldR50={...p,id:'synthetic-r50-protocol',fingerprint:'d'.repeat(64),regulationVersion:r50.version};
@@ -50,10 +50,10 @@ async function main(){
         record.rule_evidence.inspections = ['near_right','four'];
       } else if (key === 'main') {
         Object.assign(record.sensor, instrument.normalizeSubmission('sensor', {
-          initialAnswer:'B', initialReason:['left','right'], checkAnswer:'C', reflectionDecision:'B', reflectionReasonChoice:'two_sided_mismatch'
+          initialAnswer:'B', initialReason:['left','right'], checkAnswer:'C', reflectionConclusion:'discontinuous', reflectionDecision:'B', reflectionReasonChoice:'two_sided_mismatch'
         }, { complete:true }));
         Object.assign(record.rule_evidence, instrument.normalizeSubmission('rule_evidence', {
-          initialAnswer:'B', initialReason:['four','five'], checkAnswer:'D', reflectionDecision:'A',
+          initialAnswer:'B', initialReason:['four','five'], checkAnswer:'D', reflectionConclusion:'model_d', reflectionDecision:'A',
           reflectionReasonChoice:'divergence_match', reflectionReasonNote:'补充：用 x = 8 的分叉来选方案。'
         }, { complete:true }));
         Object.assign(record.pause_case, instrument.normalizeSubmission('pause_case', {
@@ -113,7 +113,7 @@ async function main(){
     const regA=look(queueA,'regulation'),regB=look(queueB,'regulation');const ra=await expect('three-arm-rater/packet?case='+regA,a.token),rb=await expect('three-arm-rater/packet?case='+regB,b.token);
     const rs=Object.fromEntries(ra.tasks.map(task=>[task.id,task.criteria.map((_,i)=>task.automaticPoints&&i<2?null:2)]));
     assert.equal(ra.tasks.length,4);assert.equal(ra.tasks.find(t=>t.id==='impasse_case').response.evidenceChoice,'repeated_after_hint');assert(!Object.hasOwn(ra,'automaticEvidence'));assert(!JSON.stringify(ra).includes(ids.main));assert(!JSON.stringify(ra).includes(date));
-    assert.match(ra.tasks.find(t=>t.id==='sensor').update.decisions.find(({value})=>value==='B').label,/核对两侧局部图像再下结论/);
+    assert.match(ra.tasks.find(t=>t.id==='sensor').update.decisions.find(({value})=>value==='B').label,/再看两侧靠近该点时的高度/);
     const ratedSensor=ra.tasks.find(t=>t.id==='sensor');
     assert.match(ratedSensor.task.companion.text,/外侧两段走势都指向高度 6/);
     assert.deepEqual(ratedSensor.response.initialReason,['left','right']);

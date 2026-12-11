@@ -68,7 +68,7 @@
     if(!model?.taskId)return {};
     const rationale=key=>model.instrument.separateRationale?[key+'Choice',key+'Custom',key+'Note']:[key,key+'Choice'];
     const keys=model.task?.kind==='scenario'?['choice','verification','configPlan','evidenceChoice','verificationChoice',...rationale('reason')]
-      :{attempt:['initialAnswer','initialReason','confidence'],support:['helpChoice','actionChoice','decisionReason','actionNote','selfCheckAnswer','selfCheckReason'],check:['checkAnswer','checkReason'],reflect:['reflectionDecision',...rationale('reflectionReason')]}[model.phase]||[];
+      :{attempt:['initialAnswer','initialReason','confidence'],support:['helpChoice','actionChoice','decisionReason','actionNote','selfCheckAnswer','selfCheckReason'],check:['checkAnswer','checkReason'],reflect:['reflectionDecision',...(model.instrument.separateReflectionConclusion?['reflectionConclusion']:[]),...rationale('reflectionReason')]}[model.phase]||[];
     return Object.fromEntries(keys.filter(k=>Object.hasOwn(draft,k)).map(k=>[k,draft[k]]));
   }
   async function persist(){clearTimeout(saveTimer);if(model?.status==='active'&&model.taskId){status.textContent='正在保存…';await post('draft',fields());status.textContent='草稿已保存';}}
@@ -843,7 +843,10 @@
         recap.append(el('strong', '你在第 3 步独立检验的判断：'), el('span', task.previousCheck.label));
         actionPane.append(recap);
       }
-      if (task.aiFollowup) {
+      if (task.conclusions) {
+        choices(actionPane, task.conclusionPrompt, 'reflectionConclusion', task.conclusions);
+        choices(actionPane, '下次遇到类似题，你会怎样用知点？', 'reflectionDecision', task.decisions, 'reg-reflect-decision');
+      } else if (task.aiFollowup) {
         if (!split) actionPane.append(companionCard(task.aiFollowup, 'reg-ai-followup'));
         choices(actionPane, split ? '选择结论和下次回应知点的做法' : '选择结论和下次接受 AI 建议的条件', 'reflectionDecision', task.decisions, 'reg-reflect-decision');
       } else choices(actionPane, '选出最终结论', 'reflectionDecision', task.decisions);
@@ -951,6 +954,7 @@
     renderCaseEpisode(task);
     choices(scenarioSection(1, '找准问题原因'), task.evidencePrompt, 'evidenceChoice', task.evidenceOptions);
     const plan = scenarioSection(2, '直接帮他调整“知点”设置');
+    if(task.settingsHint)plan.append(el('p', task.settingsHint, 'reg-setting-caption'));
     const count = el('p', undefined, 'reg-setting-caption');
     count.setAttribute('aria-live', 'polite');
     const direct = model.instrument.separateRationale;

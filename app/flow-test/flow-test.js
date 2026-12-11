@@ -52,7 +52,8 @@ function scenarioChoices(q){return [[q.evidencePrompt,q.evidenceOptions],['设�
 function phaseChoices(phase) {
   return [
     [phase.evidencePrompt, phase.evidence, phase.evidenceSelection],
-    ['结论与下次回应知点的做法', phase.decisions],
+    [phase.conclusionPrompt, phase.conclusions],
+    [phase.conclusions?'下次怎样使用知点':'结论与下次回应知点的做法', phase.decisions],
     [phase.reasonPrompt, phase.reasonOptions]
   ].filter(([, options]) => options?.length);
 }
@@ -129,10 +130,11 @@ function regulationSettings(parent, task) {
   table(parent, ['设置', '行为预览'], task.dimensions.map(({ label, id }) => [label, task.behaviorByOption[id][task.currentSettings[id]]]));
 }
 const evidenceLabels = { aiIntervention:'知点提示', initialReason:'核查计划', inspections:'实际核查',
-  independentCheck:'独立检验', reflectionDecision:'后续决定', reflectionReasonChoice:'后续依据',
+  independentCheck:'独立检验', reflectionConclusion:'最终数学结论', reflectionDecision:'后续决定', reflectionReasonChoice:'后续依据',
   evidenceChoice:'关键证据', choice:'设置方案', verificationChoice:'核验标准', reasonChoice:'安排依据' };
 function question(parent,q){
   if(q.context&&!q.caseCard)parent.append(el('p',q.context,'question-text'));
+  if(q.settingsHint)parent.append(el('p',q.settingsHint,'question-text'));
   if(q.causalEpisode){
     parent.append(el('h4',q.caseCard.student+' · 设置与学习记录'));
     for(const {step,badge,text} of q.causalEpisode){

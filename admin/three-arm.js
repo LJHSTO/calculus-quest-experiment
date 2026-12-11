@@ -99,7 +99,7 @@
     const sessionLabel=el('label','首日场次编号'),armLabel=el('label','分组方式'),countLabel=el('label','生成数量（1–100）');
     const issue=el('button','生成注册链接'),notice=el('p'),result=el('fieldset');
     panel.id='team-invitation';
-    panel.append(el('h2','内部测试 · 直接邀请'),el('p','每批共用一种分组方式。每人领取独立的注册链接和 CQ 编号，链接有效期为 7 天。'));
+    panel.append(el('h2','内部测试 · 直接邀请'),el('p','每批共用一种分组方式。每人领取自己的注册链接和 CQ 编号。请在 7 天内注册，回访用 CQ 编号和原密码登录。'));
     session.maxLength=48;
     session.placeholder='例如：内测-01';
     sessionLabel.append(session);

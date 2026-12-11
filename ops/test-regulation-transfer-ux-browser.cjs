@@ -7,7 +7,7 @@ const prior = require('../lib/assessments/regulation-transfer-r51');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require('playwright-core');
 const { withStudyServer, button, openRehearsal } = require('./r47-browser-fixture.cjs');
-const { version, mathSummary, publicTask } = require('../lib/assessments/regulation-transfer-r53');
+const { version, mathSummary, publicTask } = require('../lib/assessments/regulation-transfer-r54');
 const { behaviorSummary } = require('../app/shared/learner-preferences');
 
 async function journey(browser, { base, api }, viewport) {
@@ -30,7 +30,7 @@ async function journey(browser, { base, api }, viewport) {
   try {
     const actor = await openRehearsal(page, base);
     const runId = actor.participant.participantId;
-    assert.equal(version, 'regulation-transfer-r53-20261208');
+    assert.equal(version, 'regulation-transfer-r54-20261210');
     assert.equal(actor.participant.study.regulationVersion, version);
     const identity = { arm: 'B', token: actor.token };
     const state = () => api('study/regulation', identity);
@@ -191,7 +191,7 @@ async function journey(browser, { base, api }, viewport) {
     };
     await mission(0);
     await step(1, /判断简短提示/);
-    assert.deepEqual(await pills(), ['较早提醒', '课件或题目旁', '直接显示一条线索']);
+    assert.deepEqual(await pills(), ['较早提醒', '课件或题目旁', '直接展示所选讲解']);
     await chartLayout('zoom_track_1');
     assert.equal(await chart.locator('[data-mask]').count(), 2);
     assert.equal(await chart.locator('[data-curve]').count(), 0);
@@ -291,6 +291,7 @@ async function journey(browser, { base, api }, viewport) {
     await recap(sensorCheck);
     assert.match(await chart.textContent(), /左侧趋近 5.*右侧趋近 7/s);
     assert.equal(await chart.locator('[data-curve=right].is-warm').count(), 1);
+    await choose('reflectionConclusion', 'continuous');
     await choose('reflect-decision', 'A');
     await page.waitForFunction(() => document.querySelector('#regulation-transfer-dialog .reg-status')?.textContent === '草稿已保存');
     assert.equal((await state()).draft.reflectionDecision, 'A');
@@ -302,7 +303,7 @@ async function journey(browser, { base, api }, viewport) {
       const input = dialog.getByPlaceholder('用一句话写下你的依据');
       assert.equal(await input.getAttribute('type'), 'text');
       assert.equal(await input.getAttribute('required'), '');
-      await reject('next', { reflectionDecision: 'B', reflectionReasonChoice: 'custom', reflectionReasonCustom: '   ' });
+      await reject('next', { reflectionConclusion: 'continuous', reflectionDecision: 'B', reflectionReasonChoice: 'custom', reflectionReasonCustom: '   ' });
       await button(dialog, advance).click();
       assert.equal((await state()).phase, 'reflect');
       assert.equal(await input.evaluate(node => node === document.activeElement), true);
@@ -356,6 +357,7 @@ async function journey(browser, { base, api }, viewport) {
     await choose('reflect-decision', 'B');
     await choose('reflect-decision', 'A');
     assert.equal(await choice('reflect-decision', 'B').isChecked(), false);
+    await choose('reflectionConclusion', 'model_d');
     await preset('reflectionReasonChoice', 'divergence_match');
     const note = dialog.getByPlaceholder('补充说明（选填）');
     const ruleNote = '补充实测与预测的对照。';
@@ -367,6 +369,7 @@ async function journey(browser, { base, api }, viewport) {
     await page.reload();
     await dialog.waitFor();
     assert.equal(await choice('reflectionReasonChoice', 'x6_matched').isChecked(), true);
+    assert.equal(await choice('reflectionConclusion', 'model_d').isChecked(), true);
     assert.equal(await note.inputValue(), ruleNote);
     await choose('reflectionReasonChoice', 'divergence_match');
     await next(advance);
@@ -384,7 +387,7 @@ async function journey(browser, { base, api }, viewport) {
       assert.match(await causal.innerText(), taskId === 'pause_case' ? /0\.5 秒.*原图缩半.*6 秒改对.*独立检查.*一次答对/s : /同错第 3 次.*近 4 分钟.*回题仍错.*独立检查.*同类错误/s);
       assert.deepEqual(await dialog.locator('.reg-scenario-step h3').allTextContents(), ['第 1 步 · 找准问题原因', '第 2 步 · 直接帮他调整“知点”设置', '第 3 步 · 选择检验方式与理由']);
       const pickers = dialog.locator('.reg-setting-pills-control:visible');
-      const count = dialog.locator('.reg-setting-caption');
+      const count = dialog.locator('.reg-setting-meter .reg-setting-caption');
       const picker = dimension => dialog.locator(`.reg-setting-pills-control[data-dimension=${dimension}]`);
       const currentValue = dimension => picker(dimension).locator('input:checked').inputValue();
       const select = async (dimension, value) => {
@@ -506,6 +509,8 @@ async function journey(browser, { base, api }, viewport) {
     }
     assert.equal(packet.automaticEvidence.scenarioAutoScore, 12);
     assert.deepEqual(packet.automaticEvidence.scenarioBreakdown, { pause_case: [2, 2, 2], impasse_case: [2, 2, 2] });
+    assert.deepEqual(packet.automaticEvidence.behavior.sensor.finalMath, { choice:'continuous', correct:false });
+    assert.deepEqual(packet.automaticEvidence.behavior.rule_evidence.finalMath, { choice:'model_d', correct:true });
     const math = mathSummary(packet.responses);
     assert.equal(math.score, 4);
     assert.equal(math.maxScore, 4);
@@ -518,7 +523,7 @@ async function journey(browser, { base, api }, viewport) {
     assert.equal(final.behaviorScore, 12);
     assert.equal(final.scenarioScore, 12);
     assert.equal(final.status, 'human_frozen');
-    assert.equal(final.scoringPolicy, 'logged_behavior_evidence_and_action_human_update_independent_scenario_rubric_r52');
+    assert.equal(final.scoringPolicy, 'logged_plan_and_inspection_human_help_update_separate_final_math_r54');
     assert.deepEqual(final.sourceRaters.sort(), ['independent_one', 'independent_two']);
     // Replay both prior renderers using the frozen item content.
     const endpoint = '**/api/study/regulation';
@@ -566,7 +571,7 @@ async function journey(browser, { base, api }, viewport) {
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(failedRequests, []);
     assert.deepEqual(consoleErrors, []);
-    console.log(`PASS r52 ${viewport.width}×${viewport.height}: quotas, saved plans and reasons, causal records, live previews, scoring, and geometry`);
+    console.log(`PASS r54 ${viewport.width}×${viewport.height}: quotas, saved plans and reasons, causal records, live previews, scoring, and geometry`);
   } finally { await context.close(); }
 }
 

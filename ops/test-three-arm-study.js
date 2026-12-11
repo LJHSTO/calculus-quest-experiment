@@ -135,7 +135,7 @@ async function main(){
    const done=await api(outcomes+'/submit',{chapterId:course.id,stageId,sessionId:started.sessionId,responses:Object.fromEntries(stage.items.map(q=>[q.id,q.options?.[0]?.value||'A']))},'B');assert.equal(done.status,200,JSON.stringify(done));
   }
   assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'调节迁移结束前不能读取答案');
-  const instrument=require('../lib/assessments/regulation-transfer-r53');
+  const instrument=require('../lib/assessments/regulation-transfer-r54');
   let regulation=(await api('/api/study/regulation',null,'B')).data;assert.equal(regulation.status,'available');
   assert.equal(regulation.instrumentVersion,instrument.version);
   const regulate=async(action,answers)=>{const body={runId:ids.B,revision:regulation.revision||0,requestId:crypto.randomUUID(),action,...(action==='start'?{}:{taskId:regulation.taskId,phase:regulation.phase}),...(answers?{answers}:{})};const result=await api('/api/study/regulation',body,'B');assert.equal(result.status,200,JSON.stringify(result));regulation=result.data;return body;};
@@ -196,7 +196,7 @@ async function main(){
     }
    }
    else if(regulation.phase==='check')await regulate('next',{checkAnswer:regulation.task.question.options[0].value});
-   else if(regulation.phase==='reflect'){await regulate('update',{reflectionDecision:regulation.task.decisions[0].value});await regulate('next',{reflectionReasonChoice:'custom',reflectionReasonCustom:'合成测试：依据新记录更新决定'});}
+   else if(regulation.phase==='reflect'){await regulate('update',{reflectionDecision:regulation.task.decisions[0].value});await regulate('next',{reflectionConclusion:regulation.task.conclusions[0].value,reflectionReasonChoice:'custom',reflectionReasonCustom:'合成测试：依据新记录更新决定'});}
    else assert.fail('未预期的调节任务阶段：'+regulation.phase);
   }
   assert.equal(regulation.configurationReviews.length,2);const regulationFinish=await regulate('finish');assert.match(JSON.stringify(regulation.configurationReviews),/先留一次自查/);assert.equal(regulation.status,'submitted');assert.equal((await api('/api/study/regulation',regulationFinish,'B')).data.status,'submitted');

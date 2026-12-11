@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "8d3cf3c507396a9968e1",
+  "version": "466158809577e474c655",
   "indexSha256": "f8ca65417755380886728cc5426233f8b99a7f976d1bbf7989384daa89e826c4",
   "scripts": [
     {
@@ -296,7 +296,7 @@
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r47\"></script>",
       "file": "app/main/regulation-transfer.js",
-      "sha256": "bbc6cb41e2bade2b19eaddc3108c388c2815da594da69d9ec472cbc0caac7a92"
+      "sha256": "8c0aebea2880a4b8cde7d5bbabc2b0df5e6974a99800a5a0f2287fab145b53f6"
     },
     {
       "tag": "<script src=\"app/main/learner-setup.js?v=r47\"></script>",

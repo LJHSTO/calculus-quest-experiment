@@ -5440,7 +5440,7 @@ async function handleManagedProactiveIntervention({
   });
 }
 
-async function handleApi(req, res, url) {
+async function handleApi(req, res, url, {teamResume=false}={}) {
   try {
   if (!checkRateLimit(req, url.pathname)) {
     const retryAfterSeconds = req.rateLimitRetryAfterSeconds;
@@ -5732,12 +5732,12 @@ async function handleApi(req, res, url) {
       const identifier = cleanLoginIdentifier(body.identifier || body.nickname || body.email);
       const password = String(body.password || "");
       if (!identifier || !password) {
-        sendJson(res, 400, { ok: false, message: "请填写昵称或邮箱，并输入密码。", field: !identifier ? "identifier" : "password" });
+        sendJson(res, 400, { ok: false, message: teamResume?"请填写 CQ 编号和密码。":"请填写昵称或邮箱，并输入密码。", field: !identifier ? "identifier" : "password" });
         return;
       }
       const timestamp = nowIso();
       const cqLogin = /^CQ-[0-9A-F]{20}$/i.test(identifier);
-      const assignedEntry = req.headers['x-study-arm'] === 'assigned';
+      const assignedEntry = teamResume || req.headers['x-study-arm'] === 'assigned';
       const ownerId = cqLogin ? threeArmStudy.ownerForRegistrationCode(identifier) : "";
       const user = assignedEntry ? (ownerId ? db.getUser(ownerId) : null) : findUserByIdentifier(identifier);
       const bucket = authBucket("login", user?.id || normalizeIdentity(identifier));
@@ -5771,7 +5771,10 @@ async function handleApi(req, res, url) {
         created_at: timestamp
       });
       const updated = db.getUser(user.id);
-      sendJson(res, 200, { ok: true, participant: publicParticipantForRequest(req,updated), token });
+      if(teamResume){
+        teamInvitations.learnerCookie(res);
+        sendJson(res, 200, {ok:true,token});
+      }else sendJson(res, 200, { ok: true, participant: publicParticipantForRequest(req,updated), token });
       return;
     }
 
@@ -11360,8 +11363,10 @@ const server = http.createServer({ keepAliveTimeout: 130000 }, (req, res) => {
   }
   const url = new URL(rawUrl, `http://${req.headers.host || "localhost"}`);
   if (teamInvitations.join(req,res,url.pathname,{db,send,readJsonBody})) return;
+  const teamResume=teamInvitations.resumeLogin(req,url.pathname);
   const internalIssue=url.pathname===teamInvitations.bridgePath&&teamInvitations.bridgeAuthorized(req);
-  if (!internalIssue && teamTest.access.guard(req,res,url.pathname,send,teamInvitations.learnerRequest)) return;
+  if (!internalIssue && !teamResume && teamTest.access.guard(req,res,url.pathname,send,teamInvitations.learnerRequest)) return;
+  if(teamResume)url.pathname='/api/auth/login';
   if (teamTest.access.origin && teamTest.channel==='sequence' && url.pathname===teamTest.access.root+'/'){
     send(res,200,teamTest.page(basePath),'text/html; charset=utf-8');return;
   }
@@ -11372,7 +11377,7 @@ const server = http.createServer({ keepAliveTimeout: 130000 }, (req, res) => {
   });
 
   if (url.pathname.startsWith("/api/")) {
-    const handle = () => handleApi(req, res, url);
+    const handle = () => handleApi(req, res, url,{teamResume});
     const response = batchedAdmissionPaths.has(url.pathname) ? db.deferResponseSaves(handle) : db.withRequestReads(handle);
     response.catch((error) => {
       errorMonitoring.captureException(error);
