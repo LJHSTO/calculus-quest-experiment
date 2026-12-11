@@ -86,10 +86,10 @@ async function main(){
   // verification event names and native courseware evidence.
   const activity=fixture('help-attempt-evidence');
   let seq=0;
-  const event=(type,data)=>{
+  const event=(type,data,unitId='GH-02-K02')=>{
     advance(1);
     db.insertEvent({id:'synthetic-event-'+(++seq),user_id:activity.id,type:'interaction',created_at:new Date(time).toISOString(),
-      payload:{eventType:type,unitId:'GH-02-K02',source:'courseware_semantic',data}});
+      payload:{eventType:type,unitId,source:'courseware_semantic',data}});
   };
   const more=()=>event('support_cycle_feedback',{cycleId:'synthetic-cycle',feedback:{requestMore:true}});
   more();
@@ -101,8 +101,15 @@ async function main(){
   event('support_cycle_check_result',{result:{status:'incorrect',correct:false,response:'A'}});more();
   event('courseware_challenge_result',{is_correct:false,attempt_id:'student-attempt',source:'student'});more();
   event('courseware_challenge_result',{is_correct:true,attempt_id:'agent-demo',source:'agent_demo'});more();
+  event('courseware_attempt_submitted',{is_correct:true,attempt_id:'unverified-attempt'},'GH-02-K01');more();
+  event('courseware_attempt_submitted',{
+    core_scene_version:'openmaic-core-v2',resource_id:'GH-02-K01:simulation',knowledge_point_id:'GH-02-K01',
+    scene_type:'simulation',independent:false,attempt_id:'verified-table-attempt',evidence_scope:'table_prediction_practice',
+    parameters:{task_id:'predict-limit',stage:'after_table_observations',func_index:0,final_estimate:4,check_part:'trend',
+      observations:[{x:1.5,fx:3.5},{x:1.75,fx:3.75},{x:2.5,fx:4.5},{x:2.25,fx:4.25}]}
+  },'GH-02-K01');more();
   const attempts=study.exportData().phaseHelpSummaries.find(row=>row.runId===activity.id);
-  assert.equal(attempts.repeatedRequestsWithoutAttempt,2);
+  assert.equal(attempts.repeatedRequestsWithoutAttempt,3);
 
   // Historical stored resolution values distinguish refusal, postponement and
   // turning proactive reminders off. Only qualified visible invitations count.

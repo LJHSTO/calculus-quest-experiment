@@ -256,7 +256,6 @@ function scheduleLearningCanvasLayoutSync(reason = "layout-change") {
 
 function trackCoursewareBridgeInteraction(frame, message = {}) {
   const eventType = String(message.eventType || "");
-  if(eventType==='parameter_commit'&&decodeURI(frame.src||'').includes('函数极限研究版-r7'))return false;
   if (!COURSEWARE_BRIDGE_INTERACTION_EVENTS.has(eventType)) return false;
   const unitId = frame.closest?.("[data-resource-unit]")?.dataset?.resourceUnit || currentUnitId || "";
   const unit = getUnit(unitId);
@@ -276,6 +275,8 @@ function trackCoursewareBridgeInteraction(frame, message = {}) {
     unitId: unit?.id || unitId,
     unitLabel: unit?.label || "",
     chapterId: unit?.chapterId || currentChapterId || "",
+    sceneType: frame.dataset.contextSceneType || "",
+    resourceTitle: frame.title || "",
     semanticId: contextRef.semanticId || "",
     label: contextRef.label || payload.label || "",
     value: stateValue,
@@ -325,8 +326,13 @@ function trackCoursewareLearningEvent(frame, message = {}) {
     const eventId=id?'original-core:'+unitId+':'+id:undefined;
     if(eventType==='courseware_hint_used')window.CoreLearningActivity?.markStageHelp(unit);
     if(eventId)window.CoreLearningActivity?.acceptOriginalEvent(unit,eventType,data,eventId);
-    analyticsTrack(eventType,{source:'courseware_semantic',unitId,eventId,data});
-  }else trackInteraction(eventType,data);
+    analyticsTrack(eventType,{source:'courseware_semantic',unitId,sceneType:data.sceneType,resourceTitle:data.resourceTitle,eventId,data});
+  }else{
+    const id=String(payload.event_id||'');
+    const scene=frame.dataset.contextSceneType||'resource';
+    const analyticsEventId=/^[A-Za-z0-9:._-]{1,130}$/.test(id)?`courseware:${unitId}:${scene}:${id}`:undefined;
+    trackInteraction(eventType,{...data,analyticsEventId});
+  }
   return true;
 }
 

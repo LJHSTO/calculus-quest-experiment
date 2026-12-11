@@ -1,18 +1,20 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {chromium}=require('playwright-core');
+const {grade}=require('../lib/assisted-game-evidence');
 const root=path.resolve(__dirname,'..'),out=process.env.COURSEWARE_QA_OUT||path.join(root,'tmp/simulation-interactions-r13');
 const points=require('../data/multi-scene-learning-route.json').chapters.find(c=>c.id==='V14-C1').modules.flatMap(m=>m.knowledgePoints);
 const checks=[],errors=[],states=[];
 let browser,page,server,base;
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
+ const injectedScripts=[['data-openmaic-learning-evidence-runtime','courseware-learning-evidence.js'],['data-cq-context-bridge','courseware-bridge.js']].map(([attribute,file])=>`<script ${attribute}="1">${fs.readFileSync(path.join(root,'app/main',file),'utf8').replace(/<\/script/gi,'<\\/script')}</script>`).join('');
  server=http.createServer((req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   if(pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end('<!doctype html><html><body></body></html>');}
   const file=path.resolve(root,'.'+pathname);
   if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}
-  fs.readFile(file,(error,data)=>{if(error){res.writeHead(404);return res.end();}if(file.endsWith('.html')){const bridge=fs.readFileSync(path.join(root,'app/main/courseware-bridge.js'),'utf8').replace(/<\/script/gi,'<\\/script');data=Buffer.from(data.toString('utf8').replace('</body>',`<script data-cq-context-bridge="1">${bridge}</script></body>`));}res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript; charset=utf-8':'application/octet-stream');res.end(data);});
+  fs.readFile(file,(error,data)=>{if(error){res.writeHead(404);return res.end();}if(file.endsWith('.html')){data=Buffer.from(data.toString('utf8').replace('</body>',()=>injectedScripts+'</body>'));}res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript; charset=utf-8':'application/octet-stream');res.end(data);});
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({channel:'chrome',headless:true});
@@ -50,9 +52,10 @@ let browser,page,server,base;
   f=await restore('GH-01-K01',f);await f.locator('#main-btn').click();await f.waitForTimeout(150);await f.locator('#main-btn').click();await f.locator('#reset-btn').click();assert.equal(await f.evaluate(()=>state.input_x),0);return math;
  });
  await test('坐标图像-真实拖点锁定暂停恢复重置',async()=>{
-  f=await load('GH-01-K02');await f.locator('.preset-btn[onclick*="quadratic"]').click();await fill(f,'#num_dots-slider',5);await f.locator('#main-btn').click();
+  f=await load('GH-01-K02');await f.locator('#placement-options summary').click();await f.locator('.preset-btn[onclick*="quadratic"]').click();await fill(f,'#num_dots-slider',5);await f.locator('#reset-btn').click();await f.locator('#main-btn').click();
   const coords=await f.evaluate(()=>{const d=state.dots[1];return{from:m2c(d.mx,d.my),to:m2c(d.mx,d.correctMy)};});const layout=await f.evaluate(()=>{const app=document.querySelector('#app-container'),cs=getComputedStyle(app),c=getComputedStyle(container);return{canvasW,canvasH,rect:container.getBoundingClientRect().toJSON(),canvas:canvas.getBoundingClientRect().toJSON(),parent:container.parentElement?.id,chain:[container,container.parentElement,container.parentElement?.parentElement].map(n=>n&&({id:n.id,class:n.className,rect:n.getBoundingClientRect().toJSON(),display:getComputedStyle(n).display,width:getComputedStyle(n).width,gridColumn:getComputedStyle(n).gridColumn})),app:app.getBoundingClientRect().toJSON(),appDisplay:cs.display,columns:cs.gridTemplateColumns,controls:document.querySelector('#controls').getBoundingClientRect().toJSON(),containerCss:{display:c.display,width:c.width,minWidth:c.minWidth,maxWidth:c.maxWidth,gridColumn:c.gridColumn,position:c.position,transform:c.transform,flex:c.flex,margin:c.margin},body:document.body.getBoundingClientRect().toJSON()}});await drag(f,'#canvas',coords);const dotState=await f.evaluate(()=>({lockedCount:state.lockedCount,dots:state.dots.map(d=>({x:d.mx,y:d.my,correctY:d.correctMy,locked:d.locked}))}));assert.equal(dotState.lockedCount,1,JSON.stringify({coords,layout,dotState,errors}));
   await f.locator('#main-btn').click();f=await restore('GH-01-K02',f);assert.equal(await f.evaluate(()=>state.paused&&state.dots[1].locked),true);
+  if(!await f.locator('#main-btn').isVisible())await f.locator('#placement-options summary').click();
   await f.locator('#main-btn').click();assert.equal(await f.evaluate(()=>state.dots[1].locked),true);await f.locator('#reset-btn').click();assert.equal(await f.evaluate(()=>state.dots.length),0);return {lockedDotPreserved:true};
  });
  await test('变化方向-全部预设真实拖动播放暂停恢复重置',async()=>{
@@ -88,9 +91,18 @@ let browser,page,server,base;
   await f.locator('#start-btn').click();await f.waitForTimeout(100);await f.locator('#start-btn').click();assert((await f.evaluate(()=>state.approachPhase))>before.phase);return before;
  });
  await test('连续性-核对后拖点读数反馈状态同步',async()=>{
-  f=await load('GH-02-K03');await fill(f,'#point_y_coordinate-slider',4);await f.locator('#check-btn').click();assert.equal(await f.evaluate(()=>state.continuous),true);
+  f=await load('GH-02-K03');const before=await page.evaluate(()=>events.length);await fill(f,'#point_y_coordinate-slider',4);await f.locator('#check-btn').click();assert.equal(await f.evaluate(()=>state.continuous),true);
   await drag(f,'#simCanvas',await f.evaluate(()=>({from:{x:toCanvasX(holeX),y:toCanvasY(4)},to:{x:toCanvasX(holeX),y:toCanvasY(3)}})));
-  const actual=await f.evaluate(()=>({y:state.point_y_coordinate,value:document.getElementById('f-value-display').textContent,banner:document.getElementById('feedback-banner').textContent,status:document.getElementById('status-text').textContent}));states.push({id:'GH-02-K03',label:'核对后拖点',...actual});assert.equal(actual.value,actual.y.toFixed(2));assert.match(actual.banner,/不连续/);assert.match(actual.status,/不连续/);return actual;
+  const actual=await f.evaluate(()=>({y:state.point_y_coordinate,value:document.getElementById('f-value-display').textContent,banner:document.getElementById('feedback-banner').textContent,status:document.getElementById('status-text').textContent}));states.push({id:'GH-02-K03',label:'核对后拖点',...actual});assert.equal(actual.value,actual.y.toFixed(2));assert.match(actual.banner,/还没有和断口对齐/);assert.match(actual.status,/不连续/);
+  await f.locator('#check-btn').click();
+  const findChecks=before=>events.slice(before).filter(e=>e.event_type==='challenge_result'&&e.evidence_scope==='continuity_point_practice');
+  await page.waitForFunction(before=>events.slice(before).filter(e=>e.event_type==='challenge_result'&&e.evidence_scope==='continuity_point_practice').length===2,before);
+  await f.locator('#reset-btn').press('Enter');
+  await f.waitForTimeout(150);
+  const checked=await page.evaluate(findChecks,before);
+  assert.deepEqual(checked.map(event=>grade(event,'GH-02-K03')),[true,false]);
+  assert(checked.every(event=>event.event_id&&event.attempt_id&&event.independent===false));
+  return actual;
  });
  await test('连续性-三预设滑块核对刷新及重置读数',async()=>{
   f=await load('GH-02-K03');for(const [preset,y]of [['basic',2],['challenge',1.5],['wide',3]]){await f.locator('[data-preset="'+preset+'"]').click();assert.equal(await f.locator('#f-value-display').textContent(),y.toFixed(2));assert.equal(await f.locator('#limit-display').textContent(),'4.00');}

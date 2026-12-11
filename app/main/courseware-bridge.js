@@ -1320,6 +1320,7 @@
   }
 
   function reportClick(event) {
+    if (!event.isTrusted) return;
     const target = interactionTarget(event.target);
     if (!target) return;
     reportInteraction("interactive_click", target, {
@@ -1328,6 +1329,7 @@
   }
 
   function rememberPointerStart(event) {
+    if (!event.isTrusted) return;
     rememberParameterStart(event);
     const target = interactionTarget(event.target);
     if (!target) return;
@@ -1340,6 +1342,7 @@
   }
 
   function reportPointerEnd(event) {
+    if (!event.isTrusted) return;
     const key = event.pointerId || 0;
     const start = pointerStarts.get(key);
     pointerStarts.delete(key);
@@ -1385,12 +1388,14 @@
   }
 
   function reportGenericChange(event) {
+    if (!event.isTrusted) return;
     const target = interactionTarget(event.target);
     if (!target || target.matches?.("input[type='range'], input[type='number'], select")) return;
     reportInteraction("interactive_change", target);
   }
 
   function reportSubmit(event) {
+    if (!event.isTrusted) return;
     const target = event.target?.closest?.("form") || interactionTarget(event.target);
     if (target) reportInteraction("interactive_submit", target);
   }

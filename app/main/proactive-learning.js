@@ -12,6 +12,8 @@
     switch (data.evidence_scope) {
       case "coordinate_height_practice":
         return JSON.stringify([data.challenge_id,p.method,p.height]);
+      case "continuity_point_practice":
+        return JSON.stringify([data.challenge_id,p.point_value]);
       case "openmaic_game_attempt":
         return JSON.stringify([data.knowledge_point_id, p.task, p.round, p.step, p.values]);
       case "guided_courseware_r7":
@@ -588,10 +590,10 @@
           return createSuggestion(attempt.correct?'mastery_enrichment':'task_difficulty',at,content,{verifiedCoreFailure:!attempt.correct});
         }
         if(eventType==='courseware_challenge_result' && data.independent===false
-          && ['coordinate_height_practice','assisted_game_attempt','concept_exploration_attempt','openmaic_game_attempt','guided_courseware_r7','native_construction_r9','native_construction_r10'].includes(data.evidence_scope) && typeof data.is_correct==='boolean') {
+          && ['coordinate_height_practice','continuity_point_practice','assisted_game_attempt','concept_exploration_attempt','openmaic_game_attempt','guided_courseware_r7','native_construction_r9','native_construction_r10'].includes(data.evidence_scope) && typeof data.is_correct==='boolean') {
           advanceStage(data.stageId||data.stage_id||data.challenge_id,at);lastFailureAt=data.is_correct?null:at;
           const key=currentUnit.unitId;
-          const errorFocus=data.evidence_scope==='coordinate_height_practice'?'slip':'concept';
+          const errorFocus=['coordinate_height_practice','continuity_point_practice'].includes(data.evidence_scope)?'slip':'concept';
           noteAttempt(data.is_correct,errorFocus,at);
           const recent=(practiceFailures.get(key)||[]).filter(x=>at-x.at<=300000);
           if(data.is_correct)practiceFailures.set(key,[]);

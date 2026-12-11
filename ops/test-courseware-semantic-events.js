@@ -48,7 +48,7 @@ function createBridgeSandbox(recordChallenge) {
   };
   const document = {
     readyState: "loading",
-    head: { appendChild() {} },
+    head: { append() {}, appendChild() {} },
     body: { appendChild() {} },
     documentElement,
     addEventListener() {},
@@ -77,6 +77,7 @@ function createBridgeSandbox(recordChallenge) {
     self: {},
     parent,
     document,
+    location: { search: "", pathname: "/resource.html" },
     innerWidth: 1280,
     innerHeight: 720,
     addEventListener() {},
@@ -102,6 +103,7 @@ function createBridgeSandbox(recordChallenge) {
     Math,
     Date,
     Set,
+    URLSearchParams,
     WeakMap,
     window
   });

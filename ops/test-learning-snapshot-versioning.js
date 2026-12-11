@@ -583,6 +583,25 @@ async function main() {
     assert.equal(reset.response.status, 200);
     assert.equal(reset.payload.generation > afterResume.payload.generation, true);
 
+    const lateEvent = await requestJson(baseUrl, "/api/learning/events", {
+      method: "POST",
+      token,
+      body: { events: [{
+        eventId: "delayed-event-from-prior-generation",
+        type: "interaction",
+        learningGeneration: afterResume.payload.generation,
+        payload: { eventType: "courseware_challenge_result", unitId: "GH-01-K01" }
+      }] }
+    });
+    assert.equal(lateEvent.response.status, 200);
+    const selectedExport = await requestJson(baseUrl, "/api/admin/research/selected-participants", {
+      method: "POST", token: "synthetic-snapshot-admin", body: { userIds: [participantId] }
+    });
+    assert.equal(selectedExport.response.status, 200);
+    const replayed = selectedExport.payload.data.tables.events.find(row => row.id === lateEvent.payload.eventIds[0]);
+    assert.equal(replayed.learning_generation, afterResume.payload.generation);
+    assert.equal(JSON.parse(replayed.payload).research.learningGeneration, afterResume.payload.generation);
+
     const staleAfterReset = await requestJson(baseUrl, "/api/learning/snapshot", {
       method: "POST",
       token,

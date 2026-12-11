@@ -2,6 +2,7 @@
 const ANALYTICS_SESSION_KEY = "calculus-quest-analytics-session-v1";
 const ANALYTICS_SESSION_OWNER_KEY = "calculus-quest-analytics-session-owner-v1";
 const ANALYTICS_SEQUENCE_KEY = "cq_analytics_sequence";
+const ANALYTICS_OUTBOX_KEY = "cq-analytics-outbox-v1:";
 const analyticsQueue = [];
 const analyticsInFlightGroups = new Map();
 const analyticsOnlinePeriodFlushMs = 5 * 60 * 1000;
@@ -11,6 +12,8 @@ const analyticsActiveTimePolicy = typeof CQActiveTimePolicy !== "undefined" ? CQ
 const analyticsIdleTimeoutMs = Number(analyticsActiveTimePolicy?.IDLE_TIMEOUT_MS || 5 * 60 * 1000);
 const analyticsMaxDeliveryAttempts = 3;
 const analyticsRetryDelayMs = 5000;
+const analyticsBatchSize = 50;
+const analyticsOutboxMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
 let analyticsFlushTimer = null;
 let analyticsFlushChain = Promise.resolve();
 let analyticsSequence = 0;
@@ -453,7 +456,12 @@ function analyticsTrack(eventType, payload = {}) {
   const now = Date.now();
   if (analyticsEventCountsAsActivity(eventType)) analyticsMarkActivity(now);
   const unit = payload.unitId ? getUnit?.(payload.unitId) : currentAnalyticsUnit();
-  const meta = analyticsUnitMeta(unit);
+  const meta = {
+    ...analyticsUnitMeta(unit),
+    ...(payload.unitId ? { unitId: payload.unitId } : {}),
+    ...(payload.sceneType ? { sceneType: payload.sceneType, sceneLabel: payload.sceneLabel || "" } : {}),
+    ...(payload.resourceTitle ? { resourceTitle: payload.resourceTitle } : {})
+  };
   const sequenceIndex = ++analyticsSequence;
   sessionStorage.setItem(ANALYTICS_SEQUENCE_KEY, String(analyticsSequence));
   const sinceLastEventMs = now - analyticsLastEventAt;
@@ -495,18 +503,22 @@ function analyticsTrack(eventType, payload = {}) {
 
   analyticsRememberInteractionEvidence(event);
   analyticsScheduleCoachEvidenceRefresh(event);
+  if (persist) {
+    const entry = {
+      ...analyticsDeliveryScope(),
+      token: state.authToken,
+      attempts: 0,
+      learningGeneration: analyticsCurrentGeneration(),
+      event
+    };
+    analyticsStorePending(entry);
+    analyticsQueue.push(entry);
+    if (analyticsQueue.length >= analyticsBatchSize && !analyticsFlushTimer) analyticsFlush();
+    else if (!analyticsFlushTimer) analyticsFlushTimer = setTimeout(analyticsFlush, 5000);
+  }
   window.dispatchEvent(new CustomEvent("cq:learning-signal", {
     detail: { event }
   }));
-  if (!persist) return;
-  analyticsQueue.push({
-    token: state.authToken,
-    participantId: state.participant?.participantId || "",
-    attempts: 0,
-    event
-  });
-  if (analyticsQueue.length >= 50) analyticsFlush();
-  else if (!analyticsFlushTimer) analyticsFlushTimer = setTimeout(analyticsFlush, 5000);
 }
 
 function analyticsEnvironment() {
@@ -536,6 +548,12 @@ function trackInteraction(eventType, data = {}) {
   analyticsTrack(eventType, {
     persist: data.persist,
     source: data.source || "main",
+    unitId: data.unitId,
+    sceneType: data.sceneType,
+    sceneLabel: data.sceneLabel,
+    resourceTitle: data.resourceTitle,
+    eventId: data.analyticsEventId,
+    durationMs: data.durationMs,
     target: data.target || null,
     value: data.value || null,
     timing: data.timing || {},
@@ -544,18 +562,79 @@ function trackInteraction(eventType, data = {}) {
   });
 }
 
+function analyticsDeliveryScope() {
+  return {
+    participantId: state.participant?.participantId || "",
+    studyArm: window.StudyEntry?.arm || "",
+    runId: state.participant?.study?.id || window.ThreeArmStudyUI?.run?.id || ""
+  };
+}
+
+function analyticsScopeKey(scope) {
+  return [scope.participantId, scope.studyArm, scope.runId].map(value => encodeURIComponent(value || "")).join(":");
+}
+
+function analyticsCurrentGeneration() {
+  return typeof learningSnapshotGeneration === "number" && learningSnapshotGeneration > 0
+    ? learningSnapshotGeneration : undefined;
+}
+
+function analyticsStorePending(entry) {
+  if (!entry.participantId || (entry.studyArm && !entry.runId)) return;
+  entry.storageKey = `${ANALYTICS_OUTBOX_KEY}${analyticsScopeKey(entry)}:${encodeURIComponent(entry.event.eventId)}`;
+  try {
+    const { type, learningGeneration, event } = entry;
+    localStorage.setItem(entry.storageKey, JSON.stringify({ type, learningGeneration, event }));
+  } catch {
+    // The in-memory queue remains available if browser storage is full or blocked.
+  }
+}
+
+function analyticsRestorePending() {
+  if (!isSignedIn()) return;
+  const scope = analyticsDeliveryScope();
+  if (scope.studyArm && !scope.runId) return;
+  const scopePrefix = `${ANALYTICS_OUTBOX_KEY}${analyticsScopeKey(scope)}:`;
+  const pending = new Set([
+    ...analyticsQueue,
+    ...Array.from(analyticsInFlightGroups.values()).flatMap((group) => group.entries)
+  ].map(entry => entry.storageKey));
+  const recovered = [];
+  try {
+    for (const storageKey of Object.keys(localStorage)) {
+      if (!storageKey.startsWith(ANALYTICS_OUTBOX_KEY) || pending.has(storageKey)) continue;
+      const { type, learningGeneration, event } = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      const ageMs = Date.now() - Date.parse(event?.timing?.clientAt || "");
+      if (!event?.eventId || !Number.isFinite(ageMs) || ageMs >= analyticsOutboxMaxAgeMs) {
+        localStorage.removeItem(storageKey);
+      } else if (storageKey.startsWith(scopePrefix)) {
+        recovered.push({ ...scope, token: state.authToken, attempts: 0, storageKey, type, learningGeneration, event });
+      }
+    }
+  } catch {
+    // Recovery is optional when browser storage is unavailable.
+  }
+  recovered.sort((a, b) => Date.parse(a.event.timing.clientAt) - Date.parse(b.event.timing.clientAt)
+    || a.event.sequenceIndex - b.event.sequenceIndex);
+  analyticsQueue.unshift(...recovered);
+}
+
 function analyticsBatchGroups(batch = []) {
   const groups = new Map();
+  const batches = [];
   batch.forEach((entry) => {
     const token = String(entry?.token || "");
     if (!token || !entry?.event) return;
-    const participantId = String(entry.participantId || "");
-    const key = `${participantId}\n${token}`;
-    if (!groups.has(key)) groups.set(key, { token, participantId, entries: [], events: [] });
-    groups.get(key).entries.push(entry);
-    groups.get(key).events.push(entry.event);
+    const key = `${analyticsScopeKey(entry)}\n${token}`;
+    let group = groups.get(key);
+    if (!group || group.entries.length >= analyticsBatchSize) {
+      group = { token, studyArm: entry.studyArm, runId: entry.runId, entries: [] };
+      groups.set(key, group);
+      batches.push(group);
+    }
+    group.entries.push(entry);
   });
-  return Array.from(groups.values());
+  return batches;
 }
 
 function analyticsDeliveryRetryable(error = {}) {
@@ -567,12 +646,39 @@ function analyticsRequeueFailedGroup(group, error) {
   if (!analyticsDeliveryRetryable(error)) return;
   const retryEntries = (group.entries || [])
     .map((entry) => ({ ...entry, attempts: Number(entry.attempts || 0) + 1 }))
-    .filter((entry) => entry.attempts < analyticsMaxDeliveryAttempts);
+    .filter((entry) => entry.attempts < analyticsMaxDeliveryAttempts
+      || (isSignedIn() && entry.token === state.authToken
+        && analyticsScopeKey(entry) === analyticsScopeKey(analyticsDeliveryScope())
+        && Date.now() - Date.parse(entry.event.timing.clientAt) < analyticsOutboxMaxAgeMs));
   if (!retryEntries.length) return;
   analyticsQueue.unshift(...retryEntries);
   const retryAfterMs = Math.max(0, Number(error.retryAfterSeconds || 0) * 1000);
-  const delayMs = Math.max(analyticsRetryDelayMs, retryAfterMs) + Math.round(Math.random() * 750);
+  const retryDelayMs = analyticsRetryDelayMs * Math.min(12, retryEntries[0].attempts);
+  const delayMs = Math.max(retryDelayMs, retryAfterMs) + Math.round(Math.random() * 750);
   if (!analyticsFlushTimer) analyticsFlushTimer = setTimeout(analyticsFlush, delayMs);
+}
+
+function analyticsDeliveryBody(group, entries = group.entries) {
+  return {
+    token: group.token,
+    events: entries.map(({ type, learningGeneration, event }) => ({
+      eventId: event.eventId, type: type || "interaction", learningGeneration, payload: event
+    }))
+  };
+}
+
+function analyticsDeliveryHeaders(group) {
+  return { "X-Study-Arm": group.studyArm || "", "X-Study-Run": group.runId || "" };
+}
+
+function analyticsAcknowledge(group, payload, entries = group.entries) {
+  if (payload?.ok !== true || payload.eventIds?.length !== entries.length) {
+    throw new Error("Incomplete learning event receipt");
+  }
+  for (const entry of entries) {
+    if (!entry.storageKey) continue;
+    try { localStorage.removeItem(entry.storageKey); } catch { /* Retry is idempotent. */ }
+  }
 }
 
 function analyticsFlush() {
@@ -581,19 +687,19 @@ function analyticsFlush() {
   if (!analyticsQueue.length) return analyticsFlushChain;
   const batch = analyticsQueue.splice(0);
   const groups = analyticsBatchGroups(batch);
+  const deliveries = groups.map((group) => {
+    const deliveryId = ++analyticsDeliverySequence;
+    analyticsInFlightGroups.set(deliveryId, group);
+    return [deliveryId, group];
+  });
   const flushGroups = async () => {
-    for (const group of groups) {
-      const deliveryId = ++analyticsDeliverySequence;
-      analyticsInFlightGroups.set(deliveryId, group);
+    for (const [deliveryId, group] of deliveries) {
       try {
-        await apiRequest("api/learning/events", {
-          token: group.token,
-          events: group.events.map((event) => ({
-            eventId: event.eventId,
-            type: "interaction",
-            payload: event
-          }))
-        }, { timeoutMs: 10000 });
+        const receipt = await apiRequest("api/learning/events", analyticsDeliveryBody(group), {
+          timeoutMs: 10000,
+          headers: analyticsDeliveryHeaders(group)
+        });
+        analyticsAcknowledge(group, receipt);
       } catch (error) {
         analyticsRequeueFailedGroup(group, error);
       } finally {
@@ -623,14 +729,14 @@ function analyticsFlushBeforeUnload() {
   clearTimeout(analyticsFlushTimer);
   analyticsFlushTimer = null;
   const pending = [
-    ...analyticsQueue.splice(0),
+    ...analyticsQueue,
     ...Array.from(analyticsInFlightGroups.values()).flatMap((group) => group.entries || [])
   ];
   if (!pending.length) return;
   const seen = new Set();
   const batch = pending.filter((entry) => {
     const key = [
-      entry?.participantId || "",
+      analyticsScopeKey(entry),
       entry?.token || "",
       entry?.event?.eventId || ""
     ].join("\n");
@@ -638,28 +744,31 @@ function analyticsFlushBeforeUnload() {
     seen.add(key);
     return true;
   });
-  analyticsBatchGroups(batch).forEach((group) => {
-    const body = JSON.stringify({
-      token: group.token,
-      events: group.events.map((event) => ({
-        eventId: event.eventId,
-        type: "interaction",
-        payload: event
-      }))
-    });
-
-    if (navigator.sendBeacon) {
-      const blob = new Blob([body], { type: "application/json" });
-      if (navigator.sendBeacon("api/learning/events", blob)) return;
+  // Keepalive requests share a browser quota. Leave the rest in the outbox.
+  let remainingBytes = 56 * 1024;
+  for (const group of analyticsBatchGroups(batch)) {
+    const entries = [];
+    let body = "";
+    let bodyBytes = 0;
+    for (const entry of group.entries) {
+      const candidate = JSON.stringify(analyticsDeliveryBody(group, [...entries, entry]));
+      const bytes = new Blob([candidate]).size;
+      if (bytes > remainingBytes) break;
+      entries.push(entry);
+      body = candidate;
+      bodyBytes = bytes;
     }
-
+    if (!entries.length) continue;
+    remainingBytes -= bodyBytes;
     fetch("api/learning/events", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...analyticsDeliveryHeaders(group) },
       body,
       keepalive: true
-    }).catch(() => {});
-  });
+    }).then(response => response.ok ? response.json() : null)
+      .then(payload => analyticsAcknowledge(group, payload, entries))
+      .catch(() => {});
+  }
 }
 
 function analyticsRecordPath(unit, reason = "open") {
@@ -850,6 +959,7 @@ function analyticsResetParticipantSession() {
 function analyticsBeginParticipantSession() {
   if (!isSignedIn() || analyticsParticipantSessionActive) return false;
   syncAnalyticsSessionScope();
+  analyticsRestorePending();
   const now = Date.now();
   analyticsParticipantSessionActive = true;
   analyticsParticipantSessionStartedAt = now;
@@ -1009,6 +1119,15 @@ function setupInteractionTracking() {
   };
   window.addEventListener("pagehide", endForUnload);
   window.addEventListener("beforeunload", endForUnload);
+  window.addEventListener("online", () => {
+    analyticsRestorePending();
+    analyticsFlush();
+  });
+  window.addEventListener("cq:three-arm-state", ({ detail }) => {
+    if (!detail?.runId || !isSignedIn()) return;
+    analyticsRestorePending();
+    if (analyticsQueue.length && !analyticsFlushTimer) analyticsFlushTimer = setTimeout(analyticsFlush, 5000);
+  });
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     unloadHandled = false;

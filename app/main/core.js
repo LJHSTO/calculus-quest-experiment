@@ -932,6 +932,7 @@ async function apiRequest(path, body = {}, options = {}) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...options.headers,
         ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {})
       },
       body: JSON.stringify(body),
@@ -1503,14 +1504,16 @@ function learningEventDeliveryRetryable(error = {}) {
   return !status || status === 408 || status === 425 || status === 429 || status >= 500;
 }
 
-async function deliverLearningEvent(item, token) {
+async function deliverLearningEvent(item, token, headers) {
   let lastError = null;
   for (let attempt = 0; attempt < learningEventMaxDeliveryAttempts; attempt += 1) {
     try {
-      return await apiRequest("/api/learning/events", {
+      const receipt = await apiRequest("/api/learning/events", {
         token,
         events: [item]
-      }, { timeoutMs: 10000 });
+      }, { timeoutMs: 10000, headers });
+      if (receipt?.ok !== true || receipt.eventIds?.length !== 1) throw new Error("Incomplete learning event receipt");
+      return receipt;
     } catch (error) {
       lastError = error;
       if (
@@ -1540,11 +1543,20 @@ async function trackLearningEvent(type, payload = {}, syncSnapshot = true) {
       }
     : { value: payload, timing: { clientAt } };
   if(window.OperationGuide?.context)eventPayload.operationGuide=window.OperationGuide.context;
-  const request = deliverLearningEvent({
+  const item = {
     eventId: learningEventClientId(),
     type,
+    learningGeneration: analyticsCurrentGeneration(),
     payload: eventPayload
-  }, token);
+  };
+  eventPayload.eventId = item.eventId;
+  const entry = { ...analyticsDeliveryScope(), token, type, learningGeneration: item.learningGeneration, event: eventPayload };
+  const group = { ...entry, entries: [entry] };
+  analyticsStorePending(entry);
+  const deliveryId = ++analyticsDeliverySequence;
+  analyticsInFlightGroups.set(deliveryId, group);
+  const request = deliverLearningEvent(item, token, analyticsDeliveryHeaders(group))
+    .then(receipt => analyticsAcknowledge(group, receipt));
   learningEventRequests.add(request);
   if (syncSnapshot && state.authToken === token && !authTransitionInProgress) {
     queueLearningSnapshot(type);
@@ -1554,6 +1566,7 @@ async function trackLearningEvent(type, payload = {}, syncSnapshot = true) {
   } catch (error) {
     console.warn("Learning event sync failed:", error.message);
   } finally {
+    analyticsInFlightGroups.delete(deliveryId);
     learningEventRequests.delete(request);
   }
 }

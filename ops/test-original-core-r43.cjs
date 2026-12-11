@@ -5,14 +5,23 @@ const root=path.resolve(__dirname,'..');
 const preferenceContract=require('../app/shared/learner-preferences');
 const configuration=process.env.CORE_TEST_CONFIGURATION?.split(',');
 const depthFor={hint:'L2',guided:'L3',example:'L5'};
+const extensionAnswers={
+  'GH-01-K01':{r:-2,s:3,k:1,value:-5},
+  'GH-01-K02':{x:1,hole:3,point:-2,rule:'a'},
+  'GH-01-K03':{y0:-3,y1:-1,y2:2,y3:2},
+  'GH-02-K01':{limit:9,point:-5},
+  'GH-02-K02':{mean:3,exists:'no'},
+  'GH-02-K03':{offset:-2,point:3}
+};
 (async()=>{
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'cq-original-core-'));
   const db=fs.mkdtempSync(path.join(root,'data/rehearsal/temp-original-core-'));
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port+'/calculus_quest/';
+  const adminToken=crypto.randomUUID();
   const log=fs.openSync(path.join(output,'server.log'),'w');
   const server=spawn(process.execPath,['server.js',String(port)],{cwd:root,env:{...process.env,NODE_ENV:'development',HOST:'127.0.0.1',BASE_PATH:'/calculus_quest',
-    LOCAL_REVIEW_MODE:'true',TEAM_TEST_CHANNEL:'',TEAM_TEST_PUBLIC_ORIGIN:'',DB_PATH:path.join(db,'test.db'),ADMIN_TOKEN:crypto.randomBytes(32).toString('hex'),
+    LOCAL_REVIEW_MODE:'true',TEAM_TEST_CHANNEL:'',TEAM_TEST_PUBLIC_ORIGIN:'',DB_PATH:path.join(db,'test.db'),ADMIN_TOKEN:adminToken,
     LLM_PROVIDER:'mock',GRADING_LLM_PROVIDER:'mock',ASSESSMENT_LLM_ENABLED:'false',COACH_NARRATION_LLM_ENABLED:'false',MAIN_LEARNING_PROTOCOL_FILE:'',
     PROACTIVE_EXPERIMENT_CHAPTER_ID:'V14-C1',PROACTIVE_POLICY_MODE:'active',PROACTIVE_PARTICIPATION_MODE:'implicit-pilot',
     PROACTIVE_ASSIGNMENT_SALT:'synthetic-only',PROACTIVE_EXPERIMENT_ARMS:'treatment_full',PROACTIVE_DISPLAY_ARMS:'treatment_full',
@@ -257,7 +266,7 @@ const depthFor={hint:'L2',guided:'L3',example:'L5'};
         await fill('#out-a',8);await fill('#out-b',10);await click('button[onclick="submitComparison()"]');
         assert.equal(await frame.locator('#compare-rule-a').innerText(),'丙');
         assert.equal(await frame.locator('#compare-rule-b').innerText(),'丁');
-        assert.match(await frame.locator('#reason-question').innerText(),/x = 0 时与丙、丁的输出都不同/);
+        assert.match(await frame.locator('#reason-question').innerText(),/x = 0 的输出要与丙、丁都不同/);
         await click(frame.getByRole('button',{name:'2(x − 1)(x − 2)',exact:true}));
       }else if(point==='GH-01-K02'){
         if(process.env.CORE_TEST_RESUME==='true'){
@@ -384,7 +393,7 @@ const depthFor={hint:'L2',guided:'L3',example:'L5'};
       assert.equal(summary.stageCount,summary.requiredStages.length);
       assert.equal(summary.correct,point!=='GH-01-K01');
       await page.waitForFunction(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='complete');
-      assert.match(await page.locator('[data-original-core-status]').innerText(),summary.correct===false?/已提交全部必做步骤/:/已完成/);
+      assert.match(await page.locator('[data-original-core-status]').innerText(),summary.correct===false?/有结果需要核对/:/已完成/);
       await page.screenshot({path:path.join(output,point+'.png')});
       console.log('PASS',point,scene.sceneType,summary.correct,summary.comparisonCount);
       if (process.env.CORE_TEST_RESUME==='true' && !process.env.CORE_TEST_POINT && point==='GH-02-K02') {
@@ -398,6 +407,56 @@ const depthFor={hint:'L2',guided:'L3',example:'L5'};
       if(await pendingHelp.count()){
         await pendingHelp.first().click();
         await pendingHelp.first().waitFor({state:'hidden'});
+      }
+      if(process.env.CORE_TEST_EXTENSIONS==='true'){
+        assert(await page.evaluate(()=>CoreAdvancedChallenge.open(getUnit(),{source:'synthetic_audit'})));
+        const extension=page.locator('[data-core-advanced-challenge]');
+        for(const [field,value] of Object.entries(extensionAnswers[point])){
+          const input=extension.locator(`[name="${field}"]`);
+          if(await input.evaluate(node=>node.tagName)==='SELECT')await input.selectOption(String(value));
+          else await input.fill(String(value));
+        }
+        const [firstField,firstValue]=Object.entries(extensionAnswers[point])[0];
+        const firstInput=extension.locator(`[name="${firstField}"]`);
+        await firstInput.fill(String(Number(firstValue)+1));
+        const submit=extension.getByRole('button',{name:'核验我的挑战',exact:true});
+        await submit.click();
+        const feedback=extension.getByRole('status');
+        assert.equal(await feedback.getAttribute('data-correct'),'false');
+        assert.match(await feedback.innerText(),/修改后/);
+        const solution=require('../app/shared/core-advanced-challenge').tasks[point].answer;
+        assert(!(await feedback.innerText()).includes(solution));
+        await firstInput.fill(String(firstValue));await submit.click();
+        assert.equal(await feedback.getAttribute('data-correct'),'true');
+        await extension.getByRole('button',{name:'查看核心互动',exact:true}).click();
+        await extension.getByRole('button',{name:'收起挑战',exact:true}).click();
+        assert(await page.evaluate(()=>analyticsFlushUntilSettled(15000)));
+        const userId=await page.evaluate(()=>state.participant.participantId);
+        const receipt=await fetch(base+'api/admin/research/selected-participants',{
+          method:'POST',headers:{Authorization:`Bearer ${adminToken}`,'Content-Type':'application/json'},
+          body:JSON.stringify({userIds:[userId]})
+        });
+        assert.equal(receipt.status,200);
+        const {data:{tables}}=await receipt.json();
+        const events=tables.events.map(row=>({id:row.id,generation:row.learning_generation,...JSON.parse(row.payload)}));
+        const pointEvents=events.filter(event=>event.unitId===point);
+        const checked=pointEvents.filter(event=>event.eventType==='core_extension_submitted');
+        assert.deepEqual(checked.map(event=>event.data.is_correct).sort(),[false,true]);
+        assert(checked.every(event=>event.data.measured_outcome===false&&event.data.attempt_id&&event.generation>0));
+        for(const type of ['opened','core_reference_changed','closed']){
+          assert(pointEvents.some(event=>event.eventType==='core_extension_'+type),type);
+        }
+        for(const record of summary.records){
+          const row=pointEvents.find(event=>event.eventId===record.entry.eventId);
+          assert(row?.id&&row.generation>0&&row.sceneType===scene.sceneType&&row.data.resource_id,point+' verified core receipt');
+        }
+        if(point==='GH-01-K03'){
+          const decisions=tables.proactive_decisions.filter(row=>row.unit_id===point&&row.candidate_kind==='task_difficulty');
+          const refs=decisions.flatMap(row=>JSON.parse(row.evidence_refs_json));
+          assert(refs.some(ref=>ref.serverRechecked&&pointEvents.some(event=>event.id===ref.id)),
+            point+' decision evidence joins to a submitted event');
+        }
+        console.log('PASS extension, core receipts and selected export',point);
       }
     }
     assert.deepEqual(failures,[]);

@@ -148,6 +148,17 @@ async function main() {
       }
     ];
 
+    const oversized = await requestJson(baseUrl, "/api/learning/events", {
+      method: "POST",
+      token,
+      body: { events: Array.from({ length: 101 }, (_, index) => ({
+        ...events[0],
+        eventId: `oversized-${index}`
+      })) }
+    });
+    assert.equal(oversized.response.status, 413);
+    assert.equal(oversized.payload.code, "learning_event_batch_too_large");
+
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const submittedEvents = attempt === 0
         ? events

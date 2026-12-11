@@ -22,9 +22,9 @@
           var url=new URL(input instanceof Request?input.url:input,document.baseURI);
           if(url.origin===location.origin&&url.pathname.includes('/api/')){
             var options=Object.assign({},init||{}),headers=new Headers(options.headers||(input instanceof Request?input.headers:undefined));
-            headers.set('X-Study-Arm',value);
+            if(!headers.has('X-Study-Arm'))headers.set('X-Study-Arm',value);
             var runId=window.ThreeArmStudyUI?.run?.id;
-            if(runId&&!/\/api\/auth\//.test(url.pathname)&&!url.pathname.endsWith('/api/study/enroll'))headers.set('X-Study-Run',runId);
+            if(runId&&!headers.has('X-Study-Run')&&!/\/api\/auth\//.test(url.pathname)&&!url.pathname.endsWith('/api/study/enroll'))headers.set('X-Study-Run',runId);
             options.headers=headers;
             return originalFetch.call(window,input,options);
           }

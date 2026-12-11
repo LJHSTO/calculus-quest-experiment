@@ -1,7 +1,7 @@
 {
   "sourceLineEndings": "lf",
-  "version": "a9085f15d200f668fb39",
-  "indexSha256": "f8ca65417755380886728cc5426233f8b99a7f976d1bbf7989384daa89e826c4",
+  "version": "ad3dcf70169d019eb158",
+  "indexSha256": "18ca090bad68587df69cd71631fe9ede885a411805a3df3a5cf53c50b64029fd",
   "scripts": [
     {
       "tag": "<script src=\"app/main/request-coalescing.js?v=20260917\"></script>",
@@ -76,7 +76,7 @@
     {
       "tag": "<script src=\"app/main/core.js?v=r47\"></script>",
       "file": "app/main/core.js",
-      "sha256": "b3883eb9e5687f2d458356b7add9f211553269e749602cb20c7574c4f3a706e4"
+      "sha256": "a6ec9d6bbb2a90e756db436b6de5f5843409f374c94314a4c36f42e24a086a41"
     },
     {
       "tag": "<script src=\"app/main/system-announcements.js?v=20260726-announcements-v7\"></script>",
@@ -101,7 +101,7 @@
     {
       "tag": "<script src=\"app/main/proactive-learning.js?v=20261206-batch5\"></script>",
       "file": "app/main/proactive-learning.js",
-      "sha256": "c6d44f98d48c6ca4dd8a52ed945b270a9dfd1e5d62d4552973ed320bf2c704f4"
+      "sha256": "5a8401a5f307503578b29e1cd1951073cfcd5e4533475384be87523f653539ca"
     },
     {
       "tag": "<script src=\"lib/active-time-policy.js?v=20260818-active-time-v1\"></script>",
@@ -111,7 +111,7 @@
     {
       "tag": "<script src=\"app/main/analytics.js?v=20260818-active-time-v1\"></script>",
       "file": "app/main/analytics.js",
-      "sha256": "a9ebc8d77a991e3a4873e241e0991247a242a2c487a2d92a26ecce0e9108fff9"
+      "sha256": "41656f9b0df45a51a92023681d61820bda1e4c435a0cef875b2efe297a0ba024"
     },
     {
       "tag": "<script src=\"app/main/courseware-event-contract.js?v=20260908-contract-v1\"></script>",
@@ -131,12 +131,12 @@
     {
       "tag": "<script src=\"app/main/core-advanced-challenge.js?v=20261125\"></script>",
       "file": "app/main/core-advanced-challenge.js",
-      "sha256": "5c470eb24aa3dfcf4035a30a4de94aeb75c7425c94cdc1f9a0449e77927e3c81"
+      "sha256": "70d51291929d6005cf181818ed9683276357cf859bd480c7ed52a94fa8e9f9ab"
     },
     {
       "tag": "<script src=\"app/main/render-learning.js?v=r47\"></script>",
       "file": "app/main/render-learning.js",
-      "sha256": "c192b23cc2226a23c7d2bcc7f5dcbf148a9e8bdd8767c1f82eae3f5021ad96e9"
+      "sha256": "bd0cda4aa0fb79b4c77d67c284d986662eed374db6f8123213acc6da476048a4"
     },
     {
       "tag": "<script src=\"app/main/recommendations.js?v=20260722-multi-scene-v1\"></script>",

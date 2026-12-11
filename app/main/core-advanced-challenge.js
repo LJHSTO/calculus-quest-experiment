@@ -24,6 +24,13 @@
     try{localStorage.setItem(draft.key,JSON.stringify(draft));}catch{}
     if(typeof saveState==='function')saveState();
   }
+  function trackChallenge(unit,draft,action,data={},eventId){
+    analyticsTrack('core_extension_'+action,{unitId:unit.id,eventId,data:{
+      scope:unit.id,extension_version:content.version,measured_outcome:false,source:'optional_extension',
+      ...(draft.challengeMode?{challengeMode:draft.challengeMode}:{}),
+      ...(draft.originContext?{origin_context:draft.originContext}:{}),...data
+    }});
+  }
   function drawGraph(host,task,answer){
     if(!task.graph)return;
     const value=(id,fallback=0)=>Number.isFinite(Number(answer[id]))&&answer[id]!==''?Math.max(-8,Math.min(8,Number(answer[id]))):fallback;
@@ -63,9 +70,9 @@
     const actions=el('div',null,'core-advanced-actions');
     const original=el('button','查看核心互动','core-advanced-original');original.type='button';original.setAttribute('aria-expanded','false');
     const syncOriginal=()=>{const show=host.classList.contains('advanced-show-original');original.textContent=show?'收起核心互动':'查看核心互动';original.setAttribute('aria-expanded',String(show));};
-    original.onclick=()=>{host.classList.toggle('advanced-show-original');syncOriginal();};
+    original.onclick=()=>{const shown=host.classList.toggle('advanced-show-original');syncOriginal();trackChallenge(unit,draft,'core_reference_changed',{shown});};
     section.addEventListener('cq:challenge-shown',syncOriginal);
-    const close=el('button','收起挑战','core-advanced-close');close.type='button';close.onclick=()=>{draft.open=false;persist(unit,draft);section.remove();host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');};actions.append(original,close);title.append(actions);
+    const close=el('button','收起挑战','core-advanced-close');close.type='button';close.onclick=()=>{draft.open=false;persist(unit,draft);section.remove();host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');trackChallenge(unit,draft,'closed');};actions.append(original,close);title.append(actions);
     section.append(title);
     section.append(el('p',task.prompt));
     if(task.table){const table=el('table');task.table.forEach((row,i)=>{const tr=el('tr');row.forEach(value=>tr.append(el(i?'td':'th',value)));table.append(tr);});section.append(table);}
@@ -101,7 +108,9 @@
       if(draft.attempts.at(-1)?.signature!==signature){
         const attempt={attemptId:root.crypto.randomUUID(),at:new Date().toISOString(),signature,...verified};
         draft.attempts.push(attempt);draft.attempts=draft.attempts.slice(-20);persist(unit,draft);
-        analyticsTrack('core_extension_submitted',{unitId:unit.id,eventId:'original-extension:'+attempt.attemptId,data:{scope:unit.id,extension_version:content.version,attempt_id:attempt.attemptId,response:verified.answer,is_correct:verified.correct,measured_outcome:false,source:'optional_extension',...(mastery?{challengeMode:draft.challengeMode}:{}),...(draft.originContext?{origin_context:draft.originContext}:{})}});
+        trackChallenge(unit,draft,'submitted',{attempt_id:attempt.attemptId,response:verified.answer,is_correct:verified.correct},'original-extension:'+attempt.attemptId);
+      }else{
+        trackChallenge(unit,draft,'rechecked',{attempt_id:draft.attempts.at(-1).attemptId});
       }
       showResult(verified);
     };
@@ -112,7 +121,11 @@
   }
   function open(unit, origin = null){
     if(!content.tasks[unit?.id]||unit.id!==currentUnitId)return false;
-    const draft=draftFor(unit,true);draft.open=true;if(origin&&typeof origin==='object')draft.originContext=origin;persist(unit,draft);return mount(unit,true);
+    const draft=draftFor(unit,true),resumed=draft.attempts.length>0;
+    draft.open=true;if(origin&&typeof origin==='object')draft.originContext=origin;persist(unit,draft);
+    const mounted=mount(unit,true);
+    if(mounted)trackChallenge(unit,draft,'opened',{resumed});
+    return mounted;
   }
   function unlock(unit){
     if(!content.tasks[unit?.id]||unit.id!==currentUnitId)return false;

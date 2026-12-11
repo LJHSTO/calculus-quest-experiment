@@ -3680,7 +3680,7 @@ function coursewareSemanticEventType(type = "", payload = {}) {
   return eventType.startsWith("courseware_") ? eventType : "";
 }
 
-function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = nowIso()) {
+function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = nowIso(), capturedGeneration) {
   const sourcePayload = payload && typeof payload === "object" && !Array.isArray(payload)
     ? payload
     : {};
@@ -3688,7 +3688,9 @@ function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = n
   const exposureEvent = type === "interaction" && [
     "proactive_surface_visible", "knowledge_proactive_suggestion_interacted"
   ].includes(String(sourcePayload.eventType || sourcePayload.data?.eventType || ""));
-  const learningGeneration = db.currentLearningGeneration(userId, createdAt);
+  const currentGeneration = db.currentLearningGeneration(userId, createdAt);
+  const learningGeneration = Number.isInteger(capturedGeneration) && capturedGeneration > 0
+    && capturedGeneration <= currentGeneration ? capturedGeneration : currentGeneration;
   if (!eventType && !exposureEvent) {
     return { payload: sourcePayload, learningGeneration };
   }
@@ -5971,7 +5973,11 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       const body = await readJsonBody(req);
       const auth = authenticate(req, body);
       if (!auth) { sendJson(res, 401, { ok: false, message: "请先登录。" }); return; }
-      const events = Array.isArray(body.events) ? body.events.slice(0, 100) : [];
+      const events = Array.isArray(body.events) ? body.events : [];
+      if (events.length > 100) {
+        sendJson(res, 413, { ok: false, code: "learning_event_batch_too_large", message: "每批最多接收 100 条学习事件。" });
+        return;
+      }
       const eventIds = [];
       const lectureVisits = new Set();
       const receivedAt = new Date();
@@ -5988,7 +5994,8 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           auth.participant.id,
           eventType,
           item.payload,
-          createdAt
+          createdAt,
+          item.learningGeneration
         );
         eventIds.push(eventId);
         db.insertEvent({
@@ -5999,7 +6006,8 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           learning_generation: boundEvent.learningGeneration,
           created_at: createdAt
         });
-        if (proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && item.payload?.unitId) lectureVisits.add(item.payload.unitId);
+        if (proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && item.payload?.unitId
+          && boundEvent.learningGeneration === db.currentLearningGeneration(auth.participant.id)) lectureVisits.add(item.payload.unitId);
       });
       if (lectureVisits.size) {
         const generation = db.currentLearningGeneration(auth.participant.id);

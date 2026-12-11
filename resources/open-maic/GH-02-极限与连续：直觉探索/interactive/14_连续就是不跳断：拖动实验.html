@@ -1076,7 +1076,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
                aria-label="空心圈大小（仅显示）">
       </div>
       <div class="btn-row">
-        <button class="btn btn-check" id="check-btn" onclick="checkContinuity()">
+        <button class="btn btn-check" id="check-btn" onclick="checkContinuity(event)">
           ✅ 检查连续性
         </button>
         <button class="btn btn-secondary" id="reset-btn" onclick="resetSimulation()">
@@ -1494,10 +1494,22 @@ function animationLoop(timestamp) {
 // ============================================================
 // CONTINUITY CHECK
 // ============================================================
-function checkContinuity() {
+function checkContinuity(event) {
   state.checked = true;
   updateReadouts();
   updateContinuityFeedback();
+  if (event?.isTrusted) {
+    window.OpenMaicLearningEvidence?.recordChallenge({
+      challenge_id: "GH-02-K03-place-point",
+      knowledge_point_id: "GH-02-K03",
+      scene_type: "simulation",
+      task_version: "continuity-point-check-v1",
+      evidence_scope: "continuity_point_practice",
+      independent: false,
+      is_correct: state.continuous,
+      parameters: { x: holeX, point_value: state.point_y_coordinate, limit: holeY }
+    });
+  }
   if (state.continuous) spawnConfetti();
   draw();
 }
@@ -1726,6 +1738,7 @@ canvas.addEventListener('touchend', handlePointerUp);
 // KEYBOARD SHORTCUTS
 // ============================================================
 document.addEventListener('keydown', function(e) {
+  if (e.target.closest?.('input,select,button,summary,textarea,[contenteditable]')) return;
   if (e.code === 'Space') {
     e.preventDefault();
     handleMainButton();
@@ -1734,7 +1747,7 @@ document.addEventListener('keydown', function(e) {
     resetSimulation();
   } else if (e.code === 'Enter' || e.code === 'KeyC') {
     e.preventDefault();
-    checkContinuity();
+    checkContinuity(e);
   }
 });
 
