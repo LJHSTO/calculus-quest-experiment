@@ -917,9 +917,10 @@
     function describe(settings) {
       const wrapped = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value }]));
       const summary = global.LearnerPreferences?.behaviorSummary?.(wrapped);
-      return summary ? Object.fromEntries(summary) : Object.fromEntries(Object.entries(settings).map(([key, value]) => [
-        key, task.behaviorByOption?.[key]?.[value]
-      ]));
+      if(summary)return Object.fromEntries(summary);
+      const descriptions=Object.fromEntries(Object.entries(settings).map(([key,value])=>[key,task.behaviorByOption?.[key]?.[value]]));
+      descriptions.D5=task.reminderPreview?.[settings.D3]?.[settings.D5]??descriptions.D5;
+      return descriptions;
     }
 
     const original = describe(task.currentSettings);
