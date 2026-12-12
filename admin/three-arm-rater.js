@@ -39,6 +39,8 @@
     if(s.evidencePrompt)parent.append(el('p',s.evidencePrompt));
     if(s.evidenceSelection)parent.append(el('p',`可选 ${s.evidenceSelection.minSelect}–${s.evidenceSelection.maxSelect} 项`));
     options(parent,s.evidence);
+    if(s.inspectionPrompt)parent.append(el('p',s.inspectionPrompt));
+    options(parent,s.inspectionConclusions);
     options(parent,s.evidenceOptions);
     options(parent,s.planChoices);
     if(s.verificationOptions){
@@ -46,6 +48,8 @@
       options(parent,s.verificationOptions);
     }
     if(s.newEvidence)parent.append(el('p',s.newEvidence));
+    if(s.conclusionPrompt)parent.append(el('p',s.conclusionPrompt));
+    options(parent,s.conclusions);
     options(parent,s.decisions);
     if(s.reasonPrompt)parent.append(el('p',s.reasonPrompt));
     options(parent,s.reasonOptions);
@@ -82,10 +86,17 @@
       for(const [i,c] of packet.question.rubric.entries())inputs.push(scoreSelect(panel,c.criterion,Number(c.points),packet.myRating?.scores?.[i],readonly));
       const label=el('label','给分依据（可选）');note=el('textarea');note.maxLength=2000;note.value=packet.myRating?.note||'';note.disabled=readonly;label.append(note);panel.append(label);readScores=()=>inputs.map(selection);
     }else{
-      const mapped={initialAnswer:'初次回答',initialReason:'初次判断依据',helpChoice:'求助选择',actionChoice:'采取的行动',checkAnswer:'检查题作答',reflectionDecision:'获得新证据后的决定',reflectionReason:'更新理由',decisionReason:'决定依据',selfCheckAnswer:'自己核对的回答',selfCheckReason:'自己核对的依据',confidence:'初次把握',actionNote:'行动说明',checkReason:'检查题依据',inspections:'实际核对的记录',choice:'情境判断',reason:'判断理由',evidenceChoice:'关键证据',verificationChoice:'核验标准',verification:'核验计划',configPlan:'配置安排'};
+      const mapped={initialAnswer:'初次回答',initialReason:'初次判断依据',helpChoice:'求助选择',actionChoice:'采取的行动',
+        inspections:'实际打开的记录',inspectionConclusion:'核查后的判断',checkAnswer:'检查题作答',reflectionConclusion:'新题的最终结论',
+        reflectionDecision:'获得新证据后的决定',reflectionReason:'更新理由',decisionReason:'决定依据',selfCheckAnswer:'自己核对的回答',selfCheckReason:'自己核对的依据',confidence:'初次把握',actionNote:'行动说明',checkReason:'检查题依据',choice:'情境判断',reason:'判断理由',evidenceChoice:'关键证据',verificationChoice:'核验标准',verification:'核验计划',configPlan:'配置安排'};
       const scoreControls={};
       for(const task of packet.tasks){
-        const fieldset=el('fieldset');fieldset.append(el('legend',task.title));const material=el('details');material.open=true;material.append(el('summary','题目、支架和新增证据'));renderSnapshot(material,task.task,'原任务');renderSnapshot(material,task.check,'检查题');renderSnapshot(material,task.update,'新增证据与决定');fieldset.append(material,el('h3','学生操作与回答'));
+        const fieldset=el('fieldset');fieldset.append(el('legend',task.title));const material=el('details');material.open=true;material.append(el('summary','题目、支架和新增证据'));
+        renderSnapshot(material,task.task,'原任务');
+        renderSnapshot(material,task.support,'查看记录');
+        renderSnapshot(material,task.check,'检查题');
+        renderSnapshot(material,task.update,'新增证据与决定');
+        fieldset.append(material,el('h3','学生操作与回答'));
         const optionLabel=(value,arr)=>arr?.find(o=>o.value===value)?.label||display(value);
         const inspectionLabel=key=>optionLabel(key,task.task?.evidence);
         for(const [key,label] of Object.entries(mapped)){
@@ -94,11 +105,17 @@
             if(text)field(fieldset,label,text);
             continue;
           }
-          if(!Object.hasOwn(task.response,key))continue;
+          if(!Object.hasOwn(task.response,key)){
+            if(key==='inspections'&&task.support&&task.events.some(event=>event.type==='support_action_saved'&&!event.inspections?.length)){
+              field(fieldset,label,'选择不打开记录，直接进入新题');
+            }
+            continue;
+          }
           let value=task.response[key];
           const optionsFor={
             evidenceChoice:task.task?.evidenceOptions,verificationChoice:task.task?.verificationOptions,
             choice:task.task?.planChoices||task.task?.options,initialReason:task.task?.evidence,
+            inspectionConclusion:task.support?.inspectionConclusions,reflectionConclusion:task.update?.conclusions,
             initialAnswer:task.task?.question?.options,checkAnswer:task.check?.question?.options,reflectionDecision:task.update?.decisions
           }[key];
           if(key==='inspections'&&Array.isArray(value))value=value.map(k=>task.observations?.[k]||inspectionLabel(k));
@@ -109,12 +126,13 @@
         if(!Object.keys(task.response).length||task.response.skipped)fieldset.append(el('p','该任务缺少作答记录，相关评分点保留缺失。'));
         const logs=el('details');logs.append(el('summary','操作记录与材料可见情况'));
         for(const event of task.events||[]){
-          const {sequence,phase,type,key,inspections,...details}=event;
+          const {sequence,phase,type,key,inspections,plannedInspections,...details}=event;
           const trail=key?[inspectionLabel(key),task.observations?.[key]].filter(Boolean).join(' · ')
+            : plannedInspections?plannedInspections.map(inspectionLabel).join('、')
             : Array.isArray(inspections)?inspections.map(inspectionLabel).join('、')||'直接进入独立检查':display(details);
           logs.append(el('p',`${sequence||''} · ${phase||''} · ${type||''} ${trail}`));
         }
-        for(const receipt of task.receipts||[])logs.append(el('p',`${receipt.phase||''} · ${receipt.kind||''} · ${receipt.visible?'有可见记录':'无可见记录'}`));
+        for(const receipt of task.receipts||[])logs.append(el('p',`${receipt.phase||''} · ${receipt.key?inspectionLabel(receipt.key):receipt.kind||''} · ${receipt.visible?'有可见记录':'无可见记录'}`));
         fieldset.append(logs);
         fieldset.append(el('h3','评分量规'),el('p',task.guide||''));if(task.scoringProcedure)fieldset.append(el('p',task.scoringProcedure));if(task.missingPolicy)fieldset.append(el('p',task.missingPolicy));
         if(task.scoringAnchors?.length){const anchors=el('details');anchors.append(el('summary','具体评分例子'));for(const a of task.scoringAnchors)anchors.append(el('p',`${a.case||''}：${a.example||''}。${a.rule||''}`));fieldset.append(anchors);}

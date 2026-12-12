@@ -135,7 +135,7 @@ async function main(){
    const done=await api(outcomes+'/submit',{chapterId:course.id,stageId,sessionId:started.sessionId,responses:Object.fromEntries(stage.items.map(q=>[q.id,q.options?.[0]?.value||'A']))},'B');assert.equal(done.status,200,JSON.stringify(done));
   }
   assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'调节迁移结束前不能读取答案');
-  const instrument=require('../lib/assessments/regulation-transfer-r54');
+  const instrument=require('../lib/assessments/regulation-transfer-r55');
   let regulation=(await api('/api/study/regulation',null,'B')).data;assert.equal(regulation.status,'available');
   assert.equal(regulation.instrumentVersion,instrument.version);
   const regulate=async(action,answers)=>{const body={runId:ids.B,revision:regulation.revision||0,requestId:crypto.randomUUID(),action,...(action==='start'?{}:{taskId:regulation.taskId,phase:regulation.phase}),...(answers?{answers}:{})};const result=await api('/api/study/regulation',body,'B');assert.equal(result.status,200,JSON.stringify(result));regulation=result.data;return body;};
@@ -180,7 +180,7 @@ async function main(){
   while(regulation.phase!=='summary'){
    if(regulation.task.kind==='scenario'){
     const pause=regulation.taskId==='pause_case';
-    await regulate('next',{choice:'change',configPlan:pause?{D1:'selective',D4:'sidebar'}:{D3:'guided',D6:'adaptive'},reasonChoice:'custom',reasonCustom:'合成理由',
+    await regulate('next',{choice:'change',configPlan:pause?{D1:'selective',D4:'sidebar'}:{D1:'selective',D3:'guided'},reasonChoice:'custom',reasonCustom:'合成理由',
       evidenceChoice:pause?'independent_and_crowded':'repeated_after_hint',verificationChoice:pause?'independent_and_visible':'independent_and_unstuck'});
    }
    else if(regulation.phase==='attempt'){
@@ -192,7 +192,7 @@ async function main(){
     if(regulation.taskId==='sensor')await regulate('skip_inspections');
     else{
      await regulate('inspect',{inspection:'four'});
-     await regulate('next');
+     await regulate('next',{inspectionConclusion:'two'});
     }
    }
    else if(regulation.phase==='check')await regulate('next',{checkAnswer:regulation.task.question.options[0].value});
@@ -220,6 +220,9 @@ async function main(){
   const actual=regulationRating.data.automaticEvidence;
   assert.equal(actual.behavior.sensor.directContinue,true);
   assert.equal(actual.behavior.sensor.scores[1],0);
+  assert.deepEqual(actual.behavior.sensor.planExecution,{planned:['left'],opened:[],overlap:[],relation:'skipped',changed:true,directContinue:true});
+  assert.equal(actual.behavior.sensor.inspectionJudgment,null);
+  assert.deepEqual(actual.behavior.rule_evidence.inspectionJudgment,{choice:'two',correct:true});
   const expectedRating=instrument.summarizeRatings({...scores,...Object.fromEntries(Object.entries(actual.behavior).map(([id,e])=>[id,[...e.scores,scores[id][2]]]))});
   assert.equal(regulationRating.data.behaviorScore,expectedRating.behaviorScore);assert.equal(regulationRating.data.scenarioScore,10);assert.equal(actual.scenarioAutoScore,12);
   assert.equal((await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin)).data.behaviorScore,expectedRating.behaviorScore);check('两道行为任务、两道情境题、答案保护和盲评分提交通过');

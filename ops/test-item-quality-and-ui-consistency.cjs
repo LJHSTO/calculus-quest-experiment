@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const route = require('../data/multi-scene-learning-route.json');
 const preferences = require('../app/shared/learner-preferences');
-const regulation = require('../lib/assessments/regulation-transfer-r53');
+const regulation = require('../lib/assessments/regulation-transfer-r55');
 const historical = require('../lib/assessments/regulation-transfer-r51');
 const { build } = require('../lib/flow-test-materials');
 const outcome = require('../lib/proactive-outcomes/functions-limits-r52');
@@ -98,6 +98,8 @@ for (const task of sections.get('regulation')) {
   assert.deepEqual(attempt.evidence, support.actions, id);
   assert.deepEqual(attempt.evidenceSelection, { type: 'multiple', minSelect: 1, maxSelect: 2, order: 'natural' }, id);
   assert.equal(support.maxInspections, attempt.evidenceSelection.maxSelect, id);
+  item({ id: `${id}-inspection`, prompt: support.inspectionPrompt, options: support.inspectionConclusions });
+  item({ id: `${id}-conclusion`, prompt: reflect.conclusionPrompt, options: reflect.conclusions });
   item({ id: `${id}-plan`, prompt: attempt.evidencePrompt, options: attempt.evidence, answer: plans[id], kind: 'multiple', maxSelect: attempt.evidenceSelection.maxSelect });
   item({ id: `${id}-decision`, prompt: '选择结论和下次回应知点的做法', options: reflect.decisions, answer: task.rubric.decisionReference.best });
   item({ id: `${id}-reason`, prompt: reflect.reasonPrompt, options: reflect.reasonOptions });
@@ -134,4 +136,4 @@ assert.doesNotMatch(read('app/main/proactive-surface.js'), /inline:\s*["']任务
 assert.match(read('app/main/three-arm-study.js'), /input.type='checkbox'/);
 assert.match(read('app/main/regulation-transfer.js'), /multiple\?'checkbox':'radio'/);
 assert.match(read('lib/three-arm-study.js'), /v\.length>\(q\.maxSelect\?\?q\.options\.length\)/);
-console.log(`PASS ${audited} item groups, ${scoredGroups} keyed comparisons, 96 live verification paths, 9 delayed items, and r53 regulation selection/scoring contracts`);
+console.log(`PASS ${audited} item groups, ${scoredGroups} keyed comparisons, 96 live verification paths, 9 delayed items, and r55 regulation selection/scoring contracts`);

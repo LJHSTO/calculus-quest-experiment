@@ -1,6 +1,6 @@
 {
   "sourceLineEndings": "lf",
-  "version": "ad3dcf70169d019eb158",
+  "version": "e2c8a7d244d40f746bfe",
   "indexSha256": "18ca090bad68587df69cd71631fe9ede885a411805a3df3a5cf53c50b64029fd",
   "scripts": [
     {
@@ -296,7 +296,7 @@
     {
       "tag": "<script src=\"app/main/regulation-transfer.js?v=r47\"></script>",
       "file": "app/main/regulation-transfer.js",
-      "sha256": "0c113480ea01c96e6ab5cd220e2a9b7d33dd7cd40eb89e4350221fb2bac76391"
+      "sha256": "cc2541d7095b57cdadf5d164a6d13db54c9dbdf1a1444c1be5778ca1f7fb8899"
     },
     {
       "tag": "<script src=\"app/main/learner-setup.js?v=r47\"></script>",
@@ -385,7 +385,7 @@
       "file": "app/main/rehearsal.css"
     }
   ],
-  "styleVersion": "2117a13b460d7580d815",
+  "styleVersion": "5ffdbf75e60d2d78c6a3",
   "styleSources": [
     {
       "file": "styles.css",
@@ -409,7 +409,7 @@
     },
     {
       "file": "app/main/regulation-transfer.css",
-      "sha256": "ec8b528c4e28d7120ef66671f23bcfc8d735cdf504b3f75c312487cc8a5b06c3"
+      "sha256": "5047c4fcc6804748fb2cec23cc1773f7579877996d02df8188160ce47d6c6425"
     },
     {
       "file": "app/main/learning-workspace.css",

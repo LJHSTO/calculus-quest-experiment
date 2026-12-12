@@ -14,7 +14,7 @@ const r48 = require('../lib/assessments/regulation-transfer-r48');
 const r49 = require('../lib/assessments/regulation-transfer-r49');
 const r50 = require('../lib/assessments/regulation-transfer-r50');
 const r51 = require('../lib/assessments/regulation-transfer-r51');
-const instrument = require('../lib/assessments/regulation-transfer-r53');
+const instrument = require('../lib/assessments/regulation-transfer-r55');
 const previous = require('../lib/assessments/regulation-transfer-r37');
 const core = require('../app/shared/core-learning-task');
 const optionOrder = require('../lib/assessment-option-order');
@@ -345,20 +345,23 @@ async function regulationJourney(page, api, actor) {
     if (id === 'sensor') await dialog.locator('[data-visual=zoom_track_1]').waitFor();
     await selected('initialAnswer', initial);
     for (const key of evidence) await selected('initialReason', key);
-    await go('保存，继续下一步');
+    await go('保存计划，开始核查');
     for (const key of id === 'sensor' ? ['left', 'right'] : ['four', 'five']) {
       await dialog.locator(`[data-inspection=${key}]`).click();
       await dialog.locator(`[data-inspection=${key}] .reg-inspected`).waitFor();
     }
+    await selected('inspectionConclusion', id === 'sensor' ? 'different' : 'one');
     await go('继续做一道新题');
     await selected('checkAnswer', independent);
     await go('保存，继续下一步');
+    await selected('reflectionConclusion', id === 'sensor' ? 'discontinuous' : 'model_d');
     await selected('reflect-decision', update);
     await selected('reflectionReasonChoice', id === 'sensor' ? 'two_sided_mismatch' : 'divergence_match');
     await go('保存，进入下一任务');
   }
   for (const id of ['pause_case', 'impasse_case']) {
-    const response = scenarioAnswers[id], session = await state();
+    const response = { ...scenarioAnswers[id] }, session = await state();
+    if (id === 'impasse_case') response.configPlan = { D1: 'standard', D3: 'guided' };
     assert.equal(session.taskId, id);
     assert.doesNotMatch(JSON.stringify(session), /scenarioAutoScore|evidencePoints|automaticScoringRules/);
     for (const key of ['evidenceOptions', 'verificationOptions']) {
@@ -385,7 +388,7 @@ async function regulationJourney(page, api, actor) {
   assert.deepEqual(packet.automaticEvidence.behavior.rule_evidence.scores, [2,2]);
   assert.equal(packet.rubric.length, 4);
   assert.equal(Object.hasOwn(packet, 'arm'), false);
-  assert.deepEqual(packet.responses.impasse_case.configPlan, scenarioAnswers.impasse_case.configPlan);
+  assert.deepEqual(packet.responses.impasse_case.configPlan, { D1: 'standard', D3: 'guided' });
   assert.equal(packet.presentedOptionOrder['impasse_case:attempt'].verificationOptions.length, 4);
   assert.deepEqual(packet.presentedOptionOrder['impasse_case:attempt'].options, ['change', 'keep', 'observe']);
   const scores = { sensor:[0,0,2], rule_evidence:[0,0,2], pause_case:[2,1,1], impasse_case:[2,2,1] };
@@ -515,7 +518,7 @@ async function browserJourney() {
     }
     for (const [arm, mobile] of [['B',false], ['C',true]]) {
       const actor = actors[arm], page = await learner(actor, mobile);
-      console.log(`Checking r52 learner and rater flow for ${arm} (${mobile?'mobile':'desktop'})`);
+      console.log(`Checking r55 learner and rater flow for ${arm} (${mobile?'mobile':'desktop'})`);
       await destination(page, 'regulation');
       await regulationJourney(page, api, actor);
       await page.close();
@@ -534,14 +537,14 @@ async function browserJourney() {
         await item.locator('.item-body').waitFor();
       }
       const materials = await flow.locator('#section-regulation').innerText();
-      assert.match(materials, /直接显示一条线索.*左右极限不等/s);
-      assert.match(materials, /较短间隔.*模型甲.*后续补测/s);
+      assert.match(materials, /直接展示所选讲解.*高度会相同.*现有记录还不能判断/s);
+      assert.match(materials, /较短等待.*模型甲.*几种模型符合数据/s);
       assert.match(materials, /独立检验[\s\S]*?知点已自动安静收起/);
       assert.match(materials, /分叉点数据到齐.*方案丙.*方案丁.*实测输出/s);
-      assert.match(materials, /设置与学习记录.*当时六维设置.*三题过程记录.*独立检查与反馈/s);
+      assert.match(materials, /设置与学习记录.*当时的设置.*三道题的过程.*独立检查与感受/s);
       assert.match(materials, /原设置对应的知点行为/);
       assert.match(materials, /客观计分规则/);
-      assert.match(materials, /☐\s*放大[\s\S]*?x=4 左侧近处 \[3\.4, 4\)/);
+      assert.match(materials, /☐\s*放大[\s\S]*?左侧近处/);
       assert.match(materials, /此阶段可见的记录/);
       assert.doesNotMatch(materials, /\[object Object\]|reflectionReasonChoice|curves_abc|independent_and_crowded/);
       assert.equal(await flow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -582,6 +585,9 @@ async function browserJourney() {
     const replay = build({ ...exportData, processMetrics: undefined }, { mode:'preview' });
     verifyMetrics(replay.participants.find(row => row.runId === b));
     assert.equal(participant.scenarioAutoScore, 12);
+    assert.deepEqual(participant.regulationInspectionPlans.sensor.opened, ['left', 'right']);
+    assert.equal(participant.regulationInspectionPlans.rule_evidence.relation, 'as_planned');
+    assert.deepEqual(participant.regulationInspectionJudgments.rule_evidence, { choice: 'one', correct: true });
     assert.equal(participant.scenarioScore, 9);
     assert.equal(participant.bArmTrajectory.length, 4);
     assert.equal(analysis.participants.find(row => row.arm === 'C').bArmTrajectory.length, 0);
@@ -626,5 +632,5 @@ async function browserJourney() {
 (async () => {
   scoreCases();
   scoreR50(); verifyStructuredRationales(); metricsFixture(); directProcessFixture(); await historicalSessions(); await browserJourney();
-  console.log('PASS Batch 4: B-only causal stories, historical score compatibility, r52 learner/rater/export flow, process metrics, desktop and mobile');
+  console.log('PASS Batch 4: B-only causal stories, historical score compatibility, r55 learner/rater/export flow, process metrics, desktop and mobile');
 })().catch(error => { console.error(error); process.exitCode = 1; });

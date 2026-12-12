@@ -1,12 +1,13 @@
 (function(global){
   'use strict';
-  let model=null,dialog=null,body=null,status=null,clockNode=null,ownerToken='',ownerKey='',draft={},saveTimer=0,timer=0,observer=null,visibleTimer=0,queue=Promise.resolve(),pending=null,busy=false,offset=0,epoch=0;
+  let model=null,dialog=null,body=null,status=null,clockNode=null,ownerToken='',ownerKey='',draft={},saveTimer=0,timer=0,queue=Promise.resolve(),pending=null,busy=false,offset=0,epoch=0;
+  const visibilityChecks = new Set();
   const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
   const token=()=>typeof state!=='undefined'?state.authToken:'';
   const id=()=>crypto.randomUUID();
   const context=()=>ownerToken&&ownerToken===token()&&model?{runId:model.runId,status:model.status,deadlineAt:model.deadlineAt}:null;
   function notify(){const current=context();global.dispatchEvent(new CustomEvent('cq:regulation-state',{detail:{runId:current?.runId||null,status:current?.status||null,opened:Boolean(current&&dialog?.open)}}));}
-  function close(){clearTimeout(saveTimer);clearInterval(timer);clearTimeout(visibleTimer);observer?.disconnect();if(dialog){dialog._visibility=null;dialog.close();}notify();global.KnowledgeAssistant?.refreshSupportSurface?.();}
+  function close(){clearTimeout(saveTimer);clearInterval(timer);stopVisibility();dialog?.close();notify();global.KnowledgeAssistant?.refreshSupportSurface?.();}
   function reset(){epoch++;close();model=null;draft={};pending=null;ownerToken='';queue=Promise.resolve();notify();}
   async function request(payload){
     const expectedToken=ownerToken,expectedEpoch=epoch;
@@ -31,7 +32,7 @@
         const replay=await send(previous);
         if(same)return replay;
       }
-      if(action==='visible'&&(!dialog?.open||model.receipt?.id!==extra.receiptId||model.receipt.visible))return model;
+      if(action==='visible'&&(!dialog?.open||!awaitingVisibility(extra.receiptId)))return model;
       if((model.taskId??null)!==target.taskId||model.phase!==target.phase){
         render();
         return model;
@@ -68,7 +69,7 @@
     if(!model?.taskId)return {};
     const rationale=key=>model.instrument.separateRationale?[key+'Choice',key+'Custom',key+'Note']:[key,key+'Choice'];
     const keys=model.task?.kind==='scenario'?['choice','verification','configPlan','evidenceChoice','verificationChoice',...rationale('reason')]
-      :{attempt:['initialAnswer','initialReason','confidence'],support:['helpChoice','actionChoice','decisionReason','actionNote','selfCheckAnswer','selfCheckReason'],check:['checkAnswer','checkReason'],reflect:['reflectionDecision',...(model.instrument.separateReflectionConclusion?['reflectionConclusion']:[]),...rationale('reflectionReason')]}[model.phase]||[];
+      :{attempt:['initialAnswer','initialReason','confidence'],support:['helpChoice','actionChoice','decisionReason','actionNote','selfCheckAnswer','selfCheckReason','inspectionConclusion'],check:['checkAnswer','checkReason'],reflect:['reflectionDecision',...(model.instrument.separateReflectionConclusion?['reflectionConclusion']:[]),...rationale('reflectionReason')]}[model.phase]||[];
     return Object.fromEntries(keys.filter(k=>Object.hasOwn(draft,k)).map(k=>[k,draft[k]]));
   }
   async function persist(){clearTimeout(saveTimer);if(model?.status==='active'&&model.taskId){status.textContent='正在保存…';await post('draft',fields());status.textContent='草稿已保存';}}
@@ -154,32 +155,36 @@
   function figure(parent,q){if(!q?.figure)return;const f=q.figure;if(!/^assets\/assessment\/functions-limits-(?:r11\/[a-z0-9-]+\.svg|r34\/sensor\.png|r37\/sensor\.svg)$/.test(f.src))return;const wrap=el('figure',undefined,'reg-figure'),img=el('img');img.src=typeof assessmentFigureUrl==='function'?assessmentFigureUrl(f):f.src;img.alt=f.alt;img.width=f.width;img.height=f.height;wrap.append(img,el('figcaption',f.caption));parent.append(wrap);}
   function math(parent,q,key){if(q.table){const table=el('table');table.className='reg-evidence-table';q.table.forEach((row,i)=>{const tr=el('tr');row.forEach(cell=>tr.append(el(i?'td':'th',cell)));table.append(tr);});parent.append(table);}const section=el('section',undefined,'reg-question');section.append(el('h3',q.prompt));figure(section,q);choices(section,'请选择你的回答',key,q.options.filter(o=>o.value!=='__skip__'));const skip=el('button','这道数学题暂不作答','reg-text-button');skip.type='button';skip.onclick=()=>{changed(key,'__skip__');for(const radio of section.querySelectorAll('input'))radio.checked=false;skip.textContent='已选择：这道数学题暂不作答';};if(draft[key]==='__skip__')skip.textContent='已选择：这道数学题暂不作答';if(!model.instrument?.compactEvidence)section.append(skip);parent.append(section);}
   function previous(parent,q,key){const details=el('details',undefined,'reg-previous');details.open=true;details.append(el('summary','查看刚才的题目和自己的回答'),el('p',q.prompt));figure(details,q);if(q.table){const table=el('table',undefined,'reg-evidence-table');q.table.forEach((row,i)=>{const tr=el('tr');row.forEach(v=>tr.append(el(i?'td':'th',v)));table.append(tr);});details.append(table);}details.append(el('p','你的选择：'+(q.options.find(o=>o.value===draft[key])?.label||'尚未作答')));parent.append(details);}
-  function scheduleVisibility(target){
-    const receipt=model?.receipt;
+  function awaitingVisibility(id) {
+    const record = model?.receipt?.id === id ? model.receipt : model?.observationReceipts?.find(entry => entry.id === id);
+    return record && !record.visible;
+  }
+  function stopVisibility() {
+    for (const check of visibilityChecks) check.stop();
+    visibilityChecks.clear();
+  }
+  function scheduleVisibility(target, receipt = model?.receipt){
     if(!target||!receipt||receipt.visible)return;
     const opening=epoch;
-    let inView=false;
-    const current=()=>epoch===opening&&target.isConnected&&dialog?.open&&model?.receipt?.id===receipt.id;
+    let inView=false, visibleTimer;
+    const current=()=>epoch===opening&&target.isConnected&&dialog?.open&&awaitingVisibility(receipt.id);
     const arm=()=>{
-      if(!current())return;
       clearTimeout(visibleTimer);
-      if(!inView||document.hidden||model.receipt.visible)return;
+      if(!inView||document.hidden||!current())return;
       visibleTimer=setTimeout(async()=>{
-        if(!current()||document.hidden||model.receipt.visible)return;
+        if(!current()||document.hidden)return;
         try{await post('visible',null,{receiptId:receipt.id});}
         catch(error){if(current()&&error.status!==409)status.textContent='可见状态暂未记录；你的作答仍可继续保存。';}
       },1200);
     };
     requestAnimationFrame(()=>{
       if(!current())return;
-      clearTimeout(visibleTimer);
-      observer?.disconnect();
-      observer=new IntersectionObserver(entries=>{
-        inView=entries.some(entry=>entry.intersectionRatio>=0.5);
+      const observer=new IntersectionObserver(entries=>{
+        inView=entries.at(-1).intersectionRatio>=0.5;
         arm();
       },{threshold:[0,.5,1]});
       observer.observe(target);
-      dialog._visibility=arm;
+      visibilityChecks.add({arm,stop(){clearTimeout(visibleTimer);observer.disconnect();}});
     });
   }
   function updateClock(){if(!clockNode||!model?.deadlineAt)return;const n=Math.max(0,Math.ceil((Date.parse(model.deadlineAt)-(Date.now()+offset))/1000));clockNode.textContent=`剩余 ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;if(n<=0&&model.status==='active'){clearInterval(timer);request().then(accept).then(render).catch(showError);}}
@@ -189,6 +194,7 @@
   ];
   const workbenchStepLabels = ['判断 AI 草稿', '点开数据核查', '判断新题', '选最终结论'];
   const sandboxStepLabels = ['回应知点', '动手核验', '独立检验', '更新结论'];
+  const inspectionStepLabels = ['计划核查', '查看记录', '独立判断', '更新结论'];
   const taskTitles = {
     sensor: '看图判断仪表读数的趋势', rule_evidence: '读表判断哪种程序可能在运行',
     pause_case: '调整帮助设置 · 给小林留出读图空间', impasse_case: '调整帮助设置 · 帮小周理解左右极限'
@@ -214,7 +220,8 @@
     const stepper = el('ol', undefined, 'reg-stepper');
     stepper.setAttribute('aria-label', '当前任务的四个步骤');
     steps.forEach(([phase, label], index) => {
-      const caption = model.instrument.coRegulationSandbox ? sandboxStepLabels[index] : model.instrument.directScenarioGrid ? workbenchStepLabels[index] : label;
+      const caption = model.instrument.inspectionPlanHandoff ? inspectionStepLabels[index]
+        : model.instrument.coRegulationSandbox ? sandboxStepLabels[index] : model.instrument.directScenarioGrid ? workbenchStepLabels[index] : label;
       const step = el('li', `${index + 1}. ${caption}`);
       if (model.phase === phase) step.setAttribute('aria-current', 'step');
       stepper.append(step);
@@ -799,42 +806,91 @@
       const inspected = draft.inspections || [];
       const planned = Array.isArray(draft.initialReason) ? draft.initialReason : [];
       const limited = Number.isInteger(task.maxInspections);
+      const handoff = model.instrument.inspectionPlanHandoff;
+      if (handoff) {
+        actionPane.parentElement.classList.add('reg-inspection-layout');
+        const recap = el('section', undefined, 'reg-plan-recap');
+        const planLabels = task.actions.filter(option => planned.includes(option.value)).map(option => option.label);
+        recap.append(el('h3', '你的核查计划'), el('p', planLabels.join('、')));
+        if (!inspected.length) recap.append(el('p', '点下面的按钮打开记录。可以照计划查，也可以换。每打开一项用一次机会。'));
+        else if (inspected.length < task.maxInspections) recap.append(el('p', '还可打开一项。也可以根据已有记录直接判断。'));
+        else recap.append(el('p', '点「已打开」可以回看对应记录。'));
+        actionPane.append(recap);
+      }
       if (limited) {
-        const quota = el('p', `核验配额：已用 ${inspected.length} / ${task.maxInspections} 项`, 'reg-quota-pill');
+        const quotaText = handoff
+          ? `已打开 ${inspected.length} / ${task.maxInspections} 项${inspected.length === task.maxInspections ? ' · 两次机会已用完' : ''}`
+          : `核验配额：已用 ${inspected.length} / ${task.maxInspections} 项`;
+        const quota = el('p', quotaText, 'reg-quota-pill');
         quota.setAttribute('role', 'status');
         actionPane.append(quota);
       }
+      const focusResult = (value) => {
+        const result = body.querySelector(`[data-inspection-result="${value}"]`);
+        result?.focus();
+      };
       for (const { value, label } of task.actions) {
         const control = button(label, async () => {
+          if (handoff && inspected.includes(value)) {
+            focusResult(value);
+            return;
+          }
           const scroll = body.scrollTop;
+          const hadJudgment = draft.inspectionConclusion;
+          clearTimeout(saveTimer);
+          if (hadJudgment && hadJudgment !== model.draft.inspectionConclusion) await post('draft', fields());
           await post('inspect', { inspection: value });
           render();
           body.scrollTop = scroll;
-          body.querySelector(`[data-inspection="${value}"]`)?.focus({ preventScroll: true });
+          if (hadJudgment) status.textContent = '记录已更新，请根据两条记录重新判断。';
+          if (handoff) focusResult(value);
+          else body.querySelector(`[data-inspection="${value}"]`)?.focus({ preventScroll: true });
         }, 'reg-secondary');
         control.dataset.inspection = value;
-        if (planned.includes(value)) control.append(el('span', '已预选', 'reg-planned'));
-        if (inspected.includes(value)) control.append(el('span', '✓ 已查看', 'reg-inspected'));
+        const opened = inspected.includes(value);
+        if (planned.includes(value) && (!handoff || !opened)) {
+          const planLabel = inspected.length >= task.maxInspections ? '原计划 · 未打开' : '原计划';
+          control.append(el('span', handoff ? planLabel : '已预选', 'reg-planned'));
+        }
+        if (opened) control.append(el('span', handoff ? '✓ 已打开' : '✓ 已查看', 'reg-inspected'));
         else if (limited && inspected.length >= task.maxInspections) control.disabled = true;
         controls.append(control);
       }
       actionPane.append(controls);
       if (model.instrument.explicitInspectionSkip && !inspected.length) {
-        actionPane.append(button('不核查，直接进入下一题', async () => {
+        actionPane.append(button(handoff ? '不打开记录，去做新题' : '不核查，直接进入下一题', async () => {
           clearTimeout(saveTimer);
           await post('skip_inspections');
           render();
         }, 'reg-text-button reg-inspection-skip'));
       }
       const observations = el('div', undefined, 'reg-observations');
-      for (const observation of model.observations || []) observations.append(el('p', observation, 'reg-hint'));
-      actionPane.append(observations);
+      (model.observations || []).forEach((observation, index) => {
+        const result = el('p', observation, 'reg-hint');
+        if (handoff) {
+          const key = inspected[index];
+          result.dataset.inspectionResult = key;
+          result.tabIndex = -1;
+          result.prepend(el('strong', task.actions.find(action => action.value === key)?.label));
+        }
+        observations.append(result);
+      });
+      const resultsPane = handoff ? actionPane.parentElement : actionPane;
+      if (inspected.length || !handoff) resultsPane.append(observations);
+      if (task.inspectionConclusions && inspected.length) {
+        choices(resultsPane, task.inspectionPrompt, 'inspectionConclusion', task.inspectionConclusions)
+          .classList.add('reg-inspection-conclusion');
+      }
       if (task.closureBanner) {
         const closure = el('p', task.closureBanner, 'reg-closure');
         closure.setAttribute('role', 'status');
         actionPane.append(closure);
       }
-      scheduleVisibility(observations.lastElementChild || controls);
+      if (model.observationReceipts?.length) {
+        for (const receipt of model.observationReceipts) {
+          scheduleVisibility(observations.querySelector(`[data-inspection-result="${receipt.key}"]`), receipt);
+        }
+      } else scheduleVisibility(observations.lastElementChild || controls);
     } else if (model.phase === 'check') {
       choices(actionPane, task.question.prompt, 'checkAnswer', task.question.options);
     } else {
@@ -908,11 +964,12 @@
   }
 
   function scenarioPreview(task) {
+    const concise = model.instrument.conciseSettingPreview;
     const section = el('section', undefined, 'reg-behavior-preview');
     const counter = el('p', undefined, 'reg-behavior-counter');
     counter.setAttribute('role', 'status');
     const list = el('ul', undefined, 'reg-behavior-list');
-    section.append(el('h4', '设置如何改变知点的行为'), counter, list);
+    section.append(el('h4', concise ? '新设置会怎样运作' : '设置如何改变知点的行为'), counter, list);
 
     function describe(settings) {
       const wrapped = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value }]));
@@ -932,6 +989,8 @@
         const value = effectiveSettings[id];
         const current = task.currentSettings[id];
         const changed = value !== current;
+        const linkedChange = concise && !changed && behavior[id] !== original[id];
+        if (concise && !changed && !linkedChange) continue;
         const row = el('li', undefined, changed ? 'reg-behavior-row is-changed' : 'reg-behavior-row');
         row.dataset.dimension = id;
         const heading = el('div', undefined, 'reg-behavior-label');
@@ -942,19 +1001,25 @@
           const name = setting => options.find(([optionValue]) => optionValue === setting)?.[1] || '';
           row.append(heading, el('p', `原：${name(current)} · ${original[id]}`, 'reg-behavior-before'),
             el('p', `→ ${name(value)} · ${behavior[id]}`, 'reg-behavior-after'));
-        } else row.append(heading, el('p', behavior[id]));
+        } else {
+          if (linkedChange) heading.append(el('span', '随讲解方式更新', 'reg-behavior-tag'));
+          row.append(heading, el('p', behavior[id]));
+        }
         rows.push(row);
       }
       list.replaceChildren(...rows);
-      counter.textContent = changedCount ? `当前预览：已模拟 ${changedCount} 项调整后的知点行为` : '当前预览：与原设置一致';
+      counter.textContent = concise
+        ? (changedCount ? `已改 ${changedCount} 项。下方按平台规则预览。` : '选一项新设置，就能在这里看它会怎样运作。')
+        : (changedCount ? `当前预览：已模拟 ${changedCount} 项调整后的知点行为` : '当前预览：与原设置一致');
     }
     return { section, sync };
   }
 
   function renderWorkbenchScenario(task) {
     renderCaseEpisode(task);
-    choices(scenarioSection(1, '找准问题原因'), task.evidencePrompt, 'evidenceChoice', task.evidenceOptions);
-    const plan = scenarioSection(2, '直接帮他调整“知点”设置');
+    const concise = model.instrument.conciseSettingPreview;
+    choices(scenarioSection(1, concise ? '找出关键记录' : '找准问题原因'), task.evidencePrompt, 'evidenceChoice', task.evidenceOptions);
+    const plan = scenarioSection(2, concise ? '决定怎样设置知点' : '直接帮他调整“知点”设置');
     if(task.settingsHint)plan.append(el('p', task.settingsHint, 'reg-setting-caption'));
     const count = el('p', undefined, 'reg-setting-caption');
     count.setAttribute('aria-live', 'polite');
@@ -991,6 +1056,12 @@
       }
       for (const option of alternatives.children) option.setAttribute('aria-pressed', String(draft.choice === option.dataset.choice));
       simulation?.sync({ ...task.currentSettings, ...changes });
+      if (concise) {
+        const editing = !draft.choice || draft.choice === 'change';
+        grid.hidden = !editing;
+        meter.hidden = !editing;
+        simulation.section.hidden = !Object.keys(changes || {}).length;
+      }
     }
     function edit(dimension, value) {
       const changes = { ...(draft.choice === 'change' ? draft.configPlan : {}) };
@@ -1091,20 +1162,46 @@
     if (simulation) plan.append(alternatives, direct ? meter : count, grid, simulation.section);
     else plan.append(count, grid, alternatives);
     sync();
-    const verify = scenarioSection(3, task.reasonOptions ? '选择检验方式与理由' : '选好检验方式，并写一句话理由');
+    if (concise) rationaleField(plan, task, 'reason');
+    const verify = scenarioSection(3, concise ? '选择检验方式' : task.reasonOptions ? '选择检验方式与理由' : '选好检验方式，并写一句话理由');
     choices(verify, task.verificationPrompt, 'verificationChoice', task.verificationOptions);
+    if (concise) return;
     if (task.reasonOptions) rationaleField(verify, task, 'reason');
     else textarea(verify, '用一句话说明你的安排怎样回应同学的困扰。', 'reason', '结合上面的一条具体记录。');
   }
 
+  function missingSelection(task) {
+    if (task.kind === 'scenario') {
+      if (!draft.evidenceChoice) return '请选择一条关键记录';
+      if (!draft.choice || (draft.choice === 'change' && !Object.keys(draft.configPlan || {}).length)) return '请选择设置方案';
+      if (!draft.reasonChoice) return '请选择设置理由';
+      if (draft.reasonChoice === 'custom' && !draft.reasonCustom?.trim()) return '请写下设置理由';
+      if (!draft.verificationChoice) return '请选择检验方式';
+    } else if (model.phase === 'attempt') {
+      if (!draft.initialAnswer) return '请先判断知点的建议';
+      if (!draft.initialReason?.length) return '请选出打算核查的项目';
+    } else if (model.phase === 'support') {
+      if (!draft.inspections?.length) return '请打开记录，或选择不查';
+      if (!draft.inspectionConclusion) return '请根据记录作出判断';
+    } else if (model.phase === 'check') {
+      if (!draft.checkAnswer) return '请选择你对新题的判断';
+    } else if (model.phase === 'reflect') {
+      if (!draft.reflectionConclusion) return '请选择新题的结论';
+      if (!draft.reflectionDecision) return '请选择下次的做法';
+      if (!draft.reflectionReasonChoice) return '请选择依据';
+      if (draft.reflectionReasonChoice === 'custom' && !draft.reflectionReasonCustom?.trim()) return '请写下你的依据';
+    }
+    return '';
+  }
+
   function render(){
-    clearTimeout(saveTimer);clearTimeout(visibleTimer);observer?.disconnect();clearInterval(timer);draft={...(model.draft||{})};
+    clearTimeout(saveTimer);stopVisibility();clearInterval(timer);draft={...(model.draft||{})};
     if(!dialog){dialog=el('dialog');dialog.id='regulation-transfer-dialog';dialog.className='reg-transfer-window';document.body.append(dialog);dialog.oncancel=e=>{e.preventDefault();perform(async()=>{await persist();close();});};}
-    dialog._visibility=null;
     const workbench = Boolean(model.instrument?.directScenarioGrid);
     dialog.classList.toggle('reg-workbench', workbench);
     dialog.classList.toggle('reg-visual-workbench', Boolean(model.instrument?.structuredRationale));
     dialog.classList.toggle('reg-sandbox', Boolean(model.instrument?.coRegulationSandbox));
+    dialog.classList.toggle('reg-plan-workbench', Boolean(model.instrument?.inspectionPlanHandoff));
     const head=el('header',undefined,'reg-header'),title=el('div');
     const heading = el('h2', (workbench ? (model.task?.title || model.instrument.title) : null) || (model.task && (model.instrument.compactEvidence ? taskTitles[model.task.id] : model.task.title)) || '新情境中的判断与帮助设置');
     heading.id = 'regulation-transfer-title';
@@ -1196,7 +1293,10 @@
         }else if(model.phase==='check'){body.append(el('p',t.notice,'reg-notice'));math(body,t.question,'checkAnswer');textarea(body,'这道新题的判断依据','checkReason');}
         else if(model.phase==='reflect'){if(t.checkFeedback)body.append(el('p',t.checkFeedback.label,'reg-notice'));previous(body,t.reviewQuestion,'checkAnswer');body.append(el('h3',t.prompt));choices(body,'接下来怎样处理帮助','reflectionDecision',t.decisions);textarea(body,'新题里哪一点已想清楚，或还不确定？这怎样影响下一步？','reflectionReason','写出题目中的具体条件即可，也可以结合刚才的把握；短语或数式都可以。');}
         if((!model.instrument.compactEvidence||model.phase!=='reflect'||model.instrument.editableReflectDecision||model.updateResult)&&(model.phase!=='support'||model.executedAction||!/^regulation-transfer-r(?:28|29|31|32)-/.test(model.instrument.version))){
-          const next=button(model.phase==='reflect'||t.kind==='scenario'?'保存，进入下一任务':model.phase==='support'?(model.instrument.compactEvidence?'继续做一道新题':'收起当前材料，进入新题检查'):'保存，继续下一步',async()=>{
+          const nextLabel = model.phase==='reflect'||t.kind==='scenario'?'保存，进入下一任务'
+            : model.phase==='support'?(model.instrument.compactEvidence?'继续做一道新题':'收起当前材料，进入新题检查')
+            : model.instrument.inspectionPlanHandoff && model.phase==='attempt' ? '保存计划，开始核查' : '保存，继续下一步';
+          const next=button(nextLabel,async()=>{
             const required = model.instrument.separateRationale && body.querySelector('.reg-rationale-input[required]');
             if(required && !required.value.trim()){
               required.setCustomValidity('请写一句依据，或点选一项已有依据。');
@@ -1208,7 +1308,22 @@
             await post('next',fields());
             render();
           },'reg-primary');
-          if(t.evidenceSelection){
+          if (model.instrument.inspectionPlanHandoff) {
+            const hint = el('span', undefined, 'reg-required-hint');
+            hint.id = 'reg-required-hint';
+            hint.setAttribute('role', 'status');
+            next.setAttribute('aria-describedby', hint.id);
+            const sync = () => {
+              const missing = missingSelection(t);
+              if (hint.textContent !== missing) hint.textContent = missing;
+              next.disabled = Boolean(missing);
+            };
+            body.addEventListener('change', sync);
+            body.addEventListener('input', sync);
+            body.addEventListener('click', sync);
+            footer.append(hint);
+            sync();
+          } else if(t.evidenceSelection){
             const sync=()=>{next.disabled=!draft.initialAnswer||!(draft.initialReason?.length>=t.evidenceSelection.minSelect);};
             body.addEventListener('change',sync);
             sync();
@@ -1223,6 +1338,6 @@
   }
   async function open(){epoch++;ownerToken=token();ownerKey=global.ThreeArmStudyUI?.run?.id||'';model=null;pending=null;queue=Promise.resolve();accept(await request());render();}
   global.RegulationTransferUI=Object.freeze({open,close,reset,get context(){return context();},get active(){return Boolean(context()&&model.status==='active'&&(!model.deadlineAt||Date.parse(model.deadlineAt)>Date.now()+offset));},get opened(){return Boolean(context()&&dialog?.open);}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(visibleTimer);else dialog?._visibility?.();});
+  document.addEventListener('visibilitychange',()=>{for (const check of visibilityChecks) check.arm();});
   global.addEventListener('cq:proactive-state',()=>{if(ownerToken&&token()!==ownerToken)reset();const current=global.ThreeArmStudyUI?.run?.id;if(ownerKey&&current&&ownerKey!==current)reset();});
 })(window);

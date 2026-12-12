@@ -52,6 +52,7 @@ function scenarioChoices(q){return [[q.evidencePrompt,q.evidenceOptions],['设�
 function phaseChoices(phase) {
   return [
     [phase.evidencePrompt, phase.evidence, phase.evidenceSelection],
+    [phase.inspectionPrompt, phase.inspectionConclusions],
     [phase.conclusionPrompt, phase.conclusions],
     [phase.conclusions?'下次怎样使用知点':'结论与下次回应知点的做法', phase.decisions],
     [phase.reasonPrompt, phase.reasonOptions]

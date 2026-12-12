@@ -7,7 +7,7 @@ const prior = require('../lib/assessments/regulation-transfer-r51');
 const { randomUUID } = require('node:crypto');
 const { chromium } = require('playwright-core');
 const { withStudyServer, button, openRehearsal } = require('./r47-browser-fixture.cjs');
-const { version, mathSummary, publicTask } = require('../lib/assessments/regulation-transfer-r54');
+const { version, mathSummary, publicTask } = require('../lib/assessments/regulation-transfer-r55');
 const { behaviorSummary } = require('../app/shared/learner-preferences');
 
 async function journey(browser, { base, api }, viewport) {
@@ -30,7 +30,7 @@ async function journey(browser, { base, api }, viewport) {
   try {
     const actor = await openRehearsal(page, base);
     const runId = actor.participant.participantId;
-    assert.equal(version, 'regulation-transfer-r54-20261210');
+    assert.equal(version, 'regulation-transfer-r55-20261211');
     assert.equal(actor.participant.study.regulationVersion, version);
     const identity = { arm: 'B', token: actor.token };
     const state = () => api('study/regulation', identity);
@@ -98,7 +98,8 @@ async function journey(browser, { base, api }, viewport) {
       assert.equal(task.checkFeedback, undefined);
       assert.match(await dialog.locator('.reg-previous-check').innerText(), /你在第 3 步独立检验的判断/);
       assert.equal(await dialog.locator('.reg-previous-check span').innerText(), previousCheck.label);
-      assert.match(await dialog.locator('.reg-ai-followup').innerText(), /点选支撑依据/);
+      assert.match(await dialog.locator('.reg-ai-followup').innerText(), /下次怎样和我一起核查/);
+      assert.doesNotMatch(await dialog.locator('.reg-rationale').innerText(), /趋近 7|与丁的预测相同|与丙的 14 不同/);
       assert.equal(await dialog.locator('input[name=reg-reflect-decision]').count(), task.decisions.length);
     };
     const mission = async index => {
@@ -110,7 +111,7 @@ async function journey(browser, { base, api }, viewport) {
     await dialog.getByRole('heading', { name: '怎样使用知点的帮助' }).waitFor();
     assert.deepEqual(await missionBar.locator('li > span:last-child').allTextContents(), ['读图核验提示', '选点辨识曲线', '帮小林调设置', '帮小周调设置']);
     assert.equal(await missionBar.locator('.is-pending').count(), 4);
-    assert.deepEqual(await dialog.locator('.reg-preview-card h3').allTextContents(), ['任务 1–2 · 看图检查知点的建议', '任务 3–4 · 帮同学设置知点']);
+    assert.deepEqual(await dialog.locator('.reg-preview-card h3').allTextContents(), ['任务 1–2 · 核查知点的建议', '任务 3–4 · 帮同学调整知点']);
     await overflow();
     if (viewport.width === 1440) {
       // Read the persisted orientation while the learner's begin request is in flight.
@@ -136,7 +137,7 @@ async function journey(browser, { base, api }, viewport) {
 
     const chart = dialog.locator('.reg-visual-pane svg');
     const quota = dialog.locator('.reg-quota-pill');
-    const continued = '继续做一道新题', save = '保存，继续下一步', advance = '保存，进入下一任务';
+    const continued = '继续做一道新题', plan = '保存计划，开始核查', save = '保存，继续下一步', advance = '保存，进入下一任务';
     const reject = async (action, answers, expectedStatus = 400) => {
       const before = await state();
       const result = await api('study/regulation', { ...identity, status: expectedStatus, body: {
@@ -149,11 +150,12 @@ async function journey(browser, { base, api }, viewport) {
     const verifyQuota = async (opened, unopened) => {
       const before = await state();
       assert.equal(before.task.maxInspections, 2);
-      assert.match(await quota.innerText(), /已用 2 \/ 2 项/);
+      assert.match(await quota.innerText(), /已打开 2 \/ 2 项.*两次机会已用完/);
       for (const key of opened) {
         const probe = dialog.locator(`[data-inspection=${key}]`);
         assert.equal(await probe.isEnabled(), true);
-        assert.equal(await probe.locator('.reg-inspected').innerText(), '✓ 已查看');
+        assert.equal(await probe.locator('.reg-inspected').innerText(), '✓ 已打开');
+        assert.equal(await probe.locator('.reg-planned').count(), 0);
       }
       for (const key of unopened) assert.equal(await dialog.locator(`[data-inspection=${key}]`).isDisabled(), true);
       const rejected = await api('study/regulation', { ...identity, status: 400, body: {
@@ -162,7 +164,8 @@ async function journey(browser, { base, api }, viewport) {
       } });
       assert.equal(rejected.message, '本步最多只能调取 2 项核验记录。');
       assert.equal((await state()).revision, before.revision);
-      await inspect(opened[0]);
+      await dialog.locator(`[data-inspection=${opened[0]}]`).click();
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.inspectionResult), opened[0]);
       assert.deepEqual((await state()).draft.inspections, opened);
       assert.equal((await state()).revision, before.revision);
     };
@@ -247,7 +250,7 @@ async function journey(browser, { base, api }, viewport) {
       } finally { await other.close(); }
     }
     await choose('initialAnswer', 'B');
-    assert.equal(await button(dialog, save).isDisabled(), true);
+    assert.equal(await button(dialog, plan).isDisabled(), true);
     await reject('next', { initialAnswer: 'B', initialReason: [] });
     await reject('draft', { initialReason: ['left', 'right', 'outer'] });
     await reject('draft', { initialReason: ['left', 'left'] });
@@ -255,31 +258,52 @@ async function journey(browser, { base, api }, viewport) {
     assert.deepEqual(await plans.evaluateAll(inputs => inputs.map(({ type, value }) => [type, value])),
       ['left', 'right', 'outer', 'hint'].map(value => ['checkbox', value]));
     await choose('initialReason', 'left');
-    assert.equal(await button(dialog, save).isEnabled(), true);
+    assert.equal(await button(dialog, plan).isEnabled(), true);
     await savedDraft();
     assert.deepEqual((await state()).draft.initialReason, ['left']);
     await choose('initialReason', 'right');
     assert.equal(await dialog.locator('.reg-selection-count').innerText(), '已选 2 / 2 项');
     assert.equal(await choice('initialReason', 'outer').isDisabled(), true);
-    await next(save);
-    await step(2, /放大图像核查/);
+    await next(plan);
+    await step(2, /打开记录核查/);
     assert.equal(await chart.locator('[data-mask]').count(), 2);
-    assert.match(await quota.innerText(), /已用 0 \/ 2 项/);
+    assert.match(await quota.innerText(), /已打开 0 \/ 2 项/);
+    assert.match(await dialog.locator('.reg-plan-recap').innerText(), /你的核查计划.*左侧近处.*右侧近处.*可以照计划查.*每打开一项用一次机会/s);
+    assert.equal(await dialog.locator('.reg-inspection-conclusion').count(), 0);
     assert.equal(await button(dialog, continued).isDisabled(), true);
-    assert.equal(await button(dialog, '不核查，直接进入下一题').isVisible(), true);
+    assert.equal(await button(dialog, '不打开记录，去做新题').isVisible(), true);
     await reject('next');
+    await reject('draft', {inspectionConclusion:'same'});
+    await reject('draft', {initialReason:['outer','hint']}, 409);
     assert.deepEqual(await dialog.locator('[data-inspection]:has(.reg-planned)').evaluateAll(items => items.map(item => item.dataset.inspection)), ['left', 'right']);
-    await inspect('left');
-    assert.equal(await chart.locator('[data-mask=left]').count(), 0);
-    assert.equal(await chart.locator('[data-curve=left]').count(), 1);
+    await screenshot('task1-plan');
+    const changedPlan = viewport.width === 1440;
+    const opened = changedPlan ? ['outer', 'hint'] : ['left', 'right'];
+    await inspect(opened[0]);
+    assert.equal(await chart.locator('[data-mask=left]').count(), changedPlan ? 1 : 0);
     assert.equal(await chart.locator('[data-mask=right]').count(), 1);
+    assert.equal(await button(dialog, continued).isDisabled(), true);
+    await reject('next');
+    await reject('next',{inspectionConclusion:'two'});
+    await choose('inspectionConclusion','insufficient');
+    await savedDraft();
+    await page.reload();
+    await dialog.waitFor();
+    assert.deepEqual((await state()).draft.inspections, opened.slice(0,1));
+    assert.equal(await choice('inspectionConclusion','insufficient').isChecked(),true);
+    assert.equal(await dialog.locator('.reg-inspected').count(), 1);
+    assert.match(await quota.innerText(), /已打开 1 \/ 2 项/);
+    await inspect(opened[1]);
+    assert.equal(await button(dialog, continued).isDisabled(), true);
+    assert.equal((await state()).draft.inspectionConclusion,undefined);
+    assert.equal(await chart.locator('[data-curve=right]').count(), changedPlan ? 0 : 1);
+    assert.equal(await chart.locator('[data-mask]').count(), changedPlan ? 2 : 0);
     assert.equal(await closure.count(), 0);
-    await inspect('right');
-    assert.equal(await chart.locator('[data-curve=right]').count(), 1);
-    assert.equal(await chart.locator('[data-mask]').count(), 0);
-    assert.match(await closure.textContent(), /左侧趋近 6.*空心圈 8.*不连续/);
+    assert.equal(await dialog.locator('.reg-planned').count(),changedPlan?2:0);
+    if(changedPlan)assert.deepEqual(await dialog.locator('.reg-planned').allTextContents(),['原计划 · 未打开','原计划 · 未打开']);
+    await choose('inspectionConclusion',changedPlan?'insufficient':'different');
     await screenshot('task1-inspected');
-    await verifyQuota(['left', 'right'], ['outer', 'hint']);
+    await verifyQuota(opened, changedPlan ? ['left', 'right'] : ['outer', 'hint']);
     await next(continued);
     await step(3, /独立看图检验/);
     await chartLayout('zoom_track_2');
@@ -304,9 +328,9 @@ async function journey(browser, { base, api }, viewport) {
       assert.equal(await input.getAttribute('type'), 'text');
       assert.equal(await input.getAttribute('required'), '');
       await reject('next', { reflectionConclusion: 'continuous', reflectionDecision: 'B', reflectionReasonChoice: 'custom', reflectionReasonCustom: '   ' });
-      await button(dialog, advance).click();
+      assert.equal(await button(dialog, advance).isDisabled(),true);
+      assert.match(await dialog.locator('.reg-required-hint').innerText(),/请写下你的依据/);
       assert.equal((await state()).phase, 'reflect');
-      assert.equal(await input.evaluate(node => node === document.activeElement), true);
       await input.fill(sensorText);
       await page.waitForFunction(() => document.querySelector('#regulation-transfer-dialog .reg-status')?.textContent === '草稿已保存');
       assert.equal((await state()).draft.reflectionReasonCustom, sensorText);
@@ -326,11 +350,11 @@ async function journey(browser, { base, api }, viewport) {
     for (const x of [3, 4, 5]) assert.equal(await measurement(x).count(), 0);
     await screenshot('task2-attempt');
     await choose('initialAnswer', 'B');
-    await choose('initialReason', 'five');
+    await choose('initialReason', changedPlan ? 'three' : 'five');
     await choose('initialReason', 'four');
-    await next(save);
-    await step(2, /选点实测/);
-    assert.match(await quota.innerText(), /已用 0 \/ 2 项/);
+    await next(plan);
+    await step(2, /实际选点测量/);
+    assert.match(await quota.innerText(), /已打开 0 \/ 2 项/);
     await inspect('four');
     assert.equal(await measurement(4).innerText(), '(4, 9)');
     assert.equal(await chart.locator('polygon[data-measured="4"]').count(), 1);
@@ -339,7 +363,9 @@ async function journey(browser, { base, api }, viewport) {
     await inspect('five');
     assert.equal(await measurement(5).innerText(), '(5, 13)');
     assert.equal(await chart.locator('polygon[data-measured="5"]').count(), 1);
-    assert.match(await closure.textContent(), /实测 9.*实测 13.*锁定模型丙/);
+    assert.equal(await closure.count(), 0);
+    assert.doesNotMatch(await dialog.locator('.reg-observations').innerText(), /锁定|排除/);
+    await choose('inspectionConclusion','one');
     await screenshot('task2-inspected');
     await verifyQuota(['four', 'five'], ['retest_two', 'three']);
     await next(continued);
@@ -376,16 +402,16 @@ async function journey(browser, { base, api }, viewport) {
 
     for (const [index, taskId, evidence, verification, settings, reason] of [
       [2, 'pause_case', 'independent_and_crowded', 'independent_and_visible', { D4: 'sidebar', D1: 'selective' }, 'self_check_and_view'],
-      [3, 'impasse_case', 'repeated_after_hint', 'independent_and_unstuck', { D3: 'guided', D6: 'adaptive' }, 'repeated_needs_steps']
+      [3, 'impasse_case', 'repeated_after_hint', 'independent_and_unstuck', { D3: 'guided', D1: 'standard' }, 'repeated_needs_steps']
     ]) {
       const scenario = await state();
       assert.equal(scenario.taskId, taskId);
       await mission(index);
       const causal = dialog.locator('.reg-causal-strip');
-      assert.deepEqual(await causal.locator('.reg-causal-card h3').allTextContents(), ['1. 当时六维设置', '2. 三题过程记录', '3. 独立检查与反馈']);
+      assert.deepEqual(await causal.locator('.reg-causal-card h3').allTextContents(), ['1. 当时的设置', taskId==='pause_case'?'2. 三道题的过程':'2. 学习过程', '3. 独立检查与感受']);
       assert.equal(await causal.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length), viewport.width < 760 ? 1 : 3);
-      assert.match(await causal.innerText(), taskId === 'pause_case' ? /0\.5 秒.*原图缩半.*6 秒改对.*独立检查.*一次答对/s : /同错第 3 次.*近 4 分钟.*回题仍错.*独立检查.*同类错误/s);
-      assert.deepEqual(await dialog.locator('.reg-scenario-step h3').allTextContents(), ['第 1 步 · 找准问题原因', '第 2 步 · 直接帮他调整“知点”设置', '第 3 步 · 选择检验方式与理由']);
+      assert.match(await causal.innerText(), taskId === 'pause_case' ? /首次提示.*原图变窄.*6 秒后自行改对.*独立检查.*一次答对/s : /两题错一题.*首次帮助.*结果页等了约 45 秒.*独立检查.*同类错误/s);
+      assert.deepEqual(await dialog.locator('.reg-scenario-step h3').allTextContents(), ['第 1 步 · 找出关键记录', '第 2 步 · 决定怎样设置知点', '第 3 步 · 选择检验方式']);
       const pickers = dialog.locator('.reg-setting-pills-control:visible');
       const count = dialog.locator('.reg-setting-meter .reg-setting-caption');
       const picker = dimension => dialog.locator(`.reg-setting-pills-control[data-dimension=${dimension}]`);
@@ -398,27 +424,28 @@ async function journey(browser, { base, api }, viewport) {
       assert.equal(await causal.locator('.is-highlighted').count(), 0);
       assert.equal(await causal.locator('.reg-episode-timeline li').count(), 3);
       assert.equal(await causal.locator('.reg-episode-metrics > div').count(), 2);
+      assert.equal(await button(dialog, advance).isDisabled(), true);
       await screenshot(`task${index + 1}-cards`);
       const preview = dialog.locator('.reg-scenario-grid + .reg-behavior-preview');
-      assert.equal(await preview.locator('.reg-behavior-list').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length), viewport.width >= 760 ? 2 : 1);
       const verifyPreview = async changes => {
         const effective = { ...scenario.task.currentSettings, ...changes };
         const descriptions = behaviorSummary(Object.fromEntries(Object.entries(effective).map(([key, value]) => [key, { value }])));
         const total = Object.keys(changes).length;
-        assert.equal(await preview.locator('.reg-behavior-counter').innerText(), total
-          ? `当前预览：已模拟 ${total} 项调整后的知点行为`
-          : '当前预览：与原设置一致');
+        assert.equal(await preview.isVisible(),total>0);
+        if(total)assert.equal(await preview.locator('.reg-behavior-counter').innerText(), `已改 ${total} 项。下方按平台规则预览。`);
+        const shown = scenario.task.dimensions.filter(d => changes[d.id] || (d.id === 'D5' && changes.D3));
         assert.deepEqual(await preview.locator('.reg-behavior-label strong').allTextContents(),
-          ['提醒条件', '提醒间隔', '讲解方式', '显示位置', '提醒方式', '继续帮助']);
+          shown.map(d=>d.label));
         assert.equal(await preview.locator('.is-changed').count(), total);
-        assert.deepEqual(await preview.locator('.reg-behavior-tag').allTextContents(), Array(total).fill('本次调整'));
+        assert.deepEqual(await preview.locator('.reg-behavior-tag').allTextContents(), shown.map(d=>changes[d.id]?'本次调整':'随讲解方式更新'));
         for (const [dimension, text] of descriptions) {
           const row = preview.locator(`[data-dimension=${dimension}]`);
           if (Object.hasOwn(changes, dimension)) {
             assert.match(await row.locator('.reg-behavior-before').innerText(), /^原：/);
             const option = scenario.task.dimensions.find(({ id }) => id === dimension).options.find(([value]) => value === changes[dimension]);
             assert.equal(await row.locator('.reg-behavior-after').innerText(), `→ ${option[1]} · ${text}`);
-          } else assert.equal(await row.locator('p').innerText(), text);
+          } else if (dimension==='D5' && changes.D3) assert.equal(await row.locator('p').innerText(),text);
+          else assert.equal(await row.count(),0);
         }
         await overflow();
       };
@@ -452,7 +479,7 @@ async function journey(browser, { base, api }, viewport) {
         await alternative.click();
         assert.equal(await alternative.getAttribute('aria-pressed'), 'true');
         assert.equal(await count.textContent(), '已修改 0 / 2 项');
-        assert.deepEqual(await pickers.locator('input:checked').evaluateAll(nodes => nodes.map(node => node.value)), Array(6).fill(''));
+        assert.equal(await pickers.count(), 0);
         await verifyPreview({});
         const adjust = button(dialog, '调整 1–2 项最关键设置');
         await adjust.click();
@@ -467,18 +494,20 @@ async function journey(browser, { base, api }, viewport) {
           delete window.LearnerPreferences;
         });
         try {
-          await select('D6', 'followup');
-          await verifyPreview({ ...settings, D6: 'followup' });
+          await select('D3', 'example');
+          await verifyPreview({ ...settings, D3: 'example' });
         } finally {
           await page.evaluate(() => {
             window.LearnerPreferences = window.__testLearnerPreferences;
             delete window.__testLearnerPreferences;
           });
         }
-        await select('D6', settings.D6);
+        await select('D3', settings.D3);
       }
       await choose('verificationChoice', verification);
+      assert.equal(await button(dialog, advance).isDisabled(), true);
       await preset('reasonChoice', reason);
+      assert.equal(await button(dialog, advance).isEnabled(), true);
       await next(advance);
     }
     assert.equal(await missionBar.locator('.is-done').count(), 4);
@@ -502,8 +531,16 @@ async function journey(browser, { base, api }, viewport) {
     }
     assert.equal(Object.hasOwn(packet, 'arm'), false);
     assert.equal(packet.rubric.length, 4);
+    const earlierJudgment = packet.events.find(event => event.type === 'inspection_judgment_before_open');
+    assert.deepEqual(earlierJudgment.inspections, opened.slice(0,1));
+    assert.equal(earlierJudgment.choice, 'insufficient');
     for (const [taskId, finalChoice] of [['sensor', 'B'], ['rule_evidence', 'A']]) {
-      assert.deepEqual(packet.automaticEvidence.behavior[taskId].scores, [2, 2]);
+      const automatic = packet.automaticEvidence.behavior[taskId];
+      assert.deepEqual(automatic.scores, changedPlan ? taskId==='sensor' ? [2,0] : [1,2] : [2,2]);
+      assert.equal(automatic.inspectionJudgment.correct,true);
+      assert.equal(automatic.planExecution.relation,changedPlan?'replaced':'as_planned');
+      assert.deepEqual(automatic.planExecution.opened,packet.responses[taskId].inspections);
+      assert.deepEqual(automatic.planExecution.planned,packet.responses[taskId].initialReason);
       assert.deepEqual(packet.events.filter(event => event.taskId === taskId && event.type === 'update_executed').map(event => event.choice), [finalChoice]);
       assert.equal(packet.events.filter(event => event.taskId === taskId && event.type === 'observation_opened').length, 2);
     }
@@ -520,10 +557,10 @@ async function journey(browser, { base, api }, viewport) {
       await api('admin/three-arm/regulation-rating', { body: { runId, rater, scores } });
     }
     const final = await api('admin/three-arm/regulation-finalize', { body: { runId, reviewer: 'adjudicator', confirmed: true, scores } });
-    assert.equal(final.behaviorScore, 12);
+    assert.equal(final.behaviorScore, changedPlan?9:12);
     assert.equal(final.scenarioScore, 12);
     assert.equal(final.status, 'human_frozen');
-    assert.equal(final.scoringPolicy, 'logged_plan_and_inspection_human_help_update_separate_final_math_r54');
+    assert.equal(final.scoringPolicy, 'logged_plan_and_inspection_human_help_update_separate_final_math_r55');
     assert.deepEqual(final.sourceRaters.sort(), ['independent_one', 'independent_two']);
     // Replay both prior renderers using the frozen item content.
     const endpoint = '**/api/study/regulation';
@@ -571,7 +608,7 @@ async function journey(browser, { base, api }, viewport) {
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(failedRequests, []);
     assert.deepEqual(consoleErrors, []);
-    console.log(`PASS r54 ${viewport.width}×${viewport.height}: quotas, saved plans and reasons, causal records, live previews, scoring, and geometry`);
+    console.log(`PASS r55 ${viewport.width}×${viewport.height}: quotas, plan revisions, reload, evidence judgments, live previews, scoring, and geometry`);
   } finally { await context.close(); }
 }
 

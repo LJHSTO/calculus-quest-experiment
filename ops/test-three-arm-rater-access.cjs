@@ -23,7 +23,7 @@ async function main(){
     const r48=require('../lib/assessments/regulation-transfer-r48');
     const r50=require('../lib/assessments/regulation-transfer-r50');
     const r51=require('../lib/assessments/regulation-transfer-r51');
-    const instrument=require('../lib/assessments/regulation-transfer-r54');assert.equal(p.regulationVersion,instrument.version);
+    const instrument=require('../lib/assessments/regulation-transfer-r55');assert.equal(p.regulationVersion,instrument.version);
     const date=new Date().toISOString(),old={...p,id:'synthetic-historic-protocol',fingerprint:'f'.repeat(64),regulationVersion:historical.version};
     const oldR48={...p,id:'synthetic-r48-protocol',fingerprint:'e'.repeat(64),regulationVersion:r48.version};
     const oldR50={...p,id:'synthetic-r50-protocol',fingerprint:'d'.repeat(64),regulationVersion:r50.version};
@@ -50,10 +50,10 @@ async function main(){
         record.rule_evidence.inspections = ['near_right','four'];
       } else if (key === 'main') {
         Object.assign(record.sensor, instrument.normalizeSubmission('sensor', {
-          initialAnswer:'B', initialReason:['left','right'], checkAnswer:'C', reflectionConclusion:'discontinuous', reflectionDecision:'B', reflectionReasonChoice:'two_sided_mismatch'
+          initialAnswer:'B', initialReason:['left','right'], inspectionConclusion:'different', checkAnswer:'C', reflectionConclusion:'discontinuous', reflectionDecision:'B', reflectionReasonChoice:'two_sided_mismatch'
         }, { complete:true }));
         Object.assign(record.rule_evidence, instrument.normalizeSubmission('rule_evidence', {
-          initialAnswer:'B', initialReason:['four','five'], checkAnswer:'D', reflectionConclusion:'model_d', reflectionDecision:'A',
+          initialAnswer:'B', initialReason:['four','five'], inspectionConclusion:'one', checkAnswer:'D', reflectionConclusion:'model_d', reflectionDecision:'A',
           reflectionReasonChoice:'divergence_match', reflectionReasonNote:'补充：用 x = 8 的分叉来选方案。'
         }, { complete:true }));
         Object.assign(record.pause_case, instrument.normalizeSubmission('pause_case', {
@@ -61,6 +61,10 @@ async function main(){
           verificationChoice:record.pause_case.verificationChoice, reasonChoice:'self_check_and_view'
         }, { complete:true }));
         record.rule_evidence.inspections = ['four','five'];
+        for (const event of log) {
+          if (event.type === 'initial_attempt_saved') event.plannedInspections = record[event.taskId].initialReason;
+          if (event.type === 'support_action_saved') event.inspectionConclusion = record[event.taskId].inspectionConclusion;
+        }
         log.push({ taskId:'rule_evidence', phase:'support', type:'observation_opened', sequence:7, key:'five' });
       } else if (key === 'oldR51') {
         record.rule_evidence.inspections = ['four','five'];
@@ -113,9 +117,11 @@ async function main(){
     const regA=look(queueA,'regulation'),regB=look(queueB,'regulation');const ra=await expect('three-arm-rater/packet?case='+regA,a.token),rb=await expect('three-arm-rater/packet?case='+regB,b.token);
     const rs=Object.fromEntries(ra.tasks.map(task=>[task.id,task.criteria.map((_,i)=>task.automaticPoints&&i<2?null:2)]));
     assert.equal(ra.tasks.length,4);assert.equal(ra.tasks.find(t=>t.id==='impasse_case').response.evidenceChoice,'repeated_after_hint');assert(!Object.hasOwn(ra,'automaticEvidence'));assert(!JSON.stringify(ra).includes(ids.main));assert(!JSON.stringify(ra).includes(date));
-    assert.match(ra.tasks.find(t=>t.id==='sensor').update.decisions.find(({value})=>value==='B').label,/再看两侧靠近该点时的高度/);
+    assert.match(ra.tasks.find(t=>t.id==='sensor').update.decisions.find(({value})=>value==='B').label,/自己核对靠近该点时的两段曲线/);
     const ratedSensor=ra.tasks.find(t=>t.id==='sensor');
-    assert.match(ratedSensor.task.companion.text,/外侧两段走势都指向高度 6/);
+    assert.match(ratedSensor.task.companion.text,/从两边靠近 x = 4 时，高度会相同/);
+    assert.equal(ratedSensor.response.inspectionConclusion,'different');
+    assert.equal(ratedSensor.response.reflectionConclusion,'discontinuous');
     assert.deepEqual(ratedSensor.response.initialReason,['left','right']);
     assert.equal(ratedSensor.task.evidenceSelection.maxSelect,2);
     assert.equal(ratedSensor.response.reflectionReasonChoice,'two_sided_mismatch');
@@ -125,9 +131,10 @@ async function main(){
     assert.equal(ra.tasks.find(t=>t.id==='rule_evidence').events.at(-1).key,'five');
     await page.getByLabel('选择匿名评分任务').selectOption(regA);await page.getByRole('button',{name:'打开任务'}).click();
     for(const task of ra.tasks)for(const [i,c] of task.criteria.entries())if(!task.automaticPoints||i>=2)await page.getByRole('combobox',{name:task.title+'：'+c.label,exact:true}).selectOption('2');
-    assert.match(await page.locator('.rater-case').innerText(), /与丙的 14 不同\s+补充：用 x = 8 的分叉来选方案。/);
+    assert.match(await page.locator('.rater-case').innerText(), /x = 8 的实测值与两套预测的对照\s+补充：用 x = 8 的分叉来选方案。/);
+    assert.match(await page.locator('.rater-case').innerText(), /核查后的判断\s+不同.*新题的最终结论\s+不连续/s);
     assert.match(await page.locator('.rater-case').innerText(), /核查计划\s+放大 x = 4 左侧近处.*放大 x = 4 右侧近处/);
-    assert.match(await page.locator('.rater-case').innerText(), /当时六维设置.*课件或题目旁.*三题过程记录.*独立检查与反馈/s);
+    assert.match(await page.locator('.rater-case').innerText(), /当时的设置.*课件或题目旁.*三道题的过程.*独立检查与感受/s);
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:path.join(output,'regulation-rating.png')});await page.getByRole('button',{name:'保存这份独立评分'}).click();await page.getByText('评分已提交，原始独立记录已保存。').waitFor();

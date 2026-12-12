@@ -461,9 +461,12 @@
             const optionText=(options,value)=>options?.find(option=>option.value===value)?.label||'未记录';
             const inspected=(response.inspections||[]).map(key=>card.observations[key]).filter(Boolean);
             const supportSaved=session.events?.some(event=>event.taskId===card.id&&event.type==='support_action_saved');
-            fieldset.append(el('p','选择的证据　'+optionText(card.taskSnapshot.evidence,response.initialReason)),
-              el('p','核对记录　'+(inspected.join(' ')||(supportSaved?'直接继续':'未记录'))),
-              el('p','新增记录　'+card.updateSnapshot.newEvidence),
+            const plan=Array.isArray(response.initialReason)?response.initialReason:[response.initialReason];
+            fieldset.append(el('p','核查计划　'+plan.map(key=>optionText(card.taskSnapshot.evidence,key)).join('、')),
+              el('p','核对记录　'+(inspected.join(' ')||(supportSaved?'直接继续':'未记录'))));
+            if(response.inspectionConclusion)fieldset.append(el('p','核查后的判断　'+optionText(card.supportSnapshot?.inspectionConclusions,response.inspectionConclusion)));
+            if(response.reflectionConclusion)fieldset.append(el('p','新题的最终结论　'+optionText(card.updateSnapshot.conclusions,response.reflectionConclusion)));
+            fieldset.append(el('p','新增记录　'+card.updateSnapshot.newEvidence),
               el('p','实际决定　'+optionText(card.updateSnapshot.decisions,response.reflectionDecision)),
               el('p','学生的理由　'+(response.reflectionReason||'未填写')));
           }

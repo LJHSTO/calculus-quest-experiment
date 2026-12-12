@@ -9,7 +9,8 @@ const { gunzipSync } = require('node:zlib');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const scripts = dir => fs.readdirSync(path.join(root, dir)).filter(name => name.endsWith('.js')).map(name => `${dir}/${name}`);
-const source = [...scripts('app/main'), ...scripts('app/shared'), 'index.html', 'lib/team-test.js', 'lib/assessments/regulation-transfer-r51.js', 'lib/assessments/regulation-transfer-r52.js', 'lib/assessments/regulation-transfer-r53.js'];
+const source = [...scripts('app/main'), ...scripts('app/shared'), 'index.html', 'lib/team-test.js',
+  ...scripts('lib/assessments').filter(file => /regulation-transfer-r5[1-5]\.js$/.test(file))];
 const bundle = 'assets/learning-runtime.js';
 const forbidden = /三组都完成|三题检测|三道共同检测|第四课的读表检测|直接弹出提示|知点 · 主动弹窗|当前 AI 模式|小步后主动询问|弹窗提示|主动弹出面板|AI 伴学助手/;
 const decoded = text => text.replace(/\\u([\da-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
