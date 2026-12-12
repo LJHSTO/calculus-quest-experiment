@@ -450,6 +450,10 @@
 .study-review-hero,.study-review-zero-state{padding:20px;border:1px solid #dedcf1;border-radius:16px;background:#faf9ff;margin:16px 0}.study-review-stat-row{display:flex;flex-wrap:wrap;gap:10px}.study-review-stat-row>span{padding:10px 14px;border-radius:12px;background:#efedf9;font-weight:600}.study-review-insight{padding:14px;margin-top:16px;border-radius:12px;background:var(--cq-surface)}.study-review-insight h4{margin:0 0 8px}.study-episode-takeaway{padding:14px;border-radius:10px;background:#f0f7f4;line-height:1.7}.study-quick-tags button.is-active{background:#e7e1fa;border-color:#765caf;color:#48347a}.study-episode-step{min-width:0}.study-episode-flow details{max-width:100%;overflow-wrap:anywhere}
 
 .first-lesson-calibration{margin:14px 0;padding:14px 16px;background:#f4f6fc;border-radius:10px;text-align:left}
+.first-lesson-calibration:focus-visible{outline:2px solid var(--cq-primary,#4f46e5);outline-offset:3px}
+.first-lesson-calibration h3{margin:0;font-size:16px;line-height:1.5}
+.first-lesson-calibration p{margin:5px 0 10px;font-size:14px;line-height:1.6;color:#475569}
+.first-lesson-calibration [role=status]:not(:empty){display:block;margin-top:6px}
 .first-lesson-calibration button{margin:4px 6px 4px 0;white-space:normal}
 
 #learner-setup .learner-primary:hover,

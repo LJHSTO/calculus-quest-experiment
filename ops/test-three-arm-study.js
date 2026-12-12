@@ -77,7 +77,32 @@ async function main(){
   assert.equal((await api('/api/learning/quiz/submit',{...answer,answers:answer.answers.slice(0,1)},'B')).status,400,'未完成的检测不能进入后续阶段');
   assert.equal((await api('/api/learning/learner-preferences',{answers:(await api('/api/learning/learner-preferences',null,'B')).data.record.answers,expectedRevision:2},'B')).status,403);
   assert.equal((await api('/api/study/calibrate',{action:'keep'},'B')).status,403);
+  const second=course.modules[0].knowledgePoints[1];
+  const secondQuiz={chapterId:course.id,unitId:second.id+'-formative',phase:'formative',
+    answers:second.formativeQuiz.questions.map(q=>({questionId:q.id,response:q.type==='multiple'?q.answer:q.answer[0]}))};
+  const prior=await api('/api/learning/snapshot',null,'B');
+  const stalePosition={generation:prior.generation,baseRevision:prior.revision,
+    snapshot:{currentChapterId:course.id,currentUnitId:secondQuiz.unitId,note:'恢复首课时保留这条笔记'}};
+  const oldTab=await api('/api/learning/snapshot',stalePosition,'B');
+  assert.equal(oldTab.status,200);
   const complete=await api('/api/learning/quiz/submit',answer,'B');assert.equal(complete.status,200,JSON.stringify(complete));
+  const restored=await api('/api/learning/snapshot',null,'B');
+  assert.equal(restored.snapshot.currentUnitId,answer.unitId);
+  assert.equal(restored.snapshot.note,stalePosition.snapshot.note);
+  const blockedByFeedback=result=>{
+    assert.equal(result.status,409);
+    assert.equal(result.code,'study_first_lesson_calibration_required');
+    assert.equal(result.unitId,answer.unitId);
+  };
+  blockedByFeedback(await api('/api/learning/snapshot',{...stalePosition,baseRevision:restored.revision},'B'));
+  assert.equal((await api('/api/learning/snapshot',null,'B')).revision,restored.revision);
+  blockedByFeedback(await api('/api/study/phase-clock',{unitId:second.id},'B'));
+  blockedByFeedback(await api('/api/learning/core-formative-choice',{unitId:second.id,action:'eligibility'},'B'));
+  blockedByFeedback(await api('/api/learning/quiz/submit',{chapterId:course.id,phase:'post',unitId:'V14-C1-post'},'B'));
+  await completeCore(second.id,'B');
+  blockedByFeedback(await api('/api/learning/quiz/submit',secondQuiz,'B'));
+  assert.equal((await api('/api/study/state',null,'B')).data.run.firstLessonCalibrationRequired,true);
+  assert.equal((await api('/api/study/calibrate',{action:'change'},'B')).status,400);
   assert.equal((await api('/api/study/review',null,'B')).status,409);assert.equal((await api('/api/study/review',null,'C')).status,409);check('共同检测整批提交；只完成一个知识点仍不能提前回顾');
   const before=(await api('/api/learning/learner-preferences',null,'C')).data.record;
   const changed=structuredClone(before.answers);changed.D4={value:'sidebar',reason:'try',note:''};
@@ -85,10 +110,25 @@ async function main(){
   assert.equal((await api('/api/learning/learner-preferences',null,'B')).data.record.answers.D4.value,'inline');
   const firstWindow=(await api('/api/learning/learner-preferences',null,'B')).data;assert.equal(firstWindow.configurationWindow.kind,'first_lesson_calibration');
   assert.equal((await api('/api/study/calibrate',{action:'keep'},'B')).status,200);assert.equal((await api('/api/study/calibrate',{action:'keep'},'B')).status,200);
+  assert.equal((await api('/api/study/state',null,'B')).data.run.firstLessonCalibrationRequired,false);
+  assert.equal((await api('/api/learning/quiz/submit',secondQuiz,'B')).code,'core_learning_task_required','反馈前提前上报的互动不能抵扣第二课任务');
+  assert.equal((await api('/api/study/phase-clock',{unitId:second.id},'B')).status,200);
   assert.equal((await api('/api/learning/learner-preferences',null,'B')).data.record.revision,firstWindow.record.revision);
   assert.equal((await api('/api/learning/learner-preferences',{answers:changed,expectedRevision:2},'B')).status,403,'保留后关闭首课窗口');check('学习中前后端均锁定B/C设置');
   for(const module of require('../app/shared/study-stages').stages.map(s=>({...s,knowledgePoints:s.points.map(id=>course.modules.flatMap(m=>m.knowledgePoints).find(p=>p.id===id))}))){
-   for(const p of module.knowledgePoints){await completeCore(p.id,'C');const result=await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:p.id+'-formative',phase:'formative',answers:p.formativeQuiz.questions.map(q=>({questionId:q.id,response:q.type==='multiple'?q.answer:q.answer[0]}))},'C');assert.equal(result.status,200,JSON.stringify(result));}
+   for(const p of module.knowledgePoints){
+    await completeCore(p.id,'C');
+    const result=await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:p.id+'-formative',phase:'formative',answers:p.formativeQuiz.questions.map(q=>({questionId:q.id,response:q.type==='multiple'?q.answer:q.answer[0]}))},'C');
+    assert.equal(result.status,200,JSON.stringify(result));
+    if(p.id===point.id){
+     blockedByFeedback(await api('/api/learning/quiz/submit',secondQuiz,'C'));
+     const saved=await api('/api/study/calibrate',{action:'no_exposure'},'C');
+     assert.equal(saved.status,200);
+     assert.ok(saved.data.firstLessonCalibratedAt);
+     assert.equal(saved.data.firstLessonCalibrationRequired,false);
+     check('首课反馈拦截快照、计时、后续检测与提前互动，保留和未体验分别保存');
+    }
+   }
    if(!module.review)continue;
    assert.equal((await api('/api/learning/learner-preferences',null,'C')).data.enabled,false,'检测完成也要等回顾决策后开放');
    assert.equal((await api('/api/study/phase-effort',{stage:'S1',value:3},'C')).status,200);
@@ -281,6 +321,7 @@ async function main(){
   assert.ok(exported.data.tables.quiz_results.length>18);
   assert.ok(exported.data.runs.find(r=>r.id===ids.B).firstLessonCalibratedAt);
   assert.equal(exported.data.records.filter(r=>r.run_id===ids.B&&r.kind==='first_lesson_calibration'&&r.document.action==='keep').length,1);
+  assert.deepEqual(exported.data.records.filter(r=>r.run_id===ids.C&&r.kind==='first_lesson_calibration').map(r=>r.document.action),['no_exposure']);
   assert.deepEqual(exported.data.regulationTransfer.sessions.find(r=>r.runId===ids.B).responses.pause_case.configPlan,{D1:'selective',D4:'sidebar'});
   const delayedScores=exported.data.regulationTransfer.sessions.find(r=>r.runId===ids.B);
   assert.equal(delayedScores.responses.sensor.reflectionReasonCustom,'合成测试：依据新记录更新决定');

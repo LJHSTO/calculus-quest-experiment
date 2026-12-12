@@ -431,31 +431,51 @@ function findNavTargets(unitId) {
 }
 
 function firstLessonCalibrationRequired() {
-  const run=window.ThreeArmStudyUI?.run,submitted=state.submittedQuizzes||[];
-  return !window.LOCAL_REVIEW && !run?.rehearsalDestination && submitted.includes('GH-01-K01-formative')
-    && !submitted.includes('GH-01-K02-formative') && run?.editable && !run.firstLessonCalibratedAt && run.status==='active';
+  const run = window.ThreeArmStudyUI?.run || state.participant?.study;
+  if (window.LOCAL_REVIEW || !window.StudyEntry || !run?.editable || run.status !== 'active'
+      || run.firstLessonCalibratedAt || run.finalReviewAt || run.finalSurveyAt) return false;
+  // The quiz receipt can arrive before the next study-state refresh.
+  const submitted = state.submittedQuizzes || [];
+  const stages = window.StudyStages;
+  return run.firstLessonCalibrationRequired === true || (submitted.includes(stages.firstLessonCheck)
+    && !submitted.includes(stages.order[1] + '-formative'));
+}
+function firstLessonCalibrationBlocks(unitId) {
+  return window.StudyStages?.followsFirstLesson(unitId) && firstLessonCalibrationRequired();
 }
 function firstLessonCalibrationCard(unit) {
-  if(unit.id!=='GH-01-K01-formative'||!firstLessonCalibrationRequired())return '';
-  return `<section class="first-lesson-calibration" tabindex="-1"><h3>第 1 课结束 · 确认下节课的帮助方式</h3>
+  if(unit.id!==window.StudyStages?.firstLessonCheck||!firstLessonCalibrationRequired())return '';
+  return `<section class="first-lesson-calibration" tabindex="-1" aria-labelledby="first-lesson-feedback-title">
+    <h3 id="first-lesson-feedback-title">第 1 课反馈 · 下一课，知点怎样帮你？</h3>
+    <p>请选择一项。保留设置可直接进入第 2 课，调整设置后请先保存。</p>
     <button type="button" class="button primary" data-calibration="keep">保留当前设置</button>
     <button type="button" class="button soft" data-calibration="change">调整设置</button>
     <button type="button" class="button soft" data-calibration="no_exposure">还没体验到提醒，先保留</button><span role="status"></span></section>`;
 }
 function focusFirstLessonCalibration(){
+  if (currentUnitId !== window.StudyStages.firstLessonCheck && !selectUnit(window.StudyStages.firstLessonCheck)) return;
   const card=document.querySelector('.first-lesson-calibration');
   card?.scrollIntoView({block:'center'});card?.focus({preventScroll:true});
 }
 async function chooseFirstLessonCalibration(button) {
   const card=button.closest('.first-lesson-calibration'),study=window.ThreeArmStudyUI;
+  const session=learningSession();
+  const status=card.querySelector('[role=status]');
+  status.textContent=button.dataset.calibration==='change'?'正在打开设置…':'正在保存…';
   for(const control of card.querySelectorAll('button'))control.disabled=true;
   try {
-    if(button.dataset.calibration==='change')await window.LearnerSetup.open();
-    else {
-      study.setRun(await study.request('calibrate',{action:button.dataset.calibration}));
-      if(getUnit()?.id==='GH-01-K01-formative')selectUnit('GH-01-K02');
+    if(button.dataset.calibration==='change'){
+      await window.LearnerSetup.open();
+      status.textContent='';
     }
-  } catch(error){card.querySelector('[role=status]').textContent=error.message;}
+    else {
+      const saved=await study.request('calibrate',{action:button.dataset.calibration});
+      if(!learningSessionIsCurrent(session))return;
+      if(!saved?.firstLessonCalibratedAt || saved.id!==session.participantId)throw new Error('反馈暂未保存，请重试。');
+      study.setRun(saved);
+      if(currentView==='learn' && getUnit()?.id===window.StudyStages.firstLessonCheck)selectUnit(window.StudyStages.order[1]);
+    }
+  } catch(error){status.textContent=error.message;}
   finally{for(const control of card.querySelectorAll('button'))control.disabled=false;}
 }
 function renderQuizPathNavigation(unit) {

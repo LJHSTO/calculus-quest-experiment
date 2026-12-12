@@ -515,7 +515,7 @@ function agenticRecoverSequentialProgressFromEvidence(path, completed, unlocked,
     const anchor = units.find((unit) => completed.has(unit?.id));
     if (!anchor || agenticLinearRecoveryBlocked(path, anchor.id)) return;
     const next = agenticNextIncompleteUnitInChapter(anchor, path, completed);
-    if (!next) return;
+    if (!next || globalThis.firstLessonCalibrationBlocks?.(next.id)) return;
     if (!unlocked.has(next.id)) {
       unlocked.add(next.id);
       changed = true;
@@ -1133,6 +1133,7 @@ function agenticLessonStatusKind(unitId) {
 
 function agenticIsUnitUnlocked(unitId) {
   if(window.LOCAL_REVIEW)return true;
+  if (globalThis.firstLessonCalibrationBlocks?.(unitId)) return false;
   const unit = findMainUnit(unitId);
   const path = ensureAgenticPath();
   return path.unlocked.includes(unitId) || state.completed.includes(unitId);
@@ -2064,6 +2065,9 @@ function studyLinearBlockerFor(targetUnitId, { silent = true } = {}) {
       || (enrollment?.status === 'active' && enrollment.stage !== 'ready')) {
     return { message: '请先按页面提示完成学习准备与帮助设置，再开始第 1 课。', preparation: true };
   }
+  if (globalThis.firstLessonCalibrationBlocks?.(targetUnitId)) {
+    return { message: '请先完成第 1 课反馈，确认下一课的帮助方式。', calibration: true };
+  }
 
   const stageBlocker = stage => window.ThreeArmStudyUI?.allowsUnit(target, { silent, stage }) === false;
   for (const [index, pointId] of stages.order.entries()) {
@@ -2109,6 +2113,7 @@ function agenticGuardNavigation(targetUnitId, { allowPrevious = false, silent = 
   if (globalThis.StudyEntry && globalThis.StudyStages) {
     const blocker = studyLinearBlockerFor(targetUnitId, { silent });
     if (blocker && !silent) {
+      if (blocker.calibration) focusFirstLessonCalibration();
       showLearningNavigationNotice(blocker.message);
       if (blocker.preparation) window.LearnerSetup?.resumePreparation();
     }
@@ -2896,7 +2901,10 @@ async function agenticBuildRecommendationAfterGrading(unit, records, remote = nu
   const reviewUnavailableNotice = agenticQuizReviewUnavailableNotice(records);
   if(globalThis.StudyEntry&&phase==='formative'){
     const path=ensureAgenticPath();path.pendingPlan=null;path.pendingAt='';state.pendingKnowledgeTransition=null;
-    agenticUnlockDefaultNext(unit.id,'study_formative_completed');saveState();
+    if (unit.id !== globalThis.StudyStages?.firstLessonCheck || !globalThis.firstLessonCalibrationRequired?.()) {
+      agenticUnlockDefaultNext(unit.id,'study_formative_completed');
+    }
+    saveState();
     if(currentUnitId===unit.id)agenticRenderLearningUpdate();return;
   }
 

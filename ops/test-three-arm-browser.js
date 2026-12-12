@@ -232,9 +232,26 @@ async function main(){
         if(i===0 && arm!=='A'){
           const calibration=page.locator('.first-lesson-calibration:visible').first();await calibration.waitFor();
           assert.equal(await page.getByRole('button',{name:'下一节',exact:true}).count(),0);
+          assert.equal(await calibration.locator('[data-calibration]').count(),3);
+          assert.equal(await primary(page).innerText(),'填写第 1 课反馈');
+          await primary(page).click();
+          assert(await calibration.evaluate(card=>card===document.activeElement));
+          assert.equal(await page.locator('#lesson-list [data-unit="GH-01-K01-formative"] em').innerText(),'待反馈');
+          const nextLesson=page.locator('#lesson-list [data-unit="GH-01-K02"]');
+          assert.equal(await nextLesson.locator('em').innerText(),'未解锁');
+          await nextLesson.click();
+          assert.equal(await page.evaluate(()=>getUnit().id),'GH-01-K01-formative');
+          assert.equal(await page.evaluate(()=>completeAndAdvanceCurrentUnit()),false);
           assert.equal(await page.evaluate(()=>selectUnit('GH-01-K02')),false);
+          assert.equal(await page.evaluate(()=>agenticGuardNavigation('V14-C1-post',{silent:true})),false);
+          assert.equal((await api('/api/study/state',null,token)).run.firstLessonCalibrationRequired,true);
           if(arm==='B'){
             await button(calibration,'调整设置').click();const settings=page.locator('#learner-setup[open]');await settings.waitFor();
+            await button(settings,'稍后继续').click();
+            await settings.waitFor({state:'hidden'});
+            assert.equal(await page.evaluate(()=>selectUnit('GH-01-K02')),false);
+            assert.equal((await api('/api/study/state',null,token)).run.firstLessonCalibratedAt,null);
+            await button(calibration,'调整设置').click();await settings.waitFor();
             for(const [dim,label,value] of [['D1','提醒条件','selective'],['D6','继续帮助','adaptive']]){
               await settings.getByRole('button',{name:label,exact:true}).click();
               const choices=settings.locator(`[data-group=${dim}] label`);assert.equal(await choices.count(),3);
@@ -247,7 +264,15 @@ async function main(){
               await page.setViewportSize({width:1440,height:900});await settings.locator(`input[value="${value}"]`).check();
             }
             await button(settings,'核对选择').click();const priority=settings.locator('.learner-priorities input[value=try_default]');await priority.uncheck();await settings.locator('.learner-priorities input[value=independent_space]').check();await button(settings,'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});
-          }else await button(calibration,'保留当前设置').click();
+          }else{
+            await page.evaluate(()=>syncLearningSnapshot('first_lesson_pending'));
+            await page.reload();
+            await page.waitForFunction(()=>learningSnapshotReady && ThreeArmStudyUI.run?.firstLessonCalibrationRequired);
+            await calibration.waitFor();
+            assert.equal(await button(page,'下一节').count(),0);
+            assert.equal(await page.evaluate(()=>selectUnit('GH-01-K02')),false);
+            await button(calibration,'保留当前设置').click();
+          }
           await page.waitForFunction(()=>getUnit()?.id==='GH-01-K02');assert.ok((await api('/api/study/state',null,token)).run.firstLessonCalibratedAt);
         }else {if(i===0)assert.equal(await page.locator('.first-lesson-calibration').count(),0);await primary(page).click();}
         if(i===2||i===5){step='阶段努力 '+id;await effort(page);if(i===2){step='中段回顾';await review(page,arm,false);
@@ -270,6 +295,8 @@ async function main(){
       assert.equal(Object.hasOwn(finalAnswers,'configuration_burden'),arm!=='A');
       const result=await api('/api/study/state',null,token);assert.ok(result.run.finalSurveyAt);assert.ok(result.run.finalReviewAt);
       const exported=await api('/api/admin/three-arm/export?mode=preview',null,admin);
+      const firstLesson=exported.records.filter(row=>row.run_id===result.run.id&&row.kind==='first_lesson_calibration');
+      assert.deepEqual(firstLesson.map(row=>row.document.action),arm==='A'?[]:[arm==='B'?'change':'keep']);
       const savedReviews=exported.records.filter(row=>row.run_id===result.run.id&&['review','final_review'].includes(row.kind));
       assert.deepEqual(savedReviews.map(row=>row.slot).sort(),['S1','final']);
       assert(savedReviews.every(row=>row.document.focusAnchor===(arm==='B'?'matched_well':'mostly_independent')));

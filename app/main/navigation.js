@@ -28,6 +28,12 @@ function scrollLearningStart() {
   });
 }
 function renderAll() {
+  // A restored tab can carry a later cursor without a saved first-lesson decision.
+  if (globalThis.firstLessonCalibrationBlocks?.(currentUnitId)) {
+    currentChapterId = 'V14-C1';
+    currentUnitId = window.StudyStages.firstLessonCheck;
+    state.returnToQuiz = null;
+  }
   applyView(currentView);
   renderAuth();
   renderMetrics();
@@ -106,6 +112,11 @@ async function returnToLearningCourseware() {
     ? fallback
     : ReturnContext.resolveLearningContext(state.lastLearningContext, fallback);
 
+  if (globalThis.firstLessonCalibrationBlocks?.(context.unitId)) {
+    switchView('learn');
+    focusFirstLessonCalibration();
+    return false;
+  }
   const sameLesson=context.unitId===currentUnitId&&context.chapterId===currentChapterId;
   if(!sameLesson&&context.unitId&&window.TaskSupport&&!window.TaskSupport.canLeaveUnit(context.unitId))return false;
   currentChapterId = context.chapterId || currentChapterId;
@@ -272,12 +283,6 @@ function selectUnit(unitId) {
   if(!window.LOCAL_REVIEW&&window.TaskSupport&&!window.TaskSupport.canLeaveUnit(unitId))return false;
   const unit = getUnit(unitId);
   if (!unit) return false;
-  if(typeof firstLessonCalibrationRequired==='function' && firstLessonCalibrationRequired()
-    && window.StudyStages?.order.slice(1).some(point=>unitId===point || unitId===point+'-formative')){
-    if(currentUnitId!=='GH-01-K01-formative')selectUnit('GH-01-K01-formative');
-    focusFirstLessonCalibration();
-    return false;
-  }
   const guard = () => typeof agenticGuardNavigation !== "function" || agenticGuardNavigation(unitId, { allowPrevious: true });
   if (window.StudyEntry && !guard()) return false;
   if (window.LearnerSetup && !window.LearnerSetup.allowsUnit(unit)) { window.LearnerSetup.renderGuide(); return false; }
@@ -395,6 +400,10 @@ async function completeAndAdvanceCurrentUnit(event) {
     return false;
   }
   if(unit.type==='quiz'&&window.TaskSupport?.canLeaveUnit('next-learning-unit')===false)return false;
+  if (unit.id === window.StudyStages?.firstLessonCheck && firstLessonCalibrationRequired()) {
+    focusFirstLessonCalibration();
+    return false;
+  }
   if((globalThis.StudyEntry&&(unit.type==='knowledge'||unit.assessmentPhase==='formative'))||typeof requiredFormativeAfter==='function'&&requiredFormativeAfter(unit.id)){
     const path=ensureAgenticPath();path.pendingPlan=null;path.pendingAt='';state.pendingKnowledgeTransition=null;
   }

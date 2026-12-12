@@ -66,10 +66,10 @@ function renderBottomNextButton() {
     prevBtn.addEventListener("click", goToPrevUnit);
     wrapper.appendChild(prevBtn);
   }
-  if(unit.id==='GH-01-K01-formative'&&firstLessonCalibrationRequired()){
+  if(unit.id===window.StudyStages?.firstLessonCheck&&firstLessonCalibrationRequired()){
     const review=document.createElement('button');
     review.type='button';review.className='button primary bottom-nav-btn';
-    review.textContent='确认下节课的帮助方式';review.onclick=focusFirstLessonCalibration;
+    review.textContent='填写第 1 课反馈';review.onclick=focusFirstLessonCalibration;
     wrapper.append(review);wrapper.hidden=false;scheduleLearningActionDockPosition();return;
   }
 

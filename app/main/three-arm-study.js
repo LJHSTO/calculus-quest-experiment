@@ -27,7 +27,7 @@
     const token=state.authToken,payload=body?JSON.stringify(body):null;
     // These writes are keyed records on the server. Repeating an identical
     // save after a lost response cannot add a second survey or review.
-    const retrySafe=!body||['survey','review','enroll','consent'].includes(path)||(path==='judgment'&&body.action==='draft'&&Boolean(body.requestId));
+    const retrySafe=!body||['survey','review','enroll','consent','calibrate'].includes(path)||(path==='judgment'&&body.action==='draft'&&Boolean(body.requestId));
     const attempts=options.attempts||3;
     for(let attempt=0;attempt<attempts;attempt++){
       if(token!==state.authToken)throw new Error('账号已变化，请重新打开');
@@ -73,9 +73,24 @@
   function syncReview(){const b=document.getElementById('three-arm-review');if(!b)return;if(run?.status==='withdrawn'){b.disabled=true;b.title='本轮研究已结束';return;}const w=global.StudyStages.reviewWindow(run,state.submittedQuizzes,typeof currentUnitId==='string'?currentUnitId:''),checking=global.KnowledgeAssistant?.pendingIndependentCheck?.();b.disabled=!w.allowed&&!checking;b.title=checking?'当前有一道独立检查，点击回到这道题。':w.message;}
   function setRun(value){
     if(run?.status==='withdrawn'&&value?.id===run.id&&value.status!=='withdrawn')return;
+    // An earlier poll can finish after the decision was saved.
+    if(run?.firstLessonCalibratedAt && value?.id===run.id && !value.firstLessonCalibratedAt){
+      value={...value,firstLessonCalibratedAt:run.firstLessonCalibratedAt,firstLessonCalibrationRequired:false};
+    }
     run=value;
-    if(value?.status==='withdrawn'&&state.participant?.participantId===value.id){
+    if(value && state.participant?.participantId===value.id){
       state.participant.study={...state.participant.study,...value};
+      const check=global.StudyStages.firstLessonCheck;
+      if(currentUnitId===check && state.submittedQuizzes?.includes(check)){
+        const feedback=document.getElementById('feedback-'+check);
+        if(feedback && Boolean(feedback.querySelector('.first-lesson-calibration'))!==firstLessonCalibrationRequired()){
+          feedback.innerHTML=renderQuizPathNavigation(getUnit(check));
+          renderLessons();
+          renderBottomNextButton();
+        }
+      }
+    }
+    if(value?.status==='withdrawn'&&state.participant?.participantId===value.id){
       if(typeof learningSnapshotReady!=='undefined')learningSnapshotReady=false;
       if(typeof clearLearningSnapshotRetry==='function')clearLearningSnapshotRetry();
       if(typeof syncTimer!=='undefined')clearTimeout(syncTimer);

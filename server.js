@@ -102,6 +102,27 @@ function recordFirstSessionLimit(user){
 function assertFirstSessionOpen(user){recordFirstSessionLimit(user);firstSession.assertOpen(threeArmStudy.get(user));}
 function rejectFirstSessionClosed(res,user){try{assertFirstSessionOpen(user);return false;}catch(error){sendJson(res,error.status||409,{ok:false,code:error.code,message:error.message});return true;}}
 function learnerEnrollment(user){const e=pilotStudy.latest(user);return e?.studyDesign===learnerDesign?e:null;}
+function firstLessonBlocks(run, unitId, results) {
+  return studyStages.followsFirstLesson(unitId) && threeArmStudy.firstLessonCalibrationRequired(run, results);
+}
+function rejectPendingFirstLesson(res, run, unitId, results) {
+  if (!firstLessonBlocks(run, unitId, results)) return false;
+  sendJson(res, 409, {
+    ok: false, code: 'study_first_lesson_calibration_required',
+    unitId: studyStages.firstLessonCheck,
+    message: '请先回到第 1 课检测结果，确认知点的帮助方式。若仍看到“下一节”，请刷新页面。'
+  });
+  return true;
+}
+function restoreStudyPosition(run, snapshot) {
+  // Older pages could save a position beyond the unanswered first-lesson card.
+  if (!firstLessonBlocks(run, snapshot.currentUnitId)) return snapshot;
+  return {...snapshot, currentUnitId: studyStages.firstLessonCheck, returnToQuiz: null, learningSurface: ''};
+}
+function configurationSnapshot(user, run) {
+  const raw = db.getLearningSnapshotState(user, nowIso()).snapshot?.data;
+  return restoreStudyPosition(run, parseSnapshotDataValue(raw));
+}
 function ordinaryPreparation(user){
   const chapterId=proactiveStudyConfig.chapterId,questions=mathIndexesForUser(user).route.chapters.find(c=>c.id===chapterId)?.flow?.preQuiz?.questions||[];
   const run=threeArmStudy.get(user);
@@ -3683,7 +3704,7 @@ function coursewareSemanticEventType(type = "", payload = {}) {
   return eventType.startsWith("courseware_") ? eventType : "";
 }
 
-function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = nowIso(), capturedGeneration) {
+function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = nowIso(), capturedGeneration, run) {
   const sourcePayload = payload && typeof payload === "object" && !Array.isArray(payload)
     ? payload
     : {};
@@ -3706,12 +3727,15 @@ function serverBoundLearningEvent(userId, type = "", payload = {}, createdAt = n
     && !Array.isArray(sourcePayload.research)
     ? sourcePayload.research
     : {};
+  // Keep the raw event for analysis without crediting work done behind a closed gate.
+  const beforeCalibration = eventType && firstLessonBlocks(run, sourcePayload.unitId);
   return {
     learningGeneration,
     payload: {
       ...sourcePayload,
       research: {
         ...research,
+        ...(beforeCalibration ? {beforeFirstLessonCalibration: true} : {}),
         experimentId: proactiveStudyConfig.experimentId,
         condition: assignment?.condition || "unassigned",
         cohort: assignment?.cohort || proactiveStudyConfig.cohort || "",
@@ -5952,7 +5976,9 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         auth.participant.id,
         eventType,
         body.payload,
-        timestamp
+        timestamp,
+        undefined,
+        auth.study
       );
 
       db.insertEvent({
@@ -5998,7 +6024,8 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           eventType,
           item.payload,
           createdAt,
-          item.learningGeneration
+          item.learningGeneration,
+          auth.study
         );
         eventIds.push(eventId);
         db.insertEvent({
@@ -6039,7 +6066,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       }
       let data = {};
       try { data = JSON.parse(snap.data); } catch { /* use empty */ }
-      data = db.normalizeLearningSnapshot(data);
+      data = restoreStudyPosition(auth.study, db.normalizeLearningSnapshot(data));
       sendJson(res, 200, {
         ok: true,
         snapshot: {
@@ -6071,6 +6098,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       }
       const timestamp = nowIso();
       const snapshotData = body.snapshot || {};
+      if (rejectPendingFirstLesson(res, auth.study, snapshotData.currentUnitId)) return;
       const snapshotId = crypto.randomUUID();
 
       const result = db.saveLearningSnapshot({
@@ -6651,12 +6679,12 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         }
         if(url.pathname==='/api/study/calibrate'&&req.method==='POST'){
           if(!['keep','no_exposure'].includes(body.action))throw Object.assign(new Error('请选择保留当前设置。'),{status:400});
-          const snapshot=parseStoredJson(db.getLearningSnapshotState(user,nowIso()).snapshot?.data||'{}',{});
+          const snapshot=configurationSnapshot(user,run);
           sendJson(res,200,{ok:true,data:threeArmStudy.calibrate(user,body.action,snapshot,pilotProtection(user,generation))});return;
         }
         if(url.pathname==='/api/study/configuration-time'&&req.method==='POST'){
           if(!['open','pause'].includes(body.action))throw Object.assign(new Error('配置计时操作无效'),{status:400});
-          if(body.action==='open'&&!rehearsal.is(run)&&ordinaryPreparation(user).stage!=='configuration'&&!threeArmStudy.editWindow(run,parseStoredJson(db.getLearningSnapshotState(user,nowIso()).snapshot?.data||'{}',{}),pilotProtection(user,generation)).allowed)throw Object.assign(new Error('当前不是配置环节'),{status:409});
+          if(body.action==='open'&&!rehearsal.is(run)&&ordinaryPreparation(user).stage!=='configuration'&&!threeArmStudy.editWindow(run,configurationSnapshot(user,run),pilotProtection(user,generation)).allowed)throw Object.assign(new Error('当前不是配置环节'),{status:409});
           const timing=threeArmStudy.configurationTime(user,body);
           sendJson(res,200,{ok:true,data:{run:threeArmStudy.publicRun(threeArmStudy.get(user)),timing,preparation:ordinaryPreparation(user)}});return;
         }
@@ -6677,6 +6705,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           sendJson(res,200,{ok:true,data:req.method==='POST'?threeArmStudy.judgment(user,body):threeArmStudy.judgmentState(user)});return;
         }
         if(url.pathname==='/api/study/phase-clock'&&req.method==='POST'){
+          if(rejectPendingFirstLesson(res,run,body.unitId))return;
           sendJson(res,200,{ok:true,data:pilotProtection(user,generation)?null:threeArmStudy.phaseClock(user,body.unitId)});return;
         }
         if(pilotProtection(user,generation)){
@@ -6742,6 +6771,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       if(rejectAgentAssistanceDuringOutcome(res,user))return;
       const input=await readJsonBody(req);
       const unitId=boundedLearningText(input?.unitId,40),action=input?.action??'eligibility';
+      if(rejectPendingFirstLesson(res,auth.study,unitId))return;
       const core=require('./app/shared/core-learning-task');
       if(!Object.hasOwn(core.definitions,unitId)||!['eligibility','skip'].includes(action)){
         sendJson(res,400,{ok:false,message:'请选择本章的有效学习步骤。'});return;
@@ -6767,8 +6797,8 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       res.setHeader('Cache-Control','no-store');const user=auth.participant.id,generation=db.currentLearningGeneration(user),e=learnerEnrollment(user);
       try{
         const input=req.method==='POST'?await readJsonBody(req):null;
-        const snapshot=parseStoredJson(db.getLearningSnapshotState(user,nowIso()).snapshot?.data||'{}',{});
         const run=threeArmStudy.get(user);
+        const snapshot=configurationSnapshot(user,run);
         const window=threeArmStudy.editWindow(run,snapshot,pilotProtection(user,generation))||require('./lib/learner-journey').editWindow(e,snapshot,db.getQuizResultsByUser(user));
         const preparation=ordinaryPreparation(user);
         const enabled=researchControlStore.canUseSupport(user)&&(!preparation.required||!['entry','baseline','pretest','orientation'].includes(preparation.stage))&&(!e||(e.status==='active'&&e.generation===generation&&e.arm==='configurable'&&['configuration','ready'].includes(e.stage)))&&window.allowed;
@@ -10306,6 +10336,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         const point = unitId.replace(/-formative$/, '');
         const pointIndex = studyStages.order.indexOf(point);
         const results = db.getQuizResultsByUser(auth.participant.id);
+        if (rejectPendingFirstLesson(res, studyRun, unitId, results)) return;
         const quizCount = mathInstruments.formativeCount(mathVersionFor(auth.participant.id));
         if (phase === 'post' || (currentRoute && phase === 'formative' && pointIndex >= 0)) {
           const earlier = phase === 'post' ? studyStages.order : studyStages.order.slice(0, pointIndex);

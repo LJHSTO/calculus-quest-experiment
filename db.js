@@ -5438,6 +5438,7 @@ function coreLearningTaskSubmissionRows(userId, unitId, {includePractice=false}=
   return queryAll(`SELECT payload FROM events
     WHERE user_id=? AND learning_generation=? AND type='interaction'
       AND json_valid(payload) AND json_extract(payload,'$.unitId')=?
+      AND COALESCE(json_extract(payload,'$.research.beforeFirstLessonCalibration'),0)=0
       AND ((json_extract(payload,'$.eventType')='courseware_challenge_result'
         AND json_extract(payload,'$.data.evidence_scope')='core_task_v1')
         OR (?=1 AND (json_extract(payload,'$.eventType')='core_extension_submitted'

@@ -2266,6 +2266,7 @@ function lessonTimelineCaption(unit, statusText = "") {
 
 function lessonTimelineStatus(unit, isLocked, isSkipped, isDone, statusKind = "") {
   if (isLocked) return "未解锁";
+  if (unit?.id === window.StudyStages?.firstLessonCheck && globalThis.firstLessonCalibrationRequired?.()) return "待反馈";
   if (statusKind === "review") return "待复习";
   if (isSkipped) return "已跳过";
   if (isDone) return "已完成";

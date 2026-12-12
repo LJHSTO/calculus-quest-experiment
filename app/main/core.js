@@ -1366,6 +1366,15 @@ async function performLearningSnapshotSync(reason = "manual") {
     return true;
   } catch (error) {
     if (!learningSessionIsCurrent(session)) return false;
+    if (error.code === 'study_first_lesson_calibration_required') {
+      await window.LearnerSetup?.refreshPreparation().catch(() => {});
+      if (!learningSessionIsCurrent(session)) return false;
+      if (firstLessonCalibrationBlocks(currentUnitId)) {
+        renderAll();
+        if (currentView === 'learn') focusFirstLessonCalibration();
+      }
+      return false;
+    }
     if (
       error.code === "snapshot_generation_conflict"
       || error.code === "snapshot_revision_conflict"
