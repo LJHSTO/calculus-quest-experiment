@@ -106,4 +106,10 @@ function fit(){var s=Math.min(window.innerWidth/1000,window.innerHeight/562.5);d
 window.addEventListener('resize',fit);fit();
 })();
 </script>
-<script>document.addEventListener('DOMContentLoaded',function(){Promise.resolve(document.fonts&&document.fonts.ready).then(function(){if(!window.__cqLectureError&&document.getElementById('rv')&&document.getElementById('stage'))parent.postMessage({type:'cq:authored-lecture-ready',pageId:"GH-01-K01-pro-r11-example"},'*');});});</script></body></html>
+<script>document.addEventListener('DOMContentLoaded',function(){Promise.resolve(document.fonts&&document.fonts.ready).then(function(){if(!window.__cqLectureError&&document.getElementById('rv')&&document.getElementById('stage'))parent.postMessage({type:'cq:authored-lecture-ready',pageId:"GH-01-K01-pro-r11-example"},'*');});});</script><script>
+document.getElementById('rv').addEventListener('click',function(event){
+  if(!event.isTrusted)return;
+  const step=document.querySelectorAll('.step.on').length;
+  parent.postMessage({type:'cq:authored-lecture-step',pageId:'GH-01-K01-pro-r11-example',step},'*');
+});
+</script></body></html>

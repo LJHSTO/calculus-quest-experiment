@@ -485,6 +485,8 @@ function renderQuizPathNavigation(unit) {
   if(window.LearnerSetup?.afterPretest(unit))return `<div class="quiz-nav-buttons"><button class="button primary quiz-nav-btn guided-next" type="button" data-quiz-path-action="pilot-next">${escapeHtml(window.LearnerSetup.pretestActionLabel())}</button></div>`;
   const calibration=firstLessonCalibrationCard(unit);
   if(calibration)return calibration;
+  const stageLabel=window.ThreeArmStudyUI?.pendingStageLabel?.(unit);
+  if(stageLabel)return `<div class="quiz-nav-buttons"><button class="button primary quiz-nav-btn" type="button" data-quiz-path-action="stage" data-quiz-review-next="${escapeHtml(stageLabel)}">${escapeHtml(stageLabel)}</button></div>`;
   const { prevId, nextId } = findNavTargets(unit.id);
   const pending = typeof agenticIsCurrentPending === "function" && agenticIsCurrentPending(unit.id);
   const pathReady = typeof agenticQuizPathReady !== "function" || agenticQuizPathReady(unit);
@@ -809,6 +811,14 @@ async function submitQuiz(unitId) {
     if (requestSession && !learningSessionIsCurrent(requestSession)) return;
     console.warn("Quiz submission failed:", error);
     if (feedback) feedback.textContent = error.message || "测验提交失败，请稍后重试。";
+    if(feedback&&error.code==='core_learning_task_required'&&unit.assessmentPhase==='formative'){
+      const back=document.createElement('button');
+      back.type='button';back.className='button soft';back.textContent='返回核心互动继续核对';
+      back.onclick=()=>{
+        if(selectUnit(unit.id.replace(/-formative$/,'')))window.LearningWorkspace?.openCore();
+      };
+      feedback.append(' ',back);
+    }
     if (submitButton) {
       submitButton.disabled = false;
       submitButton.textContent = "提交本次测验";

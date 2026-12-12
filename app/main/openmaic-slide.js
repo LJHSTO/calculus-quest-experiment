@@ -3,6 +3,14 @@
   const frames = new Map();
   function clearDeadline(entry) { clearTimeout(entry.timeout); entry.timeout = null; }
   function stopLoadingWatch(entry) { clearDeadline(entry); entry.resizeObserver?.disconnect(); entry.resizeObserver = null; }
+  function showFallback(entry,reason) {
+    if(entry.host.dataset.openmaicState==='fallback')return;
+    entry.host.dataset.openmaicState='fallback';
+    stopLoadingWatch(entry);
+    analyticsTrack('lecture_fallback',{unitId:entry.context.unitId,sceneType:'slide',
+      data:{pageId:entry.slide.id,page:Number(entry.host.dataset.openmaicPage),reason}});
+    global.LearningWorkspace?.syncPlayback?.();
+  }
   function hostVisible(entry) {
     const rect=entry.host.getBoundingClientRect();
     return !document.hidden && rect.width>0 && rect.height>0 && getComputedStyle(entry.host).visibility!=="hidden";
@@ -17,8 +25,7 @@
       if(!frame.isConnected){stopLoadingWatch(entry);frames.delete(frame);return;}
       if(entry.host.dataset.openmaicState!=="loading"){stopLoadingWatch(entry);return;}
       if(!hostVisible(entry))return;
-      entry.host.dataset.openmaicState="fallback";stopLoadingWatch(entry);
-      global.LearningWorkspace?.syncPlayback?.();
+      showFallback(entry,'timeout');
     },20000);
   }
   function syncLoadingWatches() {
@@ -90,6 +97,7 @@
     frames.set(frame, entry);
     const rendererUrl = coursewareAssetUrl("assets/openmaic-classroom/frame.html");
     function reloadFrame() {
+      entry.revealedStep=0;
       const authored = pages[pageIndex].authoredHtml;
       entry.authoredHtml = typeof authored === 'string' && /^resources\/open-maic\/pro-supplements-r11\/GH-0[12]-K0[123]\.html$/.test(authored);
       // A new browsing context rejects delayed messages from the previous page.
@@ -115,7 +123,7 @@
     });
     fallback.append(fallbackStatus, retry);
     host.append(fallback);
-    const recordPage=index=>analyticsTrack('slide_page_view',{data:{unitId:unit.id,page:index+1,pageCount:pages.length,
+    const recordPage=index=>analyticsTrack('slide_page_view',{unitId:unit.id,sceneType:'slide',data:{unitId:unit.id,page:index+1,pageCount:pages.length,
       lectureVersion,readingMetadata:global.ProactiveTiming?.slideMetadata(pages[index])}});
     requestAnimationFrame(()=>{if(host.isConnected&&pageIndex===0)recordPage(0);});
     if(pages.length>1){
@@ -128,7 +136,7 @@
         global.LessonPlayback?.pause();if(typeof pauseNarrationQueue==='function')pauseNarrationQueue();
         pageIndex=index;host.dataset.openmaicPage=String(index+1);host.dataset.openmaicPageSummary=index>0?String(lecturePages[index-1]?.summary||''):'';
         const fallbackDeck = host.querySelector('[data-slide-deck]');
-        if (fallbackDeck && typeof showSlideDeckPage === 'function') showSlideDeckPage(fallbackDeck, index);
+        if (fallbackDeck && typeof showSlideDeckPage === 'function') showSlideDeckPage(fallbackDeck, index,{recordView:false});
         entry.slide=prepare(pages[index]);entry.elementRefs=Object.fromEntries(entry.slide.elements.map((e,i)=>[e.id,'slide:'+slideSvgId(entry.slide.id)+':'+slideSvgId(e.id||String(i))]));frame.dataset.openmaicSlide=entry.slide.id;
         reloadFrame();
         update();global.LearningWorkspace?.syncPlayback?.();recordPage(index);
@@ -169,10 +177,18 @@
     const [frame, entry] = pair;
     if (entry.authoredHtml) {
       if (event.data.pageId !== entry.slide.id) return;
+      if(event.data.type==='cq:authored-lecture-step'){
+        const step=event.data.step;
+        if(!Number.isInteger(step)||step<1||step>3||step<=entry.revealedStep||!hostVisible(entry))return;
+        entry.revealedStep=step;
+        analyticsTrack('lecture_reasoning_step',{unitId:entry.context.unitId,sceneType:'slide',
+          data:{pageId:entry.slide.id,page:Number(entry.host.dataset.openmaicPage),step}});
+        return;
+      }
       if (event.data.type === 'cq:authored-lecture-ready' && entry.host.dataset.openmaicState === 'loading') {
         stopLoadingWatch(entry); entry.host.dataset.openmaicState = 'ready'; global.LearningWorkspace?.syncPlayback?.();
       } else if (event.data.type === 'cq:authored-lecture-error') {
-        stopLoadingWatch(entry); entry.host.dataset.openmaicState = 'fallback'; global.LearningWorkspace?.syncPlayback?.();
+        showFallback(entry,'authored_error');
       }
       return;
     }
@@ -184,9 +200,7 @@
       if (entry.host.dataset.openmaicState === "loading") entry.host.dataset.openmaicState = "ready";
       global.LearningWorkspace?.syncPlayback?.();
     } else if (event.data.type === "cq:openmaic-render-error") {
-      stopLoadingWatch(entry);
-      entry.host.dataset.openmaicState = "fallback";
-      global.LearningWorkspace?.syncPlayback?.();
+      showFallback(entry,'render_error');
     }
   });
   function openPage(unitId, number) {

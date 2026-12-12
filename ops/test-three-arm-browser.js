@@ -88,6 +88,10 @@ async function nativeLesson(page,id,arm,{openQuiz=true}={}){
   const next=primary(page);const host=page.locator('[data-original-core-task]:visible');
   for(let i=0;i<8&&!await host.isVisible();i++){
     await page.waitForFunction(()=>['lecture_next','enter_interaction','attempt_interaction'].includes(LearningWorkspace.knowledgePrimaryAction()?.kind));
+    if(await page.evaluate(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='enter_interaction')){
+      const example=page.frameLocator('[data-openmaic-page="2"] iframe[data-openmaic-slide]');
+      await example.locator('#rv').click();
+    }
     await next.click();
   }
   const iframe=host.locator('iframe[data-core-scene=true]');await iframe.waitFor();const frame=await (await iframe.elementHandle()).contentFrame();
@@ -123,13 +127,8 @@ async function nativeLesson(page,id,arm,{openQuiz=true}={}){
   await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.correct===true);await checkCopy(frame);
   await page.waitForFunction(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='complete');
   if(!openQuiz)return;
-  const decline=button(page,'我先自己试');
   const formative=page.locator(`[data-submit-quiz="${id}-formative"]`);
-  for(let attempt=0;attempt<3;attempt++){
-    if(await decline.isVisible()){await decline.click();await decline.waitFor({state:'hidden'});}
-    await next.click();
-    await formative.or(decline).first().waitFor({timeout:12000});if(await formative.isVisible())break;
-  }
+  await next.click();
   await formative.waitFor();
 }
 async function effort(page){const d=page.locator('#three-arm-dialog[open]');await d.getByText('这一阶段的学习感受',{exact:true}).waitFor();await d.locator('input[value="3"]').check();await button(d,'保存并继续').click();}
@@ -239,7 +238,14 @@ async function main(){
           assert.equal(await page.locator('#lesson-list [data-unit="GH-01-K01-formative"] em').innerText(),'待反馈');
           const nextLesson=page.locator('#lesson-list [data-unit="GH-01-K02"]');
           assert.equal(await nextLesson.locator('em').innerText(),'未解锁');
-          await nextLesson.click();
+          assert(await nextLesson.isDisabled());
+          await page.locator('#lesson-list [data-unit="GH-01-K01"]').click();
+          await page.waitForFunction(()=>getUnit()?.id==='GH-01-K01');
+          assert.equal(await primary(page).innerText(),'返回第 1 课反馈');
+          assert.equal(await page.evaluate(()=>selectUnit('GH-01-K02')),false);
+          assert.equal(await page.evaluate(()=>getUnit().id),'GH-01-K01');
+          await primary(page).click();
+          await page.waitForFunction(()=>document.activeElement?.classList.contains('first-lesson-calibration'));
           assert.equal(await page.evaluate(()=>getUnit().id),'GH-01-K01-formative');
           assert.equal(await page.evaluate(()=>completeAndAdvanceCurrentUnit()),false);
           assert.equal(await page.evaluate(()=>selectUnit('GH-01-K02')),false);
@@ -274,7 +280,14 @@ async function main(){
             await button(calibration,'保留当前设置').click();
           }
           await page.waitForFunction(()=>getUnit()?.id==='GH-01-K02');assert.ok((await api('/api/study/state',null,token)).run.firstLessonCalibratedAt);
-        }else {if(i===0)assert.equal(await page.locator('.first-lesson-calibration').count(),0);await primary(page).click();}
+        }else {
+          if(i===0)assert.equal(await page.locator('.first-lesson-calibration').count(),0);
+          if(i===2||i===5){
+            assert.equal(await primary(page).innerText(),'填写本阶段学习感受');
+            assert.equal(await button(page,'下一节').count(),0);
+          }
+          await primary(page).click();
+        }
         if(i===2||i===5){step='阶段努力 '+id;await effort(page);if(i===2){step='中段回顾';await review(page,arm,false);
           if(arm==='A'){
             await page.waitForFunction(()=>currentUnitId==='GH-02-K01');
@@ -308,6 +321,52 @@ async function main(){
     for(let i=0;i<150;i++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}assert.equal(child.exitCode,null);await new Promise(r=>setTimeout(r,100));}
     browser=await chromium.launch({channel:'chrome'});
     const runs=await Promise.allSettled(['A','B','C'].map(armJourney));const errors=runs.filter(r=>r.status==='rejected').map(r=>r.reason.message);assert.deepEqual(errors,[]);
+    const roster=await api('/api/admin/study-data/roster',null,admin);
+    const keys=roster.participants.filter(member=>member.type==='study').map(member=>member.key);
+    assert.equal(keys.length,3);
+    const summary=await api('/api/admin/study-data/selection',{cohort:'team_test',keys},admin);
+    assert.equal(summary.dashboard.evidence.length,3);
+    for(const group of summary.dashboard.evidence){
+      assert.equal(group.surveyCompleted.baseline.complete,1);
+      assert.equal(group.surveyCompleted.orientation.complete,1);
+      assert.equal(group.surveyCompleted.final.complete,1);
+      assert.equal(group.surveys.P24.excluded,Number(group.arm==='A'));
+      assert.equal(group.pairs.B03.n,1);
+      assert.equal(Object.keys(group.pairs).length,9);
+      assert.equal(group.effort.n,1);
+      assert(group.logs.clicks>0&&group.logs.changes>0);
+      assert.equal(group.logs.issues,0);
+      assert(group.lessons.every(l=>group.scenes[l.id+'/slide']?.reveals===1),JSON.stringify(group.scenes));
+      if(group.arm==='B'){
+        assert.equal(group.lessons[0].firstWrong,1);
+        assert.equal(group.lessons[0].recovered,1);
+      }
+      assert(group.lessons.every(l=>l.completed===1&&l.checks===2),JSON.stringify(group.lessons));
+      assert(group.settings.every(s=>s.n===1));
+    }
+    const adminPage=await browser.newPage({viewport:{width:1440,height:900}});
+    adminPage.on('pageerror',error=>errors.push(error.message));
+    await adminPage.goto(base+'/admin.html');
+    await adminPage.locator('#admin-token-input').fill(admin);
+    await adminPage.locator('#login-btn').click();
+    await adminPage.locator('#login-gate').waitFor({state:'hidden'});
+    await adminPage.locator('[data-cohort-all]').check({timeout:15000});
+    const evidence=adminPage.locator('.study-evidence');
+    await evidence.waitFor({timeout:15000});
+    assert.equal(await evidence.locator('option').count(),3);
+    for(const [width,height] of [[1440,900],[390,844]]){
+      await adminPage.setViewportSize({width,height});
+      for(const title of ['学习变化','问卷分布','逐题作答','课件与知点','设置与调节']){
+        await button(evidence,title).click();
+        assert.equal(await button(evidence,title).getAttribute('aria-pressed'),'true');
+        assert(await evidence.locator('tbody tr').count()>0);
+        assert(await evidence.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1),title+' exceeds viewport at '+width);
+        if(process.env.STUDY_DASHBOARD_SCREENSHOTS)await evidence.screenshot({path:path.join(process.env.STUDY_DASHBOARD_SCREENSHOTS,`${width}-${title}.png`)});
+      }
+    }
+    assert.deepEqual(errors,[]);
+    await adminPage.close();
+    console.log('PASS 三组学习记录与管理看板逐项对照、桌面与窄屏切换');
   }finally{await browser?.close();if(child.exitCode===null){const stopped=new Promise(resolve=>child.once('exit',resolve));child.kill();await stopped;}fs.rmSync(dbDir,{recursive:true,force:true});fs.rmSync(scratch,{recursive:true,force:true});}
 }
 if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});

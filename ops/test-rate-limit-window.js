@@ -79,6 +79,11 @@ async function main() {
       headers: {"X-Forwarded-For": "198.51.100.8, 203.0.113.10"}
     });
     assert.equal(exhausted.status, 429);
+    for(const path of ['/api/health','/api/announcements','/api/course/multi-scene-learning-route']){
+      const other=await fetch(baseUrl+path,{headers});
+      assert.equal(other.status,200,`${path} must retain its own classroom startup budget`);
+      await other.body.cancel();
+    }
     const limited = await exhausted.json();
     assert.equal(limited.retryAfterSeconds, 1, "the short active window must report one remaining second");
     assert.equal(exhausted.headers.get("retry-after"), String(limited.retryAfterSeconds));

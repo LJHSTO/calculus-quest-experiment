@@ -146,6 +146,7 @@ document.addEventListener("click", (event) => {
   if (quizPathAction) {
     if(quizPathAction.hasAttribute('data-quiz-review-next')&&window.TaskSupport?.canLeaveUnit('next-learning-unit')===false)return;
     if(quizPathAction.dataset.quizPathAction==='pilot-next')window.LearnerSetup?.continueAfterPretest?.();
+    if(quizPathAction.dataset.quizPathAction==='stage')completeAndAdvanceCurrentUnit();
     if (quizPathAction.dataset.quizPathAction === "coach" && typeof focusAgenticCoachPanel === "function") {
       focusAgenticCoachPanel();
     }

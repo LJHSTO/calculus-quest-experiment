@@ -449,7 +449,7 @@
   function updateSupportLocator() {
     if(global.TaskSupport?.layoutInteractionHeld)return;
     const full=document.fullscreenElement||document.querySelector('.is-local-fullscreen-target');
-    const targets=document.querySelectorAll('.task-support-panel,.learning-support-surface,.support-inquiry,.knowledge-proactive-inline-offer,.knowledge-proactive-verification,#workspace-support-capsule');
+    const targets=document.querySelectorAll('.task-support-panel,.learning-support-surface,.support-inquiry,.knowledge-proactive-inline-offer,.knowledge-proactive-verification,#workspace-support-capsule,#zhidi-floating-companion:not([hidden]):not(.is-viewport-constrained)');
     const threshold=supportNotice.hidden?0.25:0.60;
     const nextHidden=!supportNotice.textContent||[...targets].some(node=>supportVisibleRatio(node,full)>=threshold);
     if(supportNotice.hidden!==nextHidden){
@@ -777,6 +777,10 @@
       || !global.StudyEntry&&!coreLearningTaskEnabled(unit)) return null;
     if (independentCheckActive()) return { kind: 'independent_check', label: '先完成独立检查', disabled: true };
     const submitted = (state.submittedQuizzes || []).includes(unit.id + '-formative');
+    if (submitted && !global.LOCAL_REVIEW && global.StudyEntry) {
+      const pending = unit.id === global.StudyStages.order[0] && firstLessonCalibrationRequired();
+      return { kind: 'review_formative', label: pending ? '返回第 1 课反馈' : '查看本节检测结果', disabled: false };
+    }
     const pane = $('.multi-scene-slide-panel');
     if (canvasMode === 'slide' || !pane) {
       if (!pane || pane.querySelector('[data-openmaic-state="loading"]')) {
@@ -797,6 +801,19 @@
     if(!finishedBefore&&coreLearningTaskEnabled(unit)&&global.CoreLearningActivity?.canContinue(unit)===false){
       return {kind:'settle_core_help',label:'正在整理本次互动记录…',disabled:true};
     }
+    const support=global.KnowledgeAssistant?.designSpaceSnapshot?.();
+    if(global.StudyEntry&&!submitted&&support?.unitId===unit.id){
+      const cycle=support.supportCycle;
+      const invitation=cycle?.status==='awaiting_confirmation'||cycle?.inquiry?.purpose==='enrichment_opportunity'&&['offered','engaged'].includes(cycle.status);
+      const cue=support.offer?.decisionId;
+      if(invitation||cue){
+        const challenge=invitation?cycle.inquiry?.purpose==='enrichment_opportunity':support.offer.kind==='mastery_enrichment';
+        const opened=Boolean($('[data-core-advanced-challenge]'))||invitation&&cycle.status!=='awaiting_confirmation';
+        const label=challenge?(opened?'结束挑战，进入检测':'暂不挑战，进入检测'):(invitation?'暂不需要帮助，进入检测':'收起提示，进入检测');
+        return {kind:'complete',label,disabled:Boolean(support.busy||global.SupportCycleUI?.busy),
+          offerId:invitation?cycle.id:cue,directOffer:!invitation};
+      }
+    }
     const next = global.CoreLearningActivity?.requiresPracticeReview(unit) ? '先核对练习'
       : !submitted && !global.LOCAL_REVIEW ? '进入本节检测'
       : hasCommonTableTask(unit) ? '进入本节检测 · 先读数表' : '完成学习，进入检测';
@@ -806,6 +823,13 @@
   function advanceKnowledge(unit) {
     const action = knowledgePrimaryAction(unit);
     if (!action || action.kind === 'complete') return false;
+    if (action.kind === 'review_formative') {
+      const id = unit.id + '-formative';
+      if (selectUnit(id) && id === global.StudyStages.firstLessonCheck && firstLessonCalibrationRequired()) {
+        requestAnimationFrame(focusFirstLessonCalibration);
+      }
+      return true;
+    }
     if (action.kind === 'independent_check') resumeIndependentCheck();
     if (action.kind === 'lecture_next') nextLectureButton()?.click();
     if (action.kind === 'return_core') openCore();
@@ -1130,6 +1154,7 @@
         item.className = current ? "is-current" : locked ? "is-locked" : done ? "is-done" : "";
         const button = textElement("button", unit.label);
         button.type = "button";
+        button.disabled = Boolean(locked);
         button.dataset.jumpUnit = unit.id;
         if (current) button.setAttribute("aria-current", "step");
         item.append(button, textElement("small", current ? "当前" : locked ? "未解锁" : done ? "已完成" : "待学习"));

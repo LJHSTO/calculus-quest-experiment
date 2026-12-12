@@ -566,7 +566,7 @@ function syncCoordinateChallenge(){
   const c=currentCoordinateCase();
   const stage=document.getElementById('height-stage');
   stage.hidden=!deeperCoordinateCore;
-  stage.textContent='当前第 '+(coordinateCase+1)+' / 3 组 · '+(coordinateCase===0?'直线':coordinateCase===1?'抛物线':'空心点与实心点')+(heightAttempted?' · 已提交':'');
+  stage.textContent='当前第 '+(coordinateCase+1)+' / 3 组 · '+(coordinateCase===0?'直线':coordinateCase===1?'抛物线':'空心点与实心点')+(heightAttempted?' · 已核对':'');
   document.getElementById('height-question').textContent=deeperCoordinateCore
     ?(coordinateCase===0?'直线':coordinateCase===1?'第二组 · 抛物线':'第三组 · 空心点与实心点')+'：当 x = '+c.x+' 时，按 '+functions[c.rule].label+'，纵坐标是多少？'
     :'当 x = 2 时，按 y = 2x + 1，点该放在哪个高度？';
@@ -1151,13 +1151,13 @@ function reportHeight(method, value, matched, verification={}) {
     challenge_id:'GH-01-K02-height', independent:false, emission_source:'student', parameters};
   if (method==='number' || matched) {
     window.OpenMaicLearningEvidence?.recordChallenge({...payload,is_correct:matched});
-    heightAttempted=true;syncCoordinateChallenge();
+    heightAttempted=matched;syncCoordinateChallenge();
   } else {
     window.OpenMaicLearningEvidence?.emit('exploration_observed',payload);
   }
 }
 function updateHeightFeedback(text) {
-  const next=coordinateCase<2?'可以重新定位，也可以继续下一组。':'本节三组均已提交，可以进入检测。';
+  const next=coordinateCase<2?'请继续下一组。':'本节三组均已核对，可以进入检测。';
   document.getElementById('height-feedback').textContent=deeperCoordinateCore&&heightAttempted?text+' '+next:text;
 }
 function finishCore(dot) {
@@ -1488,6 +1488,7 @@ animationLoop();
 CQSimulationState.install('GH-01-K02',{
  get:()=>({coordinateCore,coordinateCase,heightAttempted,heightDraft:document.getElementById('height-answer').value,heightFeedback:document.getElementById('height-feedback').textContent,functionType:state.functionType,numDots:config.numDots,tolerance:config.snapTolerance,hints:config.showHints,started:state.running||state.paused||state.ended,ended:state.ended,dots:state.dots.slice(0,12).map(d=>({x:d.mx,y:d.my,locked:d.locked}))}),
  set:s=>{const num=CQSimulationState.number;if(!Object.hasOwn(functions,s.functionType))return;coordinateCase=deeperCoordinateCore&&[1,2].includes(s.coordinateCase)?s.coordinateCase:0;syncRulePointFields();heightAttempted=deeperCoordinateCore&&s.heightAttempted===true;setCoreMode(s.coordinateCore===true&&s.functionType===currentCoordinateCase().rule);document.getElementById('placement-options').open=!coordinateCore;state.functionType=s.functionType;config.numDots=Math.round(num(s.numDots,6,3,12));config.snapTolerance=num(s.tolerance,35,10,80);config.showHints=[0,1].includes(s.hints)?s.hints:1;const fn=functions[state.functionType];state.dots=(Array.isArray(s.dots)?s.dots:[]).slice(0,12).filter(d=>typeof d.x==='number'&&Number.isFinite(d.x)&&d.x>=fn.xRange[0]&&d.x<=fn.xRange[1]&&typeof d.y==='number'&&Number.isFinite(d.y)&&d.y>=fn.yRange[0]&&d.y<=fn.yRange[1]).map(d=>({mx:d.x,my:d.y,correctMy:fn.fn(d.x),locked:d.locked===true&&Math.abs(d.y-fn.fn(d.x))<1e-7,glowIntensity:0,color:'#f97316'}));state.lockedCount=state.dots.filter(d=>d.locked).length;state.ended=s.ended===true&&state.dots.length>0&&state.lockedCount===state.dots.length;state.running=s.started===true&&!state.ended;state.paused=state.running&&!coordinateCore;if(coordinateCore){if(state.dots.length!==1||state.dots[0].mx!==currentCoordinateCase().x){initDots();state.ended=false;}// The deployed single-case widget could save an ended draft without a v2 submission.
+  heightAttempted=heightAttempted&&state.ended;
   const needsConfirmation=deeperCoordinateCore&&state.ended&&!heightAttempted;
   if(needsConfirmation){state.ended=false;state.dots[0].locked=false;state.lockedCount=0;}
   state.running=!state.ended;document.getElementById('height-answer').value=s.heightDraft||(needsConfirmation?String(state.dots[0].my):'');document.getElementById('height-answer').disabled=state.ended;document.querySelector('#height-task button[type=submit]').disabled=state.ended;updateHeightFeedback(needsConfirmation?'已恢复上次填写的纵坐标。请点击「提交定位」完成第一组。':String(s.heightFeedback||'').replace(/ (?:点击「继续第二组 · 抛物线」。|本节两组均已提交，可以进入检测。)$/u,'').slice(0,250));syncCoordinateChallenge();}state.dragging=null;state.particles=[];if(state.animationId)cancelAnimationFrame(state.animationId);document.getElementById('func-display').textContent=fn.label;document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',(b.getAttribute('onclick')||'').includes("'"+state.functionType+"'")));for(const [key,value] of [['num_dots',config.numDots],['snap_tolerance',config.snapTolerance],['show_hints',config.showHints]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-display').textContent=key==='show_hints'?(value?'是':'否'):value;}document.getElementById('main-btn').textContent=state.ended?'重新开始':state.running?'继续':'启动';document.getElementById('main-btn').classList.toggle('ended',state.ended);document.getElementById('message-overlay').classList.remove('show');updateCoordinateSystem();updateStateDisplay();updateProgress();draw();}

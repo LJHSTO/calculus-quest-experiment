@@ -58,6 +58,192 @@
   }
   const scoreLabel = s => countKnown(s?.value) && s.max > 0 ? s.value + ' / ' + s.max : '—';
 
+  const number = value => Number.isFinite(value) ? String(Number(value.toFixed(2))) : '—';
+  const ratio = (n,d) => d ? `${n}/${d} · ${proportion(n,d)}` : '—';
+  const sourceLabel = {school:'学校站',sequence:'顺序内测',jump:'跳转体验'};
+  const stageTitle = {baseline:'学习前',orientation:'指引后',final:'即时后测后',followup:'随访'};
+  function tableRow(body, cells) {
+    const tr=element('tr');
+    cells.forEach((value,i)=>{
+      const cell=element(i?'td':'th');
+      if(!i)cell.scope='row';
+      if(value instanceof Node)cell.append(value);else cell.textContent=String(value??'—');
+      tr.append(cell);
+    });
+    body.append(tr);
+  }
+  function fractionBar(value,total,label=ratio(value,total)) {
+    const box=element('span',undefined,'study-rate');
+    const fill=element('i');
+    fill.style.width=(total?Math.min(100,100*value/total):0)+'%';
+    box.append(fill,element('span',label));
+    return box;
+  }
+  function pairRow(body,label,pair) {
+    const change=pair.n?(pair.after-pair.before)/pair.n:null;
+    const delta=change>0?'+'+number(change):number(change);
+    const split=element('div',undefined,'study-split');
+    for(const [key,name] of [['up','升'],['same','平'],['down','降']]){
+      const span=element('span');span.className=key;span.style.width=(pair.n?100*pair[key]/pair.n:0)+'%';
+      span.title=name+' '+pair[key];split.append(span);
+    }
+    const details=element('div',pair.n?`${pair.up} / ${pair.same} / ${pair.down}`:'—');
+    details.append(split);
+    tableRow(body,[label,pair.n,number(pair.before/pair.n),number(pair.after/pair.n),delta,details]);
+  }
+  function plotPairs(host,title,rows) {
+    const node=panel(host,title);
+    const body=gridTable(node,['指标','配对数','前','后','平均变化','升 / 平 / 降']);
+    for(const [label,pair] of rows)pairRow(body,label,pair);
+    if(!rows.length)node.append(element('p','暂无可配对的记录。','study-stat-note'));
+    return node;
+  }
+  function outcomePlots(host,g) {
+    const grid=element('div',undefined,'study-plots');host.append(grid);
+    const scores=panel(grid,'同组、同协议的有效成绩');
+    for(const [key,label] of phases.filter(([key])=>key!=='formative')){
+      const s=g.outcomes[key],mean=s?.n?s.total/s.n:null;
+      bar(scores,label,mean,s?.max,s?`${number(mean)} / ${s.max} · ${s.n}/${g.n} 轮有效`:`待完成或待核定 · 0/${g.n}`,key==='regulation');
+    }
+    scores.append(element('small','数学总分取已核定的整卷，行为调节取人工冻结分。保持和迁移要求整份作答及计分完整。'));
+    const survey=panel(grid,'问卷完成与数据覆盖');
+    for(const [stage,label] of Object.entries(stageTitle)){
+      const row=g.surveyCompleted[stage];
+      bar(survey,label,row?.complete,row?.n,row?ratio(row.complete,row.n):'无法核对');
+    }
+    bar(survey,'完成帮助设置',g.configured,g.n,ratio(g.configured,g.n),true);
+    bar(survey,'有交互事件',g.logs.observed,g.n,ratio(g.logs.observed,g.n),true);
+    survey.append(element('small','问卷按适用题目核对。明确选了不适用或无法判断也算作答。'));
+    const pairs=Object.entries(g.mathPairs).map(([order,p])=>[order.split('').join(' → ')+' 卷',p]);
+    const paired=plotPairs(host,'同一轮次的变化',[...pairs,['前后两阶段心理努力',g.effort]]);
+    paired.append(element('small','各卷序分别配对。心理努力按第一、第二阶段比较，分数上升表示投入的心理努力增加。'));
+    const logs=g.logs;
+    host.append(element('p',`交互事件 ${logs.events} 条，点击 ${logs.clicks} 次，控件修改或拖动结束 ${logs.changes} 次。首课反馈前越级 ${logs.blocked} 条，核心步骤证据待核对 ${logs.rejected} 条，异常事件 ${logs.issues} 条。`,'study-stat-note'));
+  }
+  function surveyPlots(host,g) {
+    const pairs=Object.entries(g.pairs).map(([k,p])=>[k+' → '+p.afterCode,p]);
+    const card=plotPairs(host,'同题、同量尺的配对变化',pairs);
+    card.append(element('small','只纳入同一轮次两次都有效的回答。题面或情境有变化时，分开查看各次分布。'));
+    const labelMap={baselineEfficacy:'独立数学信心 · 前',finalEfficacy:'独立数学信心 · 后',baselineAiEfficacy:'与 AI 协作信心 · 前',finalAiEfficacy:'与 AI 协作信心 · 后',baselineSrl:'自我调节信心 · 前',finalSrl:'自我调节信心 · 后',baselineTrust:'先前信任',finalTrust:'使用后信任',baselineInterest:'学习前兴趣',finalInterest:'学习后兴趣',autonomy:'自主需要满足',competence:'能力需要满足'};
+    const scales=panel(host,'量表均值 · 各时点完整作答');
+    for(const [k,label] of Object.entries(labelMap)){
+      const s=g.scales[k];if(!s)continue;
+      bar(scales,label,s.total/s.n,5,`${number(s.total/s.n)} / 5 · ${s.n} 轮`,k.startsWith('final'));
+    }
+    if(!Object.keys(g.scales).length)scales.append(element('p','暂无完整量表。'));
+    const survey=panel(host,'逐题分布');
+    survey.append(element('small','点击题号查看各选项。有效回答、未答、未遇到、无法判断、按设计跳过和来源待核对分别统计。'));
+    for(const [stage,label] of Object.entries(stageTitle)){
+      const rows=Object.values(g.surveys).filter(r=>r.stage===stage);
+      if(!rows.length)continue;
+      const section=element('details');section.open=stage==='final';
+      section.append(element('summary',`${label} · ${rows.length} 题`));survey.append(section);
+      const table=gridTable(section,['题号与内容','有效','选项分布','未答','未遇到','无法判断','跳过','待核对']);
+      for(const row of rows){
+        const details=element('details');
+        details.append(element('summary',row.code+' '+row.title));
+        const split=element('div',undefined,'study-split distribution');
+        for(const [i,opt] of row.options.entries()){
+          const n=row.counts[i]||0,title=typeof opt==='string'?opt:opt.label;
+          bar(details,title,n,row.valid,ratio(n,row.valid));
+          const part=element('span');part.style.width=(row.valid?n/row.valid*100:0)+'%';part.title=title+' · '+n;split.append(part);
+        }
+        if(['B18','P15'].includes(row.code))details.append(element('p',`规则理解正确 ${row.correct} · 不确定 ${row.unsure}`));
+        if(!row.options.length)details.append(element('p','文字回答可在个人记录中查看。'));
+        split.setAttribute('aria-label',row.options.map((_,i)=>`选项 ${i+1} 有 ${row.counts[i]||0} 次`).join('，'));
+        const distribution=row.type==='multi_choice'?'多选 · 展开查看':row.options.length?split:'文字';
+        tableRow(table,[details,row.valid,distribution,row.missing,row.na,row.unknown,row.excluded,row.invalid]);
+      }
+    }
+    if(!Object.keys(g.surveys).length)survey.append(element('p','该轮次缺少可核对的问卷版本或题号。'));
+  }
+  function itemPlots(host,g) {
+    for(const [phase,label] of phases.slice(0,3)){
+      const items=Object.values(g.items).filter(q=>q.phase===phase).sort((a,b)=>a.form.localeCompare(b.form)||a.number-b.number);
+      const card=panel(host,label);
+      if(!items.length){card.append(element('small','暂无可核对的试卷。'));continue;}
+      const table=gridTable(card,['卷别与题号','交卷','我不会','满分 / 已核定','平均得分','待核对或待评分']);
+      for(const q of items){
+        const info=element('details');info.append(element('summary',`${lessonNames[q.form]||q.form+' 卷'} · 第 ${q.number} 题`),element('p',q.title));
+        tableRow(table,[info,`${q.received}/${q.n}`,q.unknown,fractionBar(q.full,q.scored),q.scored?`${number(q.points/q.scored)} / ${q.max}`:'—',q.unverified]);
+      }
+    }
+    host.append(element('small','展开题号可查看题干。按原题和版本复核，简答题等待终评。未交卷的轮次单列在交卷分母中。'));
+  }
+  function lessonPlots(host,g) {
+    const plot=panel(host,'核心互动 · 从首次错误到纠正');
+    const table=gridTable(plot,['课次','有活动','通过 / 开始','提交次数','首次错误 / 作答步骤','有重试','纠正 / 首错','形成测答对']);
+    for(const l of g.lessons)tableRow(table,[lessonNames[l.id],l.visited,fractionBar(l.completed,l.starters),l.attempts,
+      fractionBar(l.firstWrong,l.assessedSteps),l.retried,fractionBar(l.recovered,l.firstWrong),fractionBar(l.correct,l.checks)]);
+    plot.append(element('small','每轮每个必做步骤只统计一次首答。同一步首次答错、后来答对才计入纠正。核心进度按当前分步课件复核。'));
+    const offers=panel(host,'知点判断、出现与回应');
+    const perLesson=gridTable(offers,['课次','判断','保持安静','发出','可见 / 发出','接受或继续行动']);
+    for(const l of g.lessons)tableRow(perLesson,[lessonNames[l.id],l.decisions,l.silent,l.offered,fractionBar(l.visible,l.offered),l.engaged]);
+    const signals={task_difficulty:'任务困难',exploration_reflection:'探索反思',mastery_enrichment:'掌握拓展',repeated_parameter:'重复调参',representation_switch:'切换表征',quiz_review:'错题回顾',quiet_dwell:'停留',formative_outcome:'形成测结果',independent_attempt_outcome:'独立检验结果'};
+    for(const [key,row] of Object.entries(g.signals))bar(offers,signals[key]||key,row.silent,row.total,`静默 ${row.silent} / 判断 ${row.total}`,true);
+    offers.append(element('small','同一机会可能有多次判断。发出按帮助标识去重，可见需有曝光回执。回应含接受邀请或对直接提示继续行动。'));
+    const scenes=panel(host,'课件使用 · 核心与补充资源');
+    const names={game:'游戏',simulation:'仿真',mindMap:'思维导图',visualization3d:'三维可视化',interactive:'互动',animation:'动画',slide:'讲解',video:'视频','3d':'三维'};
+    const sceneRows=gridTable(scenes,['课次','类型','有记录的轮次','操作','提交','提示','观察或翻页','展开推理']);
+    for(const key of Object.keys(g.scenes).sort()){
+      const s=g.scenes[key];tableRow(sceneRows,[lessonNames[s.id],names[s.kind]||s.kind,fractionBar(s.n,g.n),s.actions,s.submissions,s.hints,s.reads,s.kind==='slide'?s.reveals:'—']);
+    }
+    if(!Object.keys(g.scenes).length)scenes.append(element('small','尚无可归属课件类型的记录。'));
+  }
+  function settingPlots(host,g) {
+    const config=panel(host,'六项设置 · 从初始到最近一次保存');
+    const records=gridTable(config,['维度','初始分布','最近分布','期间改过','最终不同','自填理由']);
+    function options(values,n){
+      const box=element('div',undefined,'study-options');
+      for(const [name,value] of Object.entries(values))bar(box,name,value,n,String(value));
+      return box.childElementCount?box:'—';
+    }
+    for(const s of g.settings)tableRow(records,[s.id+' '+s.label,options(s.initial,s.n),options(s.last,s.n),fractionBar(s.edited,s.n),ratio(s.changed,s.n),s.reasonNotes]);
+    config.append(element('small',g.arm==='A'?'A 组按共同设置查看。':'从学生第一次保存起计算。改过再改回计入期间改过。自填理由统计填写过该维度文字的轮次。'));
+    const reviews=panel(host,'反馈与回顾决定');
+    const labels={first_lesson_calibration:'首课反馈',review:'中段回顾',final_review:'最终回顾'};
+    const decisions=gridTable(reviews,['节点','保留','调整','没有遇到','其他或未要求决定']);
+    for(const [key,label] of Object.entries(labels)){
+      const row=g.decisions[key];if(row)tableRow(decisions,[label,row.keep,row.change,row.no_exposure,row.other]);
+    }
+    if(!Object.keys(g.decisions).length)reviews.append(element('p','暂无反馈或回顾回执。'));
+    const inspection=panel(host,'延迟调节任务 · 计划和实际核查');
+    const plans=gridTable(inspection,['任务','按计划','少查','加查','换查','明确跳过','未形成比较','即时判断正确']);
+    for(const [key,row] of Object.entries(g.plans))tableRow(plans,[key==='sensor'?'传感器':'规则核查',row.as_planned,row.subset,row.expanded,row.replaced,row.skipped,row.pending,fractionBar(row.correct,row.judged)]);
+    inspection.append(element('small',Object.keys(g.plans).length?'只比较已保存的计划和实际打开的证据。即时判断按有依据可判的作答统计，行为总分另取人工冻结结果。':'尚无 r55 核查记录。'));
+  }
+  function renderEvidence(host,groups) {
+    if(!groups?.length)return;
+    const block=element('section',undefined,'study-evidence');host.append(block);
+    const head=element('div',undefined,'study-evidence-head');
+    head.append(element('h4','分组学习证据'));
+    const select=element('select');select.setAttribute('aria-label','选择来源、协议与组别');
+    const sorted=[...groups].sort((a,b)=>String(a.fingerprint).localeCompare(String(b.fingerprint))||a.arm.localeCompare(b.arm));
+    for(const [i,g] of sorted.entries()){
+      const version=g.fingerprint?.slice(0,8)||'版本待核对';
+      const title=[sourceLabel[g.source]||g.source,version,g.runtime&&g.runtime!==g.fingerprint?'运行版 '+g.runtime.slice(0,8):'',groupLabel(g.arm),g.n+' 轮'].filter(Boolean).join(' · ');
+      const option=element('option',title);option.value=String(i);select.append(option);
+    }
+    head.append(select);block.append(head);
+    const navigation=element('div',undefined,'study-evidence-nav');navigation.setAttribute('role','group');navigation.setAttribute('aria-label','证据类别');
+    const output=element('div',undefined,'study-evidence-body');
+    const views=[['学习变化',outcomePlots],['问卷分布',surveyPlots],['逐题作答',itemPlots],['课件与知点',lessonPlots],['设置与调节',settingPlots]];
+    let current=0;
+    function draw(){
+      const g=sorted[Number(select.value)];
+      [...navigation.children].forEach((button,i)=>button.setAttribute('aria-pressed',String(current===i)));
+      output.replaceChildren();views[current][1](output,g);
+      const versions=[g.measures,g.math,g.delayed,g.regulation].filter(Boolean);
+      const meta=element('details',undefined,'study-evidence-versions');
+      meta.append(element('summary','核对数据版本'),element('p',[g.fingerprint,...versions].filter(Boolean).join(' · ')||'来源版本待核对'));
+      output.append(meta);
+    }
+    for(const [i,[title]] of views.entries()){
+      const button=element('button',title);button.type='button';button.onclick=()=>{current=i;draw();};navigation.append(button);
+    }
+    block.append(navigation,output);select.onchange=draw;draw();
+  }
+
   function render(host, data, onInspect) {
     host.replaceChildren();
     const people = data.participants, enrolled = people.filter(r=>r.type!=='registration');
@@ -75,6 +261,7 @@
 
     const dash=data.dashboard;
     if(dash){
+      renderEvidence(host,dash.evidence);
       const coreGrid=element('div',undefined,'study-plots study-core-dashboard');
       host.append(coreGrid);
 
@@ -135,7 +322,7 @@
         }
         p4.append(element('p',`共 ${total} 条处理记录，分母包含真实模型、规则、备用提示和取消等结果。`,'study-stat-note'));
       }
-      p4.append(element('p',`模型排队：均值 ${msText(mq.meanQueueMs)} / 中位数 ${msText(mq.medianQueueMs)}（${mq.queueTimingN??0} 条） · 请求耗时：均值 ${msText(mq.meanTotalMs)} / 中位数 ${msText(mq.medianTotalMs)}（${mq.totalTimingN??0} 条）`,'study-stat-note'));
+      p4.append(element('p',`模型排队：均值 ${msText(mq.meanQueueMs)} / 中位数 ${msText(mq.medianQueueMs)} / P95 ${msText(mq.p95QueueMs)}（${mq.queueTimingN??0} 条） · 请求耗时：均值 ${msText(mq.meanTotalMs)} / 中位数 ${msText(mq.medianTotalMs)} / P95 ${msText(mq.p95TotalMs)}（${mq.totalTimingN??0} 条）`,'study-stat-note'));
     }
 
     const grid=element('div',undefined,'study-plots');host.append(grid);
@@ -162,36 +349,20 @@
       bar(byArm,groupLabel(g.arm)+' · '+(g.study+g.pilot)+' 轮',g.seenStudents,g.observed,detail+(g.unknown?' · '+g.unknown+' 轮无法核对':''));
     }
     if (!enrolled.length) byArm.append(element('p','所选记录尚未入组。'));
-    const scores=panel(grid,'已定分的学习结果');
-    let scales=0;
-    for (const [key,label] of [['pre','数学前测'],['post','数学后测'],['regulation','行为调节']]){
-      const groups=new Map();
-      for(const r of enrolled){
-        const score=r.scores?.[key];
-        if(!countKnown(score?.value)||!score.scale||!(score.max>0)) continue;
-        const id=JSON.stringify([score.scale,score.max]);
-        if(!groups.has(id))groups.set(id,[]);
-        groups.get(id).push(score);
-      }
-      let index=0;
-      for(const values of groups.values()){
-        const first=values[0], mean=values.reduce((n,x)=>n+x.value,0)/values.length;
-        const item=element('div');item.title=first.scale;
-        const form=String(first.scale).split('/').pop();
-        const humanLabel=['X','Y'].includes(form)?form+' 卷':'两道行为任务';
-        const readable=groups.size>1?humanLabel+' · 量尺 '+(++index):humanLabel;
-        bar(item,label+' · '+readable,mean,first.max,'均值 '+Number(mean.toFixed(2))+' / '+first.max+' · '+values.length+' 轮');
-        scores.append(item);scales++;
-      }
+    const scores=panel(grid,'各协议及组别的行为调节结果');
+    for(const g of dash?.evidence||[]){
+      const s=g.outcomes.regulation;
+      const label=[sourceLabel[g.source]||g.source,g.fingerprint?.slice(0,8),groupLabel(g.arm)].filter(Boolean).join(' · ');
+      bar(scores,label,s?.n?s.total/s.n:null,s?.max,s?.n?`${number(s.total/s.n)} / ${s.max} · ${s.n}/${g.n} 轮`:'等待冻结评分');
     }
-    scores.append(element(scales?'small':'p',scales?'同卷同量尺分别计算；待评轮次单列在个人记录中。':'所选记录暂无可汇总的完整终评分。'));
+    scores.append(element('small','每根柱表示同一来源、协议和组别内的冻结分均值。分组学习证据中可切换查看试卷和问卷。'));
     const peopleTitle=element('h4','逐轮对照');host.append(peopleTitle);
-    const tbody=gridTable(host,['编号','组别','当前进度','有记录的知识点','可见帮助','前测','后测','调节']);
+    const tbody=gridTable(host,['编号','组别','当前进度','有记录的知识点','可见帮助','前测','后测','保持','迁移','调节']);
     for(const r of people){
       const tr=element('tr'),who=element('th');who.scope='row';
       const open=element('button',r.participant,'study-person-link');open.type='button';open.onclick=()=>onInspect(r);who.append(open);tr.append(who);
       for(const v of [participantGroupLabel(r),r.stage,countKnown(r.activity?.lessonCount)?r.activity.lessonCount+' / 6':'无法核对',visibilityText(r.visibility),
-          scoreLabel(r.scores?.pre),scoreLabel(r.scores?.post),scoreLabel(r.scores?.regulation)]) tr.append(element('td',v));
+          scoreLabel(r.scores?.pre),scoreLabel(r.scores?.post),scoreLabel(r.scores?.retention),scoreLabel(r.scores?.transfer),scoreLabel(r.scores?.regulation)]) tr.append(element('td',v));
       tbody.append(tr);
     }
     host.append(element('small','点击编号展开该轮全部记录。旧日志缺失记为“无法核对”，完整日志下未出现记为“0 次”。'));

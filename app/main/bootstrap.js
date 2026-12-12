@@ -123,19 +123,38 @@ function renderBottomNextButton() {
     nextBtn.dataset.scrollKnowledgeScene = "true";
     nextBtn.setAttribute("aria-controls", "knowledge-scene-panel");
   }
+  const stageLabel=window.ThreeArmStudyUI?.pendingStageLabel?.(unit);
+  if(stageLabel&&!outcomeAction&&!needsQuizSubmit){
+    nextBtn.textContent=stageLabel;
+    nextBtn.disabled=false;
+  }
   if (quizReviewBlock && !outcomeAction && !needsQuizSubmit) {
     nextBtn.textContent = quizReviewBlock;
     nextBtn.disabled = false;
   }
-  nextBtn.addEventListener("click", outcomeAction
-    ? () => window.KnowledgeAssistant?.openOutcomeStage?.(outcomeAction.stageId || "")
-    : completeAndAdvanceCurrentUnit);
+  nextBtn.addEventListener("click",async()=>{
+    if(outcomeAction)return window.KnowledgeAssistant?.openOutcomeStage?.(outcomeAction.stageId || "");
+    if(knowledgeAction?.offerId){
+      nextBtn.disabled=true;
+      const session=learningSession();
+      try{
+        const id=knowledgeAction.offerId;
+        const saved=await (knowledgeAction.directOffer
+          ?window.KnowledgeAssistant.closeLessonOffer(id):window.SupportCycleUI.resolveBeforeQuiz(id));
+        if(!learningSessionIsCurrent(session)||getUnit()?.id!==unit.id)return;
+        if(!saved){window.TaskSupport?.locate?.();return;}
+      }finally{
+        if(nextBtn.isConnected)nextBtn.disabled=false;
+      }
+    }
+    return completeAndAdvanceCurrentUnit();
+  });
   const originalCore=unit.type==='knowledge'&&document.querySelector(`.core-learning-workspace[data-classroom-surface="interactive"] .multi-scene-scene-panel:not([hidden]) [data-original-core-task="${CSS.escape(unit.id)}"]`);
   const originalScene=window.CoreLearningTask?.originalScenes?.[unit.id];
-  if(originalCore&&originalScene&&knowledgeAction&&!['independent_check','lecture_next','enter_interaction','loading'].includes(knowledgeAction.kind)){
+  if(originalCore&&originalScene&&knowledgeAction&&!['independent_check','lecture_next','enter_interaction','loading','review_formative'].includes(knowledgeAction.kind)){
     const status=document.createElement('span');status.className='original-core-status';status.dataset.originalCoreStatus='';status.dataset.originalCoreUnit=unit.id;status.setAttribute('role','status');status.textContent=originalScene.completion;
     wrapper.append(status);
-    if(knowledgeAction.kind==='complete'&&window.CoreLearningActivity?.result(unit)?.correct
+    if(knowledgeAction.kind==='complete'&&!knowledgeAction.offerId&&window.CoreLearningActivity?.result(unit)?.correct
       &&window.CoreAdvancedChallengeContent?.tasks[unit.id]){
       const extension=document.createElement('button');
       extension.type='button';extension.className='button soft bottom-nav-btn';extension.textContent='选做延伸挑战';

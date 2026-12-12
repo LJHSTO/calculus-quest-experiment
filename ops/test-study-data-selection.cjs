@@ -133,6 +133,34 @@ async function main(){
  assert.equal(delivery.classify({...live,reportedModel:'gpt-6-luna-2026-01-01',identityMatch:'dated_snapshot'}),'liveCompleted');
  assert.equal(delivery.classify({...live,reportedModel:'another-model'}),'unknown');
  assert.equal(delivery.classify({status:'completed'}),'unknown');
+ assert.equal(delivery.classify(delivery.fromSupportAudit({provider:'courseware',fallback:false})),'ruleOnly');
+ assert.equal(delivery.classify(delivery.fromSupportAudit({provider:'courseware',fallback:true})),'fallback');
+ const measures=require('../lib/assessments/three-arm-measures-registry').current();
+ const regulation=require('../lib/assessments/regulation-transfer-r55');
+ run('current','human_pilot','active',true);
+ const currentDoc=JSON.parse(db.prepare('SELECT document FROM three_arm_runs WHERE id=?').get('current').document);
+ const currentProtocol={fingerprint:'test-r55',measuresVersion:measures.version,instruments:measures};
+ put('three_arm_protocols','current-protocol',JSON.stringify(currentProtocol));
+ Object.assign(currentDoc,{studyId:'current-protocol',protocolFingerprint:currentProtocol.fingerprint,regulationVersion:regulation.version});
+ db.prepare('UPDATE three_arm_runs SET study_id=?,document=? WHERE id=?').run(currentDoc.studyId,JSON.stringify(currentDoc),'current');
+ put('regulation_transfer_sessions','current',JSON.stringify({instrumentVersion:regulation.version,events:[e('sensor','reflection_saved'),e('rule_evidence','reflection_saved')]}));
+ put('regulation_transfer_final_scores','current',JSON.stringify({instrumentVersion:regulation.version,status:'human_frozen',behaviorScore:8}));
+ put('three_arm_records','current','survey','final',JSON.stringify({instrumentVersion:measures.version,answers:{agent_control:'unknown',missed_proactive_help:4}}));
+ put('three_arm_records','current','survey','followup',JSON.stringify({instrumentVersion:measures.version,answers:{
+   followup_practice:2,followup_duration:1,followup_resources:[1,2],followup_math_help:[9],followup_regulation_help:[2,3],
+   followup_interruption:2,followup_issue_detail:'private pilot note',followup_peer_discussion:1
+ }}));
+ put('events','current',1,JSON.stringify({eventType:'courseware_interaction_change',unitId:'GH-01-K02',sceneType:'mindMap',research:{beforeFirstLessonCalibration:true}}));
+ const report=query('human_pilot','current'),evidence=report.dashboard.evidence[0];
+ assert.equal(report.participants[0].scores.regulation.value,8);
+ assert.equal(evidence.surveyCompleted.followup.complete,1);
+ assert.equal(evidence.surveys['F04②'].counts[2],1);
+ assert.equal(evidence.surveys['F07②'].excluded,1);
+ assert.equal(evidence.surveys.P20.unknown,1);
+ assert.equal(evidence.surveys.P21.counts[3],1);
+ assert.equal(evidence.logs.blocked,1);
+ assert.equal(evidence.scenes['GH-01-K02/mindMap'],undefined);
+ assert(!JSON.stringify(report).includes('private pilot note'));
  db.exec('DROP TABLE learning_state_versions');
  assert.deepEqual(query('formal','old').participants[0].visibility,{status:'unknown',count:null,seen:null});
  console.log('PASS: authenticated multi-selection, deduplication, withdrawal/cohort rejection, empty vs zero, frozen scores, per-stage completion, version-matched visibility, and response size limit.');

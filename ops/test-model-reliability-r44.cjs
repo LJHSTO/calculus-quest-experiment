@@ -12,6 +12,11 @@ async function main(){
   let calls=0;
   global.fetch=async()=>++calls===1?httpError(503):success('gpt-6-luna');
   let out=await llm.completeChat(options);assert.equal(out.text,'5');assert.equal(calls,2);assert.equal(out.modelInfo.transport.httpRetryStatus,503);
+  calls=0;
+  global.fetch=async()=>++calls===1?httpError(522):success('gpt-6-luna');
+  out=await llm.completeChat(options);
+  assert.equal(calls,2);
+  assert.equal(out.modelInfo.transport.httpRetryStatus,522);
   calls=0;global.fetch=async()=>{
     if(++calls===1)throw new TypeError('fetch failed',{cause:Object.assign(new Error('Client network socket disconnected before secure TLS connection was established'),{code:'ECONNRESET'})});
     return success('gpt-6-luna');

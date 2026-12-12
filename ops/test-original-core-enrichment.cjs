@@ -17,7 +17,7 @@ async function main(){
     await page.waitForFunction(()=>getUnit()?.id==='GH-01-K01');
     const next=page.locator('[data-learning-primary-action]:visible');
     await page.waitForFunction(()=>['lecture_next','enter_interaction'].includes(LearningWorkspace.knowledgePrimaryAction()?.kind));
-    if(await next.innerText()==='继续本节讲解')await next.click();
+    if(await page.evaluate(()=>LearningWorkspace.knowledgePrimaryAction().kind)==='lecture_next')await next.click();
     await page.waitForFunction(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='enter_interaction');await next.click();
     const iframe=page.locator('[data-original-core-task] iframe[data-core-scene]:visible');await iframe.waitFor();
     assert.match(await iframe.getAttribute('src'),/cqCoreScene=openmaic-core-v2/);
@@ -28,7 +28,8 @@ async function main(){
       await frame.locator('#input-grid button').filter({hasText:new RegExp('^'+x+'$')}).click();
       await frame.locator('#out-a').fill(String(a));await frame.locator('#out-b').fill(String(b));
       await frame.locator('button[onclick="submitComparison()"]').click();
-      await frame.locator('#options-container button').first().click();
+      const reason=x===2?'同一个新输入得到不同输出，所以两条规则不同。':'2(x − 1)(x − 2)';
+      await frame.getByRole('button',{name:reason,exact:true}).click();
     };
     await solve(2,5,7);
     await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount===2);
@@ -40,7 +41,8 @@ async function main(){
     assert.deepEqual(coreResult,{correct:true,stages:4,required:4});
     await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.inquiry?.purpose==='enrichment_opportunity',null,{timeout:25000});
     const invite=page.locator('.support-inquiry:visible');await invite.waitFor();
-    await page.locator('#zhidi-floating-companion:visible').click();await invite.scrollIntoViewIfNeeded();
+    await invite.scrollIntoViewIfNeeded();
+    assert.equal(await next.innerText(),'暂不挑战，进入检测');
     await page.screenshot({path:path.join(output,'success-invitation.png')});
     await invite.getByRole('button',{name:'想挑战一下',exact:true}).click();
     await page.waitForFunction(()=>['offered','engaged'].includes(KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status),null,{timeout:65000});
@@ -51,10 +53,10 @@ async function main(){
     const help=page.locator('.task-support-panel:visible');
     const activeCycle=await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle.id);
     await help.getByRole('button',{name:'先收起 ▾',exact:true}).click();
-    await help.locator('.task-support-content').waitFor({state:'hidden'});
+    await help.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle.id),activeCycle);
-    await help.getByRole('button',{name:'展开帮助',exact:true}).click();
-    await help.locator('.task-support-content').waitFor({state:'visible'});
+    await page.locator('#workspace-support-capsule:visible').click();
+    await help.waitFor({state:'visible'});
     await page.locator('#auth-menu-toggle').click();
     await page.getByRole('button',{name:'查看知点设置'}).click();
     const settings=page.locator('#learner-setup[open] .learner-settings-overview');
@@ -63,10 +65,12 @@ async function main(){
     await page.getByRole('button',{name:'返回学习',exact:true}).click();
     await page.setViewportSize({width:1440,height:520});
     await help.locator('.support-reasoning summary').click();
-    await help.hover();
+    await help.locator('.zhidi-panel-body').hover();
     await page.mouse.wheel(0,600);
-    await page.waitForFunction(()=>document.querySelector('.task-support-panel').scrollTop>0);
+    await page.waitForFunction(()=>document.querySelector('.task-support-panel .zhidi-panel-body').scrollTop>0);
     await page.setViewportSize({width:1440,height:900});
+    await challenge.locator('[name=r]').fill('-2');
+    await challenge.locator('[name=s]').fill('3');
     await challenge.locator('[name=k]').selectOption('0');
     await challenge.locator('[name=value]').fill('1');
     await challenge.getByRole('button',{name:'核验我的挑战'}).click();

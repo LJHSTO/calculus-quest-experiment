@@ -17,6 +17,8 @@ const analyticsOutboxMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
 let analyticsFlushTimer = null;
 let analyticsFlushChain = Promise.resolve();
 let analyticsSequence = 0;
+let analyticsSession = "";
+let analyticsSessionVolatile = false;
 let analyticsTrackingReady = false;
 let analyticsViewTimer = null;
 let analyticsHeartbeat = null;
@@ -123,24 +125,32 @@ function analyticsParticipantScope() {
 
 function syncAnalyticsSessionScope() {
   const nextScope = analyticsParticipantScope();
-  const storedScope = sessionStorage.getItem(ANALYTICS_SESSION_OWNER_KEY) || "";
-  if (storedScope !== nextScope) {
-    sessionStorage.removeItem(ANALYTICS_SESSION_KEY);
-    sessionStorage.setItem(ANALYTICS_SESSION_OWNER_KEY, nextScope);
-    sessionStorage.setItem(ANALYTICS_SEQUENCE_KEY, "0");
-    analyticsSequence = 0;
-    return;
-  }
-  analyticsSequence = Number(sessionStorage.getItem(ANALYTICS_SEQUENCE_KEY) || 0);
+  analyticsSession = "";
+  analyticsSessionVolatile = false;
+  analyticsSequence = 0;
+  try {
+    if (sessionStorage.getItem(ANALYTICS_SESSION_OWNER_KEY) === nextScope) {
+      analyticsSession = sessionStorage.getItem(ANALYTICS_SESSION_KEY) || "";
+      const sequence = Number(sessionStorage.getItem(ANALYTICS_SEQUENCE_KEY));
+      if (Number.isSafeInteger(sequence) && sequence >= 0) analyticsSequence = sequence;
+      else analyticsSession = "";
+    } else {
+      sessionStorage.removeItem(ANALYTICS_SESSION_KEY);
+      sessionStorage.setItem(ANALYTICS_SESSION_OWNER_KEY, nextScope);
+      sessionStorage.setItem(ANALYTICS_SEQUENCE_KEY, "0");
+    }
+  } catch { analyticsSessionVolatile = true; }
 }
 
 function analyticsSessionId() {
-  let id = sessionStorage.getItem(ANALYTICS_SESSION_KEY);
-  if (!id) {
-    id = `session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    sessionStorage.setItem(ANALYTICS_SESSION_KEY, id);
+  if (!analyticsSession) {
+    analyticsSession = `session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    if (!analyticsSessionVolatile) {
+      try { sessionStorage.setItem(ANALYTICS_SESSION_KEY, analyticsSession); }
+      catch { analyticsSessionVolatile = true; }
+    }
   }
-  return id;
+  return analyticsSession;
 }
 
 syncAnalyticsSessionScope();
@@ -463,7 +473,10 @@ function analyticsTrack(eventType, payload = {}) {
     ...(payload.resourceTitle ? { resourceTitle: payload.resourceTitle } : {})
   };
   const sequenceIndex = ++analyticsSequence;
-  sessionStorage.setItem(ANALYTICS_SEQUENCE_KEY, String(analyticsSequence));
+  if (!analyticsSessionVolatile) {
+    try { sessionStorage.setItem(ANALYTICS_SEQUENCE_KEY, String(analyticsSequence)); }
+    catch { analyticsSession = ""; analyticsSessionVolatile = true; }
+  }
   const sinceLastEventMs = now - analyticsLastEventAt;
   analyticsLastEventAt = now;
 
@@ -603,7 +616,10 @@ function analyticsRestorePending() {
   try {
     for (const storageKey of Object.keys(localStorage)) {
       if (!storageKey.startsWith(ANALYTICS_OUTBOX_KEY) || pending.has(storageKey)) continue;
-      const { type, learningGeneration, event } = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}"); }
+      catch { continue; }
+      const { type, learningGeneration, event } = saved || {};
       const ageMs = Date.now() - Date.parse(event?.timing?.clientAt || "");
       if (!event?.eventId || !Number.isFinite(ageMs) || ageMs >= analyticsOutboxMaxAgeMs) {
         localStorage.removeItem(storageKey);
@@ -716,7 +732,14 @@ async function analyticsFlushUntilSettled(maxWaitMs = 20000) {
   do {
     clearTimeout(analyticsFlushTimer);
     analyticsFlushTimer = null;
-    await analyticsFlush();
+    // A backlog can contain several batches, each with its own network timeout.
+    // Bound the caller's wait while the queued deliveries continue in order.
+    let timeout;
+    try {
+      await Promise.race([analyticsFlush(), new Promise(resolve => {
+        timeout = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+      })]);
+    } finally { clearTimeout(timeout); }
     if (!analyticsQueue.length && !analyticsInFlightGroups.size) return true;
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;

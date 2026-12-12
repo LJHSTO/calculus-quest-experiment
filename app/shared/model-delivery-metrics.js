@@ -4,7 +4,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const fields=Object.freeze(['liveCompleted','courseGuard','ruleOnly','mock','fallback','failed','cancelled','unknown']);
-  const labels=Object.freeze({liveCompleted:'真实模型回复',courseGuard:'课程校验后改写',ruleOnly:'规则回复',mock:'模拟回复',fallback:'备用课程提示',failed:'未完成响应',cancelled:'学生取消',unknown:'来源无法核对'});
+  const labels=Object.freeze({liveCompleted:'真实模型回复',courseGuard:'课程校验后改写',ruleOnly:'课件或规则回复',mock:'模拟回复',fallback:'备用课程提示',failed:'未完成响应',cancelled:'学生取消',unknown:'来源无法核对'});
   function modelIdentity(record,audit={}){
     const requested=String(record.requestedModel||audit.requestedModel||'').trim();
     const reported=String(record.reportedModel||audit.reportedModel||'').trim();
@@ -24,6 +24,7 @@
     if(['grounding-guard','conversation-control'].includes(provider))return 'ruleOnly';
     if(status==='fallback'||record.fallback===true||provider==='fallback')return 'fallback';
     if(status==='failed'||status==='error'||status==='timeout')return 'failed';
+    if(status==='completed'&&provider==='courseware')return 'ruleOnly';
     if(status==='completed'&&modelIdentity(record,audit))return 'liveCompleted';
     return 'unknown';
   }

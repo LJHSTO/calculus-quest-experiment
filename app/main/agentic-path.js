@@ -2066,7 +2066,7 @@ function studyLinearBlockerFor(targetUnitId, { silent = true } = {}) {
     return { message: '请先按页面提示完成学习准备与帮助设置，再开始第 1 课。', preparation: true };
   }
   if (globalThis.firstLessonCalibrationBlocks?.(targetUnitId)) {
-    return { message: '请先完成第 1 课反馈，确认下一课的帮助方式。', calibration: true };
+    return { message: '请先完成第 1 课反馈，确认下一课的帮助方式。' };
   }
 
   const stageBlocker = stage => window.ThreeArmStudyUI?.allowsUnit(target, { silent, stage }) === false;
@@ -2077,6 +2077,11 @@ function studyLinearBlockerFor(targetUnitId, { silent = true } = {}) {
     if (targetUnitId === pointId) return null;
     const formativeId = pointId + '-formative';
     const title = `第 ${index + 1} 课「${getUnit(pointId)?.label || pointId}」`;
+    const original=state.analytics?.interactionEvidence?.[pointId]?.coreOriginal;
+    if(!submitted.includes(formativeId)&&original?.version===globalThis.CoreLearningTask?.originalVersion
+        &&original?.events?.length&&!globalThis.CoreLearningTask.summarizeOriginal(pointId,original.events)?.completed){
+      return {message:`请先回到${title}，核对尚未通过的互动步骤。`};
+    }
     if (!(state.completed || []).includes(pointId) && !agenticIsSkipped(pointId)) {
       return { message: targetUnitId === formativeId
         ? `请先完成${title}的讲解与核心互动，再进入本节检测。`
@@ -2113,7 +2118,6 @@ function agenticGuardNavigation(targetUnitId, { allowPrevious = false, silent = 
   if (globalThis.StudyEntry && globalThis.StudyStages) {
     const blocker = studyLinearBlockerFor(targetUnitId, { silent });
     if (blocker && !silent) {
-      if (blocker.calibration) focusFirstLessonCalibration();
       showLearningNavigationNotice(blocker.message);
       if (blocker.preparation) window.LearnerSetup?.resumePreparation();
     }

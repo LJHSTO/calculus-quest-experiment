@@ -74,6 +74,14 @@ async function main(){
   await completeCore(point.id,'B');
   const eventPayload={eventType:'courseware_challenge_result',unitId:point.id,sceneType:'game',data:{core_scene_version:'openmaic-core-v2',resource_id:point.id+':game',knowledge_point_id:point.id,scene_type:'game',independent:false,attempt_id:'three-arm-core-synthetic',evidence_scope:'openmaic_game_attempt',feedback_version:'openmaic-games-20261102-v1',parameters:{task:'outputs',round:0,values:[-2,-3,3]}}};
   assert.equal((await api('/api/learning/event',{type:'interaction',payload:eventPayload},'B')).status,200);
+  const blockedByCore=await api('/api/learning/quiz/submit',answer,'B');
+  assert.equal(blockedByCore.code,'core_learning_task_required','旧版记录不能替代已开始的分步互动');
+  for(const [task,round,values] of [['reason',0,[1]],['reason',0,[0]],['outputs',1,[0,-1,1]],['reason',1,[0]]]){
+    const data={...eventPayload.data,attempt_id:crypto.randomUUID(),parameters:{task,round,values}};
+    const response=await api('/api/learning/event',{type:'interaction',payload:{...eventPayload,data}},'B');
+    assert.equal(response.status,200);
+    if(task==='reason'&&values[0]===1)assert.equal((await api('/api/learning/quiz/submit',answer,'B')).code,'core_learning_task_required');
+  }
   assert.equal((await api('/api/learning/quiz/submit',{...answer,answers:answer.answers.slice(0,1)},'B')).status,400,'未完成的检测不能进入后续阶段');
   assert.equal((await api('/api/learning/learner-preferences',{answers:(await api('/api/learning/learner-preferences',null,'B')).data.record.answers,expectedRevision:2},'B')).status,403);
   assert.equal((await api('/api/study/calibrate',{action:'keep'},'B')).status,403);

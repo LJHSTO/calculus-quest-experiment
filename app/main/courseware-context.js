@@ -503,6 +503,9 @@
       let saved = null; try { saved = JSON.parse(win.localStorage.getItem(key)||'null'); } catch {}
       const remote=frame.dataset.coreScene==='true'?options.readNativeProgress?.(key):null;
       if(remote&&(!saved||(Number(remote._savedAt)||0)>(Number(saved._savedAt)||0)))saved=remote;
+      if(frame.dataset.coreScene==='true'&&saved?.version===1){
+        saved=win.CoreLearningActivity?.resumeOriginalDraft?.(saved)??saved;
+      }
       if(saved?.version===1&&Array.isArray(saved.fields)){
         binding.restoring=true;binding.priorInert=frame.inert;binding.priorBusy=frame.getAttribute('aria-busy');
         frame.inert=true;frame.setAttribute('data-native-progress-restoring','');frame.setAttribute('aria-busy','true');

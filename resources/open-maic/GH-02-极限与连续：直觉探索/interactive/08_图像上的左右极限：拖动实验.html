@@ -1426,7 +1426,7 @@ function syncSideCaseProgress(){
     button.setAttribute('aria-label',caseLabel(i)+(submitted?'，已提交':'，尚未提交'));
   });
   const groups=new Set([...submittedSideCases].map(mode=>mode===3?0:mode));
-  document.getElementById('core-side-progress').textContent='当前第 '+([1,2,3,1][state.functionType])+' / 3 组 · '+(sideVerdict===true?'本组已核对 ✓':sideVerdict===false?'本组已提交，可再判断':latestSideObservation?'选择一种趋势并提交':'点击启动，观察两边再判断')+' · 已提交 '+groups.size+'/3 组';
+  document.getElementById('core-side-progress').textContent='当前第 '+([1,2,3,1][state.functionType])+' / 3 组 · '+(sideVerdict===true?'本组已核对 ✓':sideVerdict===false?'请修改后再判断':latestSideObservation?'选择一种趋势并提交':'点击启动，观察两边再判断')+' · 已核对 '+groups.size+'/3 组';
   const next=nextSideCase();
   sideNext.hidden=sideVerdict!==true||next===undefined;
   if(!sideNext.hidden)sideNext.textContent='继续'+caseLabel(next);
@@ -1466,7 +1466,8 @@ sideForm.addEventListener('submit',event=>{
   window.OpenMaicLearningEvidence?.recordChallenge({evidence_scope:'native_left_right_classification_v2',
     challenge_id:'GH-02-K02-classification-'+observation.mode,independent:false,emission_source:'student',is_correct:sideVerdict,
     parameters});
-  submittedSideCases.add(observation.mode);syncSideCaseProgress();
+  if(sideVerdict)submittedSideCases.add(observation.mode);
+  syncSideCaseProgress();
   sideResult.textContent=sideVerdict
     ?`判断正确。${observation.mode===2?'两侧越接近目标，读数越大。':observation.mode===1?'两侧靠近不同的高度。':'两侧靠近同一高度。'}${nextSideCase()===undefined?'三组均已提交，可以进入本节检测。':''}`
     :parameters.misconception_code==='point_equals_limit_trap'?'沿左、右曲线分别读出高度。核对后修改「判断依据」。'
@@ -2179,7 +2180,8 @@ CQSimulationState.install('GH-02-K02',{
   sideInput.value=['same','different','unbounded'].includes(s.sideJudgment)?s.sideJudgment:'';
   sideVerdict=typeof s.sideVerdict==='boolean'?s.sideVerdict:null;
   submittedSideCases.clear();for(const mode of Array.isArray(s.sideSubmitted)?s.sideSubmitted:[])if([0,1,2,3].includes(mode))submittedSideCases.add(mode);
-  if(typeof s.sideVerdict==='boolean'&&latestSideObservation)submittedSideCases.add(state.functionType);
+  if(sideVerdict===true&&latestSideObservation)submittedSideCases.add(state.functionType);
+  if(sideVerdict===false)submittedSideCases.delete(state.functionType);
   syncSideCaseProgress();
   document.getElementById('core-side-result').textContent=String(s.sideResult||'').slice(0,300);
   document.getElementById('messageBanner').className='message-banner';syncSideChallenge();updateReadingPanel();

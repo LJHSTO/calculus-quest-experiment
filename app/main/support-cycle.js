@@ -519,6 +519,13 @@
     deferCue:offer=>offer?.serverIssued&&!presentedCues.has(offer.decisionId)&&interactionBusy(),
     markCuePresented:offer=>{if(offer?.serverIssued)presentedCues.add(offer.decisionId);},
     startCheck:c=>request({action:'start_check',id:c.id}),
+    resolveBeforeQuiz(id){
+      const c=snapshot?.supportCycle;
+      if(!id||c?.id!==id||snapshot.unitType!=='knowledge')return false;
+      if(c.status==='awaiting_confirmation')return request({action:'decline',id});
+      if(c.inquiry?.purpose!=='enrichment_opportunity'||!['offered','engaged'].includes(c.status))return false;
+      return request({action:'close',id});
+    },
     renderAssistance:(next,c,send)=>assistanceActions(next,c,send),
     openActionHelp(next){if(!snapshot||next.scopeKey!==snapshot.scopeKey||next.ownerKey!==snapshot.ownerKey||snapshot.locked||snapshot.check||active(snapshot.supportCycle))return false;return request({action:'report',confirmed:true,need:'reflection',note:'我想请求一次计算或演示辅助。'});},
     renderActivity:(descriptor,state,send,context={})=>activity({content:{message:context.message,nextStep:context.nextStep,activity:descriptor},activityState:state},send),

@@ -404,6 +404,11 @@ async function completeAndAdvanceCurrentUnit(event) {
     focusFirstLessonCalibration();
     return false;
   }
+  if (window.ThreeArmStudyUI?.pendingStageLabel?.(unit)) {
+    const stage=window.StudyStages.stages.find(s=>s.points.at(-1)+'-formative'===unit.id);
+    window.ThreeArmStudyUI.allowsUnit(getUnit(stage.next),{stage:stage.id});
+    return false;
+  }
   if((globalThis.StudyEntry&&(unit.type==='knowledge'||unit.assessmentPhase==='formative'))||typeof requiredFormativeAfter==='function'&&requiredFormativeAfter(unit.id)){
     const path=ensureAgenticPath();path.pendingPlan=null;path.pendingAt='';state.pendingKnowledgeTransition=null;
   }

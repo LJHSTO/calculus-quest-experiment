@@ -160,16 +160,22 @@ const extensionAnswers={
         assert.equal(await frame.locator('#feedback').isVisible(),false);
         await frame.locator('#input-grid button').filter({hasText:/^2$/}).click();
         await click('button[onclick="submitComparison()"]');
-        await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount===1);
+        await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.latestCorrect===false);
+        assert.equal(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit()).stageCount),0);
         assert.equal(await page.evaluate(()=>CoreLearningActivity.isComplete(getUnit())),false);
-        await click('#core-output-continue');
-        if(process.env.CORE_TEST_ACTIVE_RETURN==='true'||configuration){
-          await frame.getByRole('button',{name:'同一个新输入得到不同输出，所以两条规则不同。',exact:true}).click();
-          await click('.r7-continue');
-        }else{
-          await frame.getByRole('button',{name:'两个已知输入的输出都相同，所以两条规则相同。',exact:true}).click();
-          await click('#core-reason-continue');
+        assert.equal(await frame.locator('#core-output-continue').count(),0);
+        await fill('#out-b',7);await click('button[onclick="submitComparison()"]');
+        if(!configuration && process.env.CORE_TEST_ACTIVE_RETURN!=='true'){
+          const mistake=frame.getByRole('button',{name:'两个已知输入的输出都相同，所以两条规则相同。',exact:true});
+          await click(mistake);
+          assert(await mistake.isDisabled());
+          assert.equal(await frame.locator('#core-reason-continue,.r7-continue').count(),0);
+          assert.equal(await next.isDisabled(),true);
+          await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount===1);
+          await decline();
         }
+        await click(frame.getByRole('button',{name:'同一个新输入得到不同输出，所以两条规则不同。',exact:true}));
+        await click('.r7-continue');
         assert.equal(await frame.locator('#rule-a-name').innerText(),'规则 丙');
         assert.equal(await frame.locator('#rule-b-name').innerText(),'规则 丁');
         await frame.locator('#input-grid button').filter({hasText:/^3$/}).click();
@@ -287,6 +293,10 @@ const extensionAnswers={
           assert.equal(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount||0),0);
         }
         await fill('#coordinate-rule-a',5);await fill('#coordinate-rule-b',6);
+        await fill('#height-answer',3);await click('#height-task button[type=submit]');
+        assert.equal(await frame.locator('#height-next-case').isVisible(),false);
+        assert.equal(await next.isDisabled(),true);
+        await decline();
         await fill('#height-answer',5);await click('#height-task button[type=submit]');
         await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount===1);
         assert.equal(await page.evaluate(()=>CoreLearningActivity.isComplete(getUnit())),false);
@@ -391,7 +401,7 @@ const extensionAnswers={
       const summary=await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit()));
       assert.equal(summary.completed,true);
       assert.equal(summary.stageCount,summary.requiredStages.length);
-      assert.equal(summary.correct,point!=='GH-01-K01');
+      assert.equal(summary.correct,true);
       await page.waitForFunction(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='complete');
       assert.match(await page.locator('[data-original-core-status]').innerText(),summary.correct===false?/有结果需要核对/:/已完成/);
       await page.screenshot({path:path.join(output,point+'.png')});

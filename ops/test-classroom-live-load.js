@@ -2,6 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const base=process.env.CLASSROOM_LOAD_URL,users=Number(process.env.CLASSROOM_LOAD_USERS||100);
 const ordinaryOnly=process.argv.includes('--ordinary-only');
+const registry=require('../lib/assessments/functions-limits-registry');
+const measures=require('../lib/assessments/three-arm-measures-registry').current();
 const trafficProfile=process.env.CLASSROOM_LOAD_PROFILE||'simultaneous';
 assert.ok(['simultaneous','classroom'].includes(trafficProfile));
 const arrivalMs=Number(process.env.CLASSROOM_LOAD_ARRIVAL_MS||2000);
@@ -37,9 +39,13 @@ async function main(){try{
   const worker=offset+i,c={worker,arm:['A','B','C'][worker%3],nickname:`班级合成${run}${worker}`,unitId:cases[worker%6][0]};
   c.token=(await api(c,'/api/auth/register',{nickname:c.nickname,password:c.password=crypto.randomBytes(16).toString('hex')})).token;assert.ok(c.token);
   const survey=(await api(c,'/api/study/survey?stage=baseline')).data;
-  await api(c,'/api/study/survey',{stage:'baseline',answers:Object.fromEntries(survey.items.map(q=>[q.id,q.type==='text'?'合成回答':3]))});
-  const course=(await api(c,'/api/course/multi-scene-learning-route')).chapters.find(ch=>ch.id==='V14-C1');
-  await api(c,'/api/learning/quiz/submit',{chapterId:'V14-C1',unitId:'V14-C1-pre',phase:'pre',answers:course.flow.preQuiz.questions.map(q=>({questionId:q.id,response:q.type==='multiple'?['__unknown__']:'__unknown__'}))});
+  const baseline=survey.items.map(q=>[q.id,q.type==='text'?'合成回答':q.type==='choice'?Math.min(2,q.options.length):3]);
+  await api(c,'/api/study/survey',{stage:'baseline',answers:Object.fromEntries(baseline)});
+  const assigned=(await api(c,'/api/study/state')).data.run;
+  const questions=registry.forVersion(assigned.assessmentVersion).questions('pre',assigned.assessmentOrder[0]);
+  await api(c,'/api/learning/quiz/submit',{chapterId:'V14-C1',unitId:'V14-C1-pre',phase:'pre',answers:questions.map(q=>({questionId:q.id,response:q.type==='multiple'?['__unknown__']:'__unknown__'}))});
+  const checks=Object.fromEntries(measures.onboardingChecks.map(q=>[q.id,q.correctValue]));
+  await api(c,'/api/study/orientation',{answers:{...checks,baseline_rule_boundary:2}});
   const ready=(await api(c,'/api/learning/learner-preferences')).data;c.runId=ready.study.id;
   if(c.arm==='A')await api(c,'/api/study/confirm-defaults',{});else await api(c,'/api/learning/learner-preferences',{answers:ready.record.answers,expectedRevision:ready.record.revision||1});
   clients.push(c);
@@ -62,6 +68,13 @@ async function main(){try{
  }
  clients.sort((a,b)=>a.worker-b.worker);
  const requestedCount=trafficProfile==='classroom'?users+Math.min(6,users)+Math.min(12,users):users;
+ const duringStart=http.length;
+ let ordinaryTick=0;
+ ordinaryMonitor=setInterval(()=>{
+  const c=clients[ordinaryTick++%clients.length];
+  const task=Promise.allSettled([api(c,'/api/study/state'),api(c,'/api/learning/events',{events:[{eventId:`during-${run}-${ordinaryTick}`,type:'classroom_load_validation',payload:{worker:c.worker,round:ordinaryTick,chapterId:'V14-C1',unitId:c.unitId}}]})]);
+  ordinaryPending.add(task);task.finally(()=>ordinaryPending.delete(task));
+ },250);
  async function requestModel(c,phase,scheduledAt=performance.now()){
   const at=performance.now(),startedAt=new Date().toISOString(),kind=phase==='classroom'&&c.worker%10===9?'structured-help':'dialogue';
   const question=cases[c.worker%6][1]+`（合成核验编号${c.worker}-${phase}）`;
@@ -83,22 +96,17 @@ async function main(){try{
   save();console.log('模型完成 '+models.length+'/'+requestedCount+' ['+phase+'/'+kind+'] '+Math.round(models.at(-1).ms)+' ms');
  }
  if(trafficProfile==='classroom'){
-  let ordinaryTick=0;
-  ordinaryMonitor=setInterval(()=>{
-   const c=clients[ordinaryTick++%clients.length];
-   const task=Promise.allSettled([api(c,'/api/study/state'),api(c,'/api/learning/events',{events:[{eventId:`during-${run}-${ordinaryTick}`,type:'classroom_load_validation',payload:{worker:c.worker,round:ordinaryTick,chapterId:'V14-C1',unitId:c.unitId}}]})]);
-   ordinaryPending.add(task);task.finally(()=>ordinaryPending.delete(task));
-  },250);
   console.log('先测单人连续提问，再测12人集中提问，最后100人每 '+arrivalMs+' ms 陆续发问；普通学习请求持续运行');
   for(const c of clients.slice(0,6))await requestModel(c,'solo');
   await Promise.all(clients.slice(0,12).map(c=>requestModel(c,'burst12')));
   const arrivalStart=performance.now();
   await Promise.all(clients.map(async(c,i)=>{const scheduledAt=arrivalStart+i*arrivalMs;await wait(Math.max(0,scheduledAt-performance.now()));await requestModel(c,'classroom',scheduledAt);}));
-  clearInterval(ordinaryMonitor);ordinaryMonitor=null;await Promise.all(ordinaryPending);
  }else{
   console.log('同时开始 '+users+' 个真实模型请求');
   await Promise.all(clients.map(c=>requestModel(c,'simultaneous')));
  }
+ clearInterval(ordinaryMonitor);ordinaryMonitor=null;await Promise.all(ordinaryPending);
+ const ordinaryDuringModelMs=distribution(http.slice(duringStart).map(r=>r.ms));
  clearInterval(monitor);monitor=null;
  for(let offset=0;offset<clients.length;offset+=5)await cohort(clients.slice(offset,offset+5).map(async c=>{
   if(!c.conversationId)return;
@@ -113,11 +121,14 @@ async function main(){try{
  }
  const successful=models.filter(m=>m.status===200&&!m.fallback&&m.provider==='openai-compatible'&&m.modelAudit?.requestedModel===expectedModel&&m.modelAudit?.reportedModel===expectedModel);const sorted=successful.map(m=>m.ms).sort((a,b)=>a-b),ordinary=http.filter(r=>r.status===200).map(r=>r.ms).sort((a,b)=>a-b);
  const summary={users,expectedModel,ordinaryRequests:http.length,ordinaryFailures:http.filter(r=>r.status!==200).length,ordinaryLatencyMs:{p50:ordinary[Math.ceil(ordinary.length*.5)-1],p95:ordinary[Math.ceil(ordinary.length*.95)-1],max:ordinary.at(-1)},realModelSuccess:successful.length,fallback:models.filter(m=>m.fallback).length,modelErrors:models.filter(m=>m.error||m.status!==200).length,modelLatencyMs:{p50:sorted[Math.ceil(sorted.length*.5)-1],p95:sorted[Math.ceil(sorted.length*.95)-1],max:sorted.at(-1)},healthErrors:health.filter(h=>h.error||h.status!==200).length};
- summary.passed=summary.realModelSuccess===requestedCount&&summary.ordinaryFailures===0&&summary.healthErrors===0;
+ const courseware=models.filter(m=>m.kind==='structured-help'&&m.status===200&&m.provider==='courseware'
+   &&m.fallback===false&&m.supportAudit?.contentVersion&&m.cycleId&&m.cycleStatus==='offered'&&m.text?.trim());
+ summary.coursewareResponses=courseware.length;
+ summary.passed=summary.realModelSuccess+courseware.length===requestedCount&&summary.ordinaryFailures===0&&summary.healthErrors===0;
  summary.allCallsLatencyMs=distribution(models.map(r=>r.ms));
  summary.successLatencyScope='真实模型成功回复；完整请求时延（含兜底与失败）另列 allCallsLatencyMs';
  summary.failureCodes=Object.fromEntries([...new Set(models.map(r=>r.modelAudit?.failureCode||r.supportAudit?.failureCode||r.errorCode||r.error).filter(Boolean))].map(code=>[code,models.filter(r=>(r.modelAudit?.failureCode||r.supportAudit?.failureCode||r.errorCode||r.error)===code).length]));
- summary.trafficProfile=trafficProfile;summary.requestedModelCalls=requestedCount;summary.arrivalMs=arrivalMs;
+ summary.trafficProfile=trafficProfile;summary.requestedHelpCalls=requestedCount;summary.requestedModelCalls=requestedCount-courseware.length;summary.arrivalMs=arrivalMs;
  summary.profiles=Object.fromEntries([...new Set(models.map(r=>r.phase))].map(phase=>{
   const rows=successful.filter(r=>r.phase===phase);
   return [phase,{requests:models.filter(r=>r.phase===phase).length,realSuccess:rows.length,latencyMs:distribution(rows.map(r=>r.ms)),allCallsLatencyMs:distribution(models.filter(r=>r.phase===phase).map(r=>r.ms)),queueMs:distribution(rows.map(r=>r.modelAudit?.queueMs)),executionMs:distribution(rows.map(r=>r.modelAudit?.executionMs)),arrivalLagMs:distribution(rows.map(r=>r.arrivalLagMs))}];
@@ -127,6 +138,8 @@ async function main(){try{
  summary.queueLatencyMs=distribution(successful.map(r=>r.modelAudit?.queueMs));
  summary.executionLatencyMs=distribution(successful.map(r=>r.modelAudit?.executionMs));
  summary.firstAnswerMs=distribution(successful.map(r=>r.firstAnswerMs));
+ summary.firstEventMs=distribution(models.map(r=>r.firstEventMs));
+ summary.ordinaryDuringModelMs=ordinaryDuringModelMs;
  summary.promptTokens=distribution(successful.map(r=>r.modelAudit?.usage?.prompt_tokens));
  summary.completionTokens=distribution(successful.map(r=>r.modelAudit?.usage?.completion_tokens));
  summary.byArm=Object.fromEntries(['A','B','C'].map(arm=>[arm,{success:successful.filter(r=>r.arm===arm).length,models:[...new Set(successful.filter(r=>r.arm===arm).map(r=>r.modelAudit.reportedModel))]}]));

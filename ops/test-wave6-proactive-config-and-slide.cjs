@@ -61,7 +61,7 @@ function checkTrackers() {
     coach.setProfile({...profile,cooldownSeconds:180});send('knowledge_scene_select',500000,'slide');
     for(const [i,page] of [2,1,2].entries())send('slide_page_view',500000+(i+1)*1000,'slide',{page});
     const fast=slow?75000:45000;assert.equal(coach.tick(503000+fast-1),null);assert(coach.tick(503000+fast).slideDwellTriggered);
-    coach.resolve('cue_closed',600000);assert.equal(coach.getPreference().cooldownUntil,690000);
+    coach.resolve('cue_closed',600000);assert.equal(coach.getPreference().cooldownUntil,720000);
   }
 }
 function checkCooldown() {

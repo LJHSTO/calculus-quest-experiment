@@ -6,7 +6,11 @@ async function main(){
  assert.ok(users>=2&&users<=100&&duration>=1000);
  const dir=fs.mkdtempSync(path.join(root,'output/学生体验修复验收/并发长稳-'));
  const runtime=path.join(dir,'runtime');fs.mkdirSync(runtime);
- for(const file of ['server.js','db.js','lib','data','app','admin','assets','package.json'])fs.cpSync(path.join(root,file),path.join(runtime,file),{recursive:true});
+ for(const file of ['server.js','db.js','lib','app','admin','assets','package.json'])fs.cpSync(path.join(root,file),path.join(runtime,file),{recursive:true});
+ fs.mkdirSync(path.join(runtime,'data'));
+ for(const file of ['multi-scene-learning-route.json','knowledge-graph.json','functions-limits-courseware-contracts.json','proactive-courseware-contracts.json']){
+   fs.copyFileSync(path.join(root,'data',file),path.join(runtime,'data',file));
+ }
  for(const entry of fs.readdirSync(root,{withFileTypes:true}))if(entry.isFile()&&/\.(html|css|js|json)$/.test(entry.name))fs.copyFileSync(path.join(root,entry.name),path.join(runtime,entry.name));
  fs.symlinkSync(path.join(root,'resources'),path.join(runtime,'resources'),'junction');
  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});

@@ -23,4 +23,3 @@
 #learn-view:has(.has-advanced-challenge:not(.advanced-show-original)) .proactive-challenge-premise{display:none;}
 
 .original-core-activity.has-mastery-challenge{overflow:auto}
-.original-core-activity.has-mastery-challenge:has([data-challenge-mode=mastery_no_hint]:focus-within) > .task-support-panel{display:none!important}

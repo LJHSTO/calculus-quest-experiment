@@ -48,7 +48,7 @@
     const existing=bucket.coreOriginal,local=readLocalOriginal(key);
     const events=new Map();
     for(const entry of [...(clean(existing)||[]),...(clean(local)||[])])events.set(entry.eventId,entry);
-    const result={owner:key,version,events:[...events.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-160)};
+    const result={owner:key,version,events:contract.boundedOriginalDraft(unit.id,[...events.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at))))};
     bucket.coreOriginal=result;
     return result;
   }
@@ -87,10 +87,54 @@
   }
   root.addEventListener('cq:proactive-state',observeSupport);
   function originalResult(unit){const o=originalProgress(unit);return o&&contract.summarizeOriginal(unit.id,o.events);}
+  // Older scenes could advance after an incorrect submission. Restore the
+  // earliest unfinished group without manufacturing a submission on reload.
+  function resumeOriginalDraft(saved){
+    const unit=getUnit();
+    if(!unit||saved?._coreSceneVersion!==contract.originalVersion||
+      state.submittedQuizzes?.includes(unit.id+'-formative'))return saved;
+    const summary=originalResult(unit);
+    if(summary?.completed)return saved;
+    const passed=summary?.completedStages||[];
+    const game=saved.custom,simulation=saved.simulation;
+    if(unit.id==='GH-01-K01'&&game?.scope===unit.id&&game.state){
+      const s=game.state;
+      const position=2*s.currentLevelIdx+Number(!game.pending&&s.conclusion);
+      if(position<=passed.length&&game.screen!=='result-screen')return saved;
+      const level=Math.floor(passed.length/2);
+      const output=summary?.records.find(r=>r.admitted&&r.value.correct&&r.value.completionStage==='outputs:'+level);
+      const [selectedInput,a,b]=output?.value.observed.values||[null,'',''];
+      return {...saved,fields:[],custom:{...game,screen:'game-screen',pending:false,
+        feedback:[{id:'feedback',text:'请从这一步继续核对。已经通过的步骤已保留。',visible:true}],
+        state:{...s,currentLevelIdx:level,selectedInput,gameActive:true,conclusion:Boolean(output),
+          outA:String(a),outB:String(b),excluded:[],outputErrors:0}}};
+    }
+    if(simulation?.scope!==unit.id||!simulation.state)return saved;
+    const s=simulation.state;
+    if(unit.id==='GH-01-K02'&&s.coordinateCase+Number(s.heightAttempted)>passed.length){
+      const sameCase=s.coordinateCase===passed.length;
+      const state={...s,coordinateCase:passed.length,coordinateCore:true,functionType:['linear','quadratic','holeAssigned'][passed.length],
+        heightAttempted:false,heightDraft:sameCase?s.heightDraft:'',started:true,ended:false,dots:[],heightFeedback:'请核对这组的读数，再提交定位。'};
+      return {...saved,fields:sameCase?saved.fields:[],simulation:{...simulation,state}};
+    }
+    if(unit.id==='GH-02-K02'){
+      const groups=['class:same','class:different','class:unbounded','class:same'];
+      const accepted=passed.includes(groups[s.functionType]);
+      const state={...s,sideSubmitted:groups.slice(0,3).flatMap((stage,i)=>passed.includes(stage)?[i]:[])};
+      if(s.sideVerdict===true&&!accepted){
+        state.sideVerdict=null;
+        state.sideResult='请重新运行观察，再提交判断。';
+        state.sideObserved=false;
+      }
+      return {...saved,simulation:{...simulation,state}};
+    }
+    return saved;
+  }
   function usingLegacy(unit){
     const prior=progress(unit);
     // Preserve an already-started old task on its historical sequence.
-    return Boolean(!root.LOCAL_REVIEW&&prior?.prediction&&!prior.complete&&!originalResult(unit));
+    return Boolean(!root.LOCAL_REVIEW&&prior?.prediction&&!originalResult(unit)
+      &&(!prior.complete||root.StudyEntry&&result(unit)?.correct===false));
   }
   function updateOriginalStatus(unit){
     const host=document.querySelector('[data-original-core-task]');
@@ -103,7 +147,7 @@
     }
     else if(originalSceneVersion(unit)===contract.originalVersion){
       const total=summary?.requiredCount||(unit.id==='GH-02-K01'?2:contract.requiredOriginalStages[unit.id]?.length||1);
-      label.textContent=(unit.id==='GH-01-K03' ? '已通过 ' : '已提交 ')+(summary?.stageCount||0)+' / '+total+' 项';
+      label.textContent='已通过 '+(summary?.stageCount||0)+' / '+total+' 项'+(summary?.latestCorrect===false?' · 请核对后重试':'');
       delete label.dataset.done;
     }else if(unit.id==='GH-02-K02'&&summary){
       const group=summary.records.some(r=>r.value.comparisonGroup==='same');
@@ -119,11 +163,11 @@
     const mastery=masteryState(unit),stage=attempt.completionStage;
     const independent=attempt.kind==='attempt'&&mastery.stageId===stage&&!mastery.assisted[stage];
     o.events.push({eventId,eventType,data,independent,at:new Date().toISOString()});
-    o.events=o.events.slice(-160);
+    o.events=contract.boundedOriginalDraft(unit.id,o.events);
     try{localStorage.setItem(o.owner,JSON.stringify(o));}catch{}
     const next=contract.summarizeOriginal(unit.id,o.events);
     if(next?.independentMastery)root.CoreAdvancedChallenge?.unlock(unit);
-    if(next?.completed&&!before?.completed&&!next.independentMastery)holdForDecision(unit,{attemptId:next.attemptId});
+    if(next?.completed&&!before?.completed)holdForDecision(unit,{attemptId:next.attemptId});
     if(typeof saveState==='function')saveState();
     updateOriginalStatus(unit);
     root.LearningWorkspace?.refreshCoreTaskGate?.();
@@ -178,6 +222,14 @@
   }
   // If a browser closed during the telemetry upload, replay the same event IDs
   // before the formative quiz. The server stores these IDs idempotently.
+  async function replayCoreEvents(events,session){
+    for(let start=0;start<events.length;start+=50){
+      if(session&&!learningSessionIsCurrent(session))return;
+      const batch=events.slice(start,start+50);
+      const receipt=await apiRequest('/api/learning/events',{events:batch},{timeoutMs:12000});
+      if(receipt.eventIds?.length!==batch.length)throw new Error('互动记录尚未同步完整，请重试提交。');
+    }
+  }
   async function ensureReceipt(unit,live=false){
     const original=originalProgress(unit);
     if(original&&contract.summarizeOriginal(unit.id,original.events)?.completed){
@@ -190,7 +242,7 @@
       const session=typeof learningSession==='function'?learningSession():null;
       const request=(async()=>{
         const flushed=live&&typeof analyticsFlushUntilSettled==='function'&&await analyticsFlushUntilSettled(12000);
-        if(!flushed)await apiRequest('/api/learning/events',{events},{timeoutMs:12000});
+        if(!flushed)await replayCoreEvents(events,session);
         if(session&&!learningSessionIsCurrent(session))return false;
         if(typeof syncLearningSnapshot==='function')await syncLearningSnapshot('original_core_task_verified');
         return true;
@@ -218,7 +270,7 @@
     const session=typeof learningSession==='function'?learningSession():null;
     const request=(async()=>{
       const flushed=live&&typeof analyticsFlushUntilSettled==='function'&&await analyticsFlushUntilSettled(12000);
-      if(!flushed)await apiRequest('/api/learning/events',{events},{timeoutMs:12000});
+      if(!flushed)await replayCoreEvents(events,session);
       if(session&&!learningSessionIsCurrent(session))return false;
       if(typeof syncLearningSnapshot==='function')await syncLearningSnapshot('core_task_verified');
       return true;
@@ -251,7 +303,9 @@
   function isComplete(unit){
     if(originalResult(unit)?.completed)return true;
     const task=contract.definitions[unit?.id],p=task&&progress(unit);
-    return Boolean(p?.complete&&contract.verifyAttempt(unit.id,premisePayload(task,p,contract.attemptScope)));
+    if(!p?.complete||p.retrying)return false;
+    const verified=result(unit);
+    return Boolean(verified&&(!root.StudyEntry||verified.correct));
   }
   function result(unit){
     const original=originalResult(unit);if(original?.completed)return original;
@@ -715,5 +769,5 @@
     }
     return true;
   }
-  root.CoreLearningActivity=Object.freeze({mount,enterStage,markStageHelp,progress,isComplete,result,requiresPracticeReview,confirmPracticeReview,canContinue,ensureReceipt,authorizeAlternate,alternateAllowed,wasAccelerated,accelerate,openExtension,currentStep,focusCurrentStep,usingLegacy,acceptOriginalEvent,originalResult,originalSceneVersion,updateOriginalStatus,mayChooseNext,chooseNext,hasFormativeSkip});
+  root.CoreLearningActivity=Object.freeze({mount,enterStage,markStageHelp,progress,isComplete,result,requiresPracticeReview,confirmPracticeReview,canContinue,ensureReceipt,authorizeAlternate,alternateAllowed,wasAccelerated,accelerate,openExtension,currentStep,focusCurrentStep,usingLegacy,acceptOriginalEvent,originalResult,originalSceneVersion,resumeOriginalDraft,updateOriginalStatus,mayChooseNext,chooseNext,hasFormativeSkip});
 })(window);

@@ -72,7 +72,9 @@ async function main(base){
 
     // Finish all stages of the actual task (the first incorrect computation
     // has already been submitted), then use ordinary navigation to the quiz.
-    await frame.locator('#core-output-continue').click();
+    await frame.locator('#out-a').fill('5');
+    await frame.locator('#out-b').fill('7');
+    await frame.getByRole('button',{name:'比较并提交',exact:true}).click();
     await frame.getByRole('button',{name:'同一个新输入得到不同输出，所以两条规则不同。',exact:true}).click();
     await frame.getByRole('button',{name:'读完反馈，继续',exact:true}).click();
     await frame.getByRole('button',{name:'0',exact:true}).click();

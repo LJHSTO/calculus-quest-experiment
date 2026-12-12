@@ -1225,6 +1225,15 @@
     const id = pointId + '-formative';
     return state.submittedQuizzes?.includes(id) || (typeof agenticIsSkipped === 'function' && agenticIsSkipped(id));
   }
+  function pendingStageLabel(unit){
+    if(global.LOCAL_REVIEW||!run||unit?.assessmentPhase!=='formative')return '';
+    const stage=global.StudyStages.stages.find(item=>item.points.at(-1)+'-formative'===unit.id);
+    if(!stage||!stage.points.every(completedStudyCheck))return '';
+    if(r37()&&!run.phaseEffortStages?.includes(stage.id)&&!effortDone.has(run.id+':'+stage.id))return '填写本阶段学习感受';
+    if(run.pendingConfiguration?.stage===stage.id)return '完成帮助设置';
+    if(stage.review&&!run.reviewedStages?.includes(stage.id))return '进入阶段回顾';
+    return '';
+  }
   function allowsUnit(unit, { silent = false, stage: stageId } = {}) {
     if (global.LOCAL_REVIEW) return true;
     if (run?.status === 'withdrawn') {
@@ -1266,7 +1275,7 @@
     pendingUnit=null;
     if(target)selectUnit(target);
   }
-  global.ThreeArmStudyUI=Object.freeze({openFinalFeedback,setRun,openReview,openSurvey,openTasks,openJudgment,openPhaseEffort,updatePhaseClock,recordFollowupFocus,allowsUnit,resumeAfterConfiguration,request,get run(){return run;},get judgmentActive(){return judgmentActive||Boolean(global.RegulationTransferUI?.active||run?.regulationActive);}});
+  global.ThreeArmStudyUI=Object.freeze({openFinalFeedback,setRun,openReview,openSurvey,openTasks,openJudgment,openPhaseEffort,updatePhaseClock,recordFollowupFocus,allowsUnit,pendingStageLabel,resumeAfterConfiguration,request,get run(){return run;},get judgmentActive(){return judgmentActive||Boolean(global.RegulationTransferUI?.active||run?.regulationActive);}});
   global.addEventListener('cq:proactive-state',e=>{snapshot=e.detail;if(probePanel)probePanel.hidden=!snapshot.active||snapshot.locked||Boolean(snapshot.check||snapshot.offer||snapshot.prompt||global.TaskSupport?.hasConversation(snapshot)||global.SupportCycleUI?.active(snapshot.supportCycle));if(snapshot.ownerKey!==lastOwner){const changed=Boolean(lastOwner);lastOwner=snapshot.ownerKey;if(changed){dialog?.close();probePanel?.remove();probePanel=null;attempted.clear();seenReviews.clear();for(const k of Object.keys(surveyDrafts))delete surveyDrafts[k];run=null;global.FirstSessionBudget?.update(null);judgmentActive=false;pendingUnit=null;}}install();if(state.participant?.study?.status==='withdrawn'&&state.participant.participantId===state.participant.study.id){if(run?.status!=='withdrawn'||run.id!==state.participant.study.id)setRun(state.participant.study);else showWithdrawal();return;}syncReview();tick();});
   setInterval(tick,5000);
 })(window);

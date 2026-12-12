@@ -320,23 +320,27 @@
     const scoped=records.filter(r=>r.value.sceneVersion===v.sceneVersion);
     if(v.sceneVersion===originalVersion){
       const required=point==='GH-02-K01'&&scoped.some(r=>splitTableStages.includes(r.value.completionStage))?splitTableStages:requiredOriginalStages[point],stages=new Map(),admitted=[];
-      const requireCorrect=point==='GH-01-K03';
       const finishedStages=new Set();
-      const observedModes=[];
+      const observedModes=new Map();
+      const readingKey=p=>JSON.stringify([p.mode,p.a,p.epsilon,p.left_x,p.right_x,p.left_y,p.right_y]);
       for(const item of scoped){
         const x=item.value;
-        if(point==='GH-02-K02'&&x.kind==='observation'){observedModes.push(x);continue;}
+        if(point==='GH-02-K02'&&x.kind==='observation'){observedModes.set(readingKey(x.observed),item.entry);continue;}
         if(!required.includes(x.completionStage))continue;
         // A simulation classification must follow a real observation of this
         // mode on the same parameter values; a standalone judgment cannot pass.
-        if(point==='GH-02-K02'&&!observedModes.some(r=>r.comparisonGroup===x.comparisonGroup
-          &&['mode','a','epsilon','left_x','right_x','left_y','right_y'].every(key=>r.observed[key]===x.observed[key])))continue;
+        if(point==='GH-02-K02'){
+          item.observation=observedModes.get(readingKey(x.observed));
+          if(!item.observation)continue;
+        }
         const previousStage=required[required.indexOf(x.completionStage)-1];
         if(point!=='GH-02-K02'&&previousStage&&!finishedStages.has(previousStage))continue;
+        item.admitted=true;
         stages.set(x.completionStage,x);admitted.push(item);
-        if(!requireCorrect||x.correct===true)finishedStages.add(x.completionStage);
+        // A wrong attempt is evidence for help and retries, never a pass.
+        if(x.correct===true)finishedStages.add(x.completionStage);
       }
-      const completed=required.every(stage=>finishedStages.has(stage)),correct=completed?requireCorrect||[...stages.values()].every(x=>x.correct===true):null;
+      const completed=required.every(stage=>finishedStages.has(stage)),correct=completed?true:null;
       const groups=new Set(scoped.filter(r=>r.value.kind==='observation').map(r=>r.value.comparisonGroup));
       const verifiedAttempt=v.kind==='attempt'&&stages.get(v.completionStage)===v;
       return {...v,completed,correct,latestCorrect:verifiedAttempt?v.correct:null,verifiedAttempt,stageCount:finishedStages.size,requiredCount:required.length,requiredStages:required,
@@ -352,6 +356,26 @@
     }
     return {...v,comparisonCount:v.comparisonCount||1,comparisonVerified:v.comparisonCount>1,
       latestCorrect:v.correct,verifiedAttempt:true,reflectionEligible:false,records:scoped};
+  }
+  // The full stream lives in the event log. A resumable draft also needs
+  // the first attempt, the first verified pass and the exact matching reads.
+  function boundedOriginalDraft(point,events){
+    if(events.length<=160)return events;
+    const summary=summarizeOriginal(point,events);
+    if(summary?.sceneVersion!==originalVersion)return events.slice(-160);
+    const keep=new Set(events.slice(-135)),first=new Set(),passed=new Set(),latestReadings=new Map();
+    for(const {entry,value,admitted,observation} of summary.records){
+      if(value.kind==='observation')latestReadings.set(value.comparisonGroup,entry);
+      if(!admitted)continue;
+      const stage=value.completionStage;
+      if(first.has(stage)&&(!value.correct||passed.has(stage)))continue;
+      first.add(stage);
+      if(value.correct)passed.add(stage);
+      if(observation)keep.add(observation);
+      keep.add(entry);
+    }
+    for(const reading of latestReadings.values())keep.add(reading);
+    return events.filter(entry=>keep.has(entry));
   }
   function firstPassMastery(summary){
     if(!summary?.completed||summary.correct!==true||summary.sceneVersion!==originalVersion)return false;
@@ -431,5 +455,5 @@
     return line?.replace('{input}', Number.isFinite(input) ? ' x = ' + input + ' ' : '同一个输入')
       || '把刚才的操作和提交结果并排看。你想先核对哪一步？';
   }
-  return Object.freeze({validStage,reasonIndex,independentMastery,firstPassMastery,perspectiveCollision,originalErrorFocus,version,observationScope,attemptScope,definitions,verifyObservation,verifyAttempt,originalVersion,legacyOriginalVersion,originalScenes,requiredOriginalStages,verifyOriginalEvent,summarizeOriginal});
+  return Object.freeze({validStage,reasonIndex,independentMastery,firstPassMastery,perspectiveCollision,originalErrorFocus,version,observationScope,attemptScope,definitions,verifyObservation,verifyAttempt,originalVersion,legacyOriginalVersion,originalScenes,requiredOriginalStages,verifyOriginalEvent,summarizeOriginal,boundedOriginalDraft});
 });

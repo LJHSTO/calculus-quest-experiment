@@ -538,7 +538,10 @@
               return createSuggestion('task_difficulty',at,coreFailure,{verifiedCoreFailure:true});
             }
             coreFailure=null;nextCoreRecoveryAt=0;
-            if(summary.completed&&summary.correct===true&&!summary.independentMastery)return createSuggestion('mastery_enrichment',at,{...content,
+            // Independently successful learners can also receive an optional
+            // challenge. The server applies the same opportunity budget and
+            // prior-help checks before offering it.
+            if(summary.completed&&summary.correct===true)return createSuggestion('mastery_enrichment',at,{...content,
               title:'想试试一个新情形吗？',body:'把刚才的经验用到新的问题。'},{bypassCooldown:true});
           }
           return null;

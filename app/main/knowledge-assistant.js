@@ -7717,6 +7717,10 @@ const proactiveJustificationDrafts = new Map();
     cancelResponse,
     trackStudentAction: track,
     designSpaceSnapshot,
+    closeLessonOffer(decisionId) {
+      if(!decisionId||proactiveDecision?.decisionId!==decisionId||courseMeta().isQuiz)return false;
+      return dismissProactiveSuggestion(proactiveOfferNeedsConfirmation(proactiveDecision)?'dismiss':'cue_closed');
+    },
     get companionDocked(){return Boolean(freeCompanionPlacement?.dock);},
     toggleCompanionDock(){const docked=toggleEdgeDock();syncLearningCompanion(designSpaceSnapshot());scheduleDesignSpaceSync();return docked;},
     pendingIndependentCheck,

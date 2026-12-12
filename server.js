@@ -123,11 +123,28 @@ function configurationSnapshot(user, run) {
   const raw = db.getLearningSnapshotState(user, nowIso()).snapshot?.data;
   return restoreStudyPosition(run, parseSnapshotDataValue(raw));
 }
+const assignedPretestIds = new Map();
+function pretestIdsForRun(run) {
+  const version = mathInstruments.versionForRun(run);
+  const form = (run.assessmentOrder || 'XY')[0];
+  const key = version + '/' + form;
+  if (!assignedPretestIds.has(key)) {
+    const items = mathInstruments.forVersion(version).questions('pre', form);
+    assignedPretestIds.set(key, items.map(item => item.id));
+  }
+  return assignedPretestIds.get(key);
+}
 function ordinaryPreparation(user){
-  const chapterId=proactiveStudyConfig.chapterId,questions=mathIndexesForUser(user).route.chapters.find(c=>c.id===chapterId)?.flow?.preQuiz?.questions||[];
+  const chapterId=proactiveStudyConfig.chapterId;
   const run=threeArmStudy.get(user);
   if(rehearsal.is(run))return {required:true,chapterId,stage:'ready',configured:true,rehearsal:true};
-  if(run){const assigned=chapterId==='V14-C1'?mathInstruments.forVersion(mathInstruments.versionForRun(run)).questions('pre',(run.assessmentOrder||'XY')[0]):questions;const results=db.getQuizResultsByUser(user);const complete=assigned.every(q=>results.some(r=>r.phase==='pre'&&r.question_id===q.id&&r.chapter_id===chapterId));return {required:true,chapterId,stage:!run.baselineAt?'baseline':!complete?'pretest':run.configuredAt?'ready':threeArmStudy.orientation(user).status==='pending'?'orientation':'configuration',configured:Boolean(run.configuredAt),version:'three-arm-common-preparation-r26'};}
+  const questions=run&&chapterId==='V14-C1'?null:mathIndexesForUser(user).route.chapters.find(c=>c.id===chapterId)?.flow?.preQuiz?.questions||[];
+  if(run){
+    const assigned=questions?questions.map(q=>q.id):pretestIdsForRun(run);
+    const results=db.getQuizResultsByUser(user);
+    const complete=assigned.every(id=>results.some(r=>r.phase==='pre'&&r.question_id===id&&r.chapter_id===chapterId));
+    return {required:true,chapterId,stage:!run.baselineAt?'baseline':!complete?'pretest':run.configuredAt?'ready':threeArmStudy.orientation(user).status==='pending'?'orientation':'configuration',configured:Boolean(run.configuredAt),version:'three-arm-common-preparation-r26'};
+  }
   return require('./lib/learner-journey').preparation({required:process.env.LEARNER_ONBOARDING_REQUIRED==='true'&&researchControlStore.enabled,enrollment:learnerEnrollment(user),chapterId,questionIds:questions.map(q=>q.id),results:db.getQuizResultsByUser(user),record:learnerPreferences.read(user),generation:db.currentLearningGeneration(user),entry:learnerPreferences.readEntry(user),entryRequired:true});
 }
 function pilotAdmission(user,version){
@@ -1172,6 +1189,12 @@ const RATE_LIMIT_MAX = Math.max(
   1,
   Number(process.env.RATE_LIMIT_MAX || 120) || 120
 );
+// A room of learners behind one address loads each of these public resources
+// at startup. Keep a bounded budget per known route, independent of sessions.
+const classroomPublicReads = new Set([
+  '/api/health', '/api/research/config', '/api/announcements', '/api/announcements/stream',
+  '/api/course/openmaic-audio-map', '/api/course/multi-scene-learning-route'
+]);
 
 function clientNetwork(req) {
   const peer = req.socket.remoteAddress || "unknown";
@@ -1195,7 +1218,10 @@ function checkRateLimit(req, pathname = "") {
   // all sessions of the same verified account still share those limits.
   const traffic = ['/api/learning/event','/api/learning/events','/api/learning/snapshot'].includes(pathname)
     ? 'sync' : sessionCheck || req.method === 'GET' ? 'read' : 'action';
-  const key = account ? 'user:'+account+':'+traffic : 'ip:'+ip+':'+(authRoute ? 'auth' : traffic);
+  let networkBudget=authRoute?'auth':traffic;
+  if(req.method==='GET'&&classroomPublicReads.has(pathname))networkBudget=pathname;
+  if(pathname==='/api/auth/register')networkBudget='registration';
+  const key = account ? 'user:'+account+':'+traffic : 'ip:'+ip+':'+networkBudget;
   const now = Date.now();
   let entry = rateLimitMap.get(key);
   if (!entry || now >= entry.resetAt) {
@@ -6012,7 +6038,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       const receivedAt = new Date();
       let previousEventTime = 0;
 
-      events.forEach((item) => {
+      const pendingEvents = events.map((item) => {
         const eventId = clientEventId(auth.participant.id, item);
         const requestedEventTime = trustedClientEventTime(item, receivedAt);
         const eventTime = Math.max(requestedEventTime, previousEventTime + 1);
@@ -6028,17 +6054,18 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           auth.study
         );
         eventIds.push(eventId);
-        db.insertEvent({
+        if (proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && item.payload?.unitId
+          && boundEvent.learningGeneration === db.currentLearningGeneration(auth.participant.id)) lectureVisits.add(item.payload.unitId);
+        return {
           id: eventId,
           user_id: auth.participant.id,
           type: eventType,
           payload: boundEvent.payload,
           learning_generation: boundEvent.learningGeneration,
           created_at: createdAt
-        });
-        if (proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && item.payload?.unitId
-          && boundEvent.learningGeneration === db.currentLearningGeneration(auth.participant.id)) lectureVisits.add(item.payload.unitId);
+        };
       });
+      if (pendingEvents.length) db.transaction(() => pendingEvents.forEach(db.insertEvent));
       if (lectureVisits.size) {
         const generation = db.currentLearningGeneration(auth.participant.id);
         for (const scope of lectureVisits) refreshLectureHelp(auth.participant.id, scope, generation);
@@ -10353,8 +10380,9 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         if(currentRoute&&phase==='formative'){
           const core=require('./app/shared/core-learning-task');
           const events=db.coreLearningTaskSubmissionRows(auth.participant.id,point);
-          if(core.definitions[point]&&!events.some(event=>core.verifyAttempt(point,event.data)?.completed===true)
-            &&!core.summarizeOriginal(point,events)?.completed){
+          const original=core.summarizeOriginal(point,events);
+          const passed=original?original.completed:events.some(event=>core.verifyAttempt(point,event.data)?.correct===true);
+          if(core.definitions[point]&&!passed){
             sendJson(res,409,{ok:false,code:'core_learning_task_required',message:'请先完成本节课件中的核心互动，再提交本节检测。'});return;
           }
         }
@@ -10500,7 +10528,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         });
       }
 
-      prepared.forEach((result) => {
+      db.transaction(() => prepared.forEach((result) => {
         db.insertQuizResult({
           id: result.id,
           user_id: auth.participant.id,
@@ -10539,7 +10567,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
             capturedAt: result.timestamp
           }
         });
-      });
+      }));
       if(phase==='formative'&&studyRun)threeArmStudy.phaseCompleted(auth.participant.id,unitId);
       if(phase==='pre'&&chapterId===proactiveStudyConfig.chapterId){
         threeArmStudy.assignAfterPretest(auth.participant.id,prepared.filter(result=>result.questionType!=='short_answer'&&result.isCorrect===true).length);

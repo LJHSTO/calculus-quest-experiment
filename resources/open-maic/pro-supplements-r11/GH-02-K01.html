@@ -80,4 +80,10 @@ btn.addEventListener('click',function(){if(i>=steps.length)return;if(ph)ph.style
 function fit(){var s=Math.min(window.innerWidth/1000,window.innerHeight/562.5);document.getElementById('stage').style.transform='scale('+s+')';}
 window.addEventListener('resize',fit);fit();
 })();
-</script><script>document.addEventListener('DOMContentLoaded',function(){Promise.resolve(document.fonts&&document.fonts.ready).then(function(){if(!window.__cqLectureError&&document.getElementById('rv')&&document.getElementById('stage'))parent.postMessage({type:'cq:authored-lecture-ready',pageId:"GH-02-K01-pro-r11-example"},'*');});});</script></body></html>
+</script><script>document.addEventListener('DOMContentLoaded',function(){Promise.resolve(document.fonts&&document.fonts.ready).then(function(){if(!window.__cqLectureError&&document.getElementById('rv')&&document.getElementById('stage'))parent.postMessage({type:'cq:authored-lecture-ready',pageId:"GH-02-K01-pro-r11-example"},'*');});});</script><script>
+document.getElementById('rv').addEventListener('click',function(event){
+  if(!event.isTrusted)return;
+  const step=document.querySelectorAll('.step.on').length;
+  parent.postMessage({type:'cq:authored-lecture-step',pageId:'GH-02-K01-pro-r11-example',step},'*');
+});
+</script></body></html>

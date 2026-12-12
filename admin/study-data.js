@@ -97,11 +97,14 @@
   }
   function updateSelection(){
     clearTimeout(selectionTimer);summaryRequest?.abort();summaryRequest=null;
-    clearDetail();summary.replaceChildren();summary.hidden=!chosen.size||chosen.size===1;
+    clearDetail();summary.replaceChildren();summary.hidden=!chosen.size;
     selectionControls();
     if(!chosen.size)return;
     const picked=members().filter(r=>chosen.has(r.key));
-    if(picked.length===1){selectionTimer=setTimeout(()=>openDetail(picked[0],false),130);return;}
+    if(picked.length===1&&picked[0].type!=='study'){
+      summary.hidden=true;
+      selectionTimer=setTimeout(()=>openDetail(picked[0],false),130);return;
+    }
     const prompt=el('p','正在汇总 '+picked.length+' 条记录…');prompt.setAttribute('role','status');summary.append(prompt);
     const request=new AbortController();summaryRequest=request;
     selectionTimer=setTimeout(async()=>{
@@ -115,7 +118,7 @@
   }
   function chooseRow(row){
     if(chosen.size<=1){
-      clearTimeout(selectionTimer);chosen.clear();chosen.add(row.key);selectionControls();
+      clearSelection();chosen.add(row.key);selectionControls();
     }
     openDetail(row);
   }
@@ -174,7 +177,7 @@
     for(const r of eligible){if(all.checked)chosen.add(r.key);else chosen.delete(r.key);}updateSelection();
   };
   get('[data-selection-clear]').onclick=()=>{clearSelection();selectionControls();};
-  get('[data-selection-locate]').onclick=()=>{const panel=chosen.size===1?detail:summary;if(panel.hidden&&chosen.size===1){clearTimeout(selectionTimer);openDetail(members().find(r=>chosen.has(r.key)));return;}panel.focus({preventScroll:true});panel.scrollIntoView({block:'start'});};
+  get('[data-selection-locate]').onclick=()=>{const panel=summary.hidden?detail:summary;if(panel.hidden&&chosen.size===1){clearTimeout(selectionTimer);openDetail(members().find(r=>chosen.has(r.key)));return;}panel.focus({preventScroll:true});panel.scrollIntoView({block:'start'});};
   for(const t of tabs)t.onclick=()=>{clearSelection();search.value='';armFilter.value='';selected=t.dataset.cohort;status.textContent='';render();};
   get('[data-cohort-download]').onclick=()=>download();
   get('[data-cohort-refresh]').onclick=refresh;

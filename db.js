@@ -1181,7 +1181,7 @@ function updateUserProfile(id, fields = {}) {
 
 // ---- Sessions ----
 
-function authTransaction(work) {
+function transaction(work) {
   const d = getDbSync();
   d.run("BEGIN IMMEDIATE");
   try {
@@ -1196,7 +1196,7 @@ function authTransaction(work) {
 }
 
 function initializeAccountSecurity(timestamp) {
-  authTransaction(d => {
+  transaction(d => {
     d.run("CREATE TABLE IF NOT EXISTS registration_invites (digest TEXT PRIMARY KEY, expires_ms INTEGER NOT NULL)");
     d.run("CREATE TABLE IF NOT EXISTS registration_links (digest TEXT PRIMARY KEY, cq_code TEXT NOT NULL, expires_ms INTEGER NOT NULL)");
     d.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_registration_links_cq_code ON registration_links(cq_code)");
@@ -1216,7 +1216,7 @@ function initializeAccountSecurity(timestamp) {
 }
 
 function createRegistrationInvites(count, expiresMs) {
-  return authTransaction(d => {
+  return transaction(d => {
     d.run("DELETE FROM registration_invites WHERE expires_ms<=?", [Date.now()]);
     return Array.from({length: count}, () => {
       const code = crypto.randomBytes(10).toString("hex");
@@ -1250,7 +1250,7 @@ function createRegistrationLink(cqCode, expiresMs) {
   if (!/^CQ-[0-9A-F]{20}$/.test(normalizedCode)) {
     throw Object.assign(new Error("CQ 编号格式不正确。"), {status:400});
   }
-  return authTransaction(d => {
+  return transaction(d => {
     d.run("CREATE TABLE IF NOT EXISTS registration_links (digest TEXT PRIMARY KEY, cq_code TEXT NOT NULL, expires_ms INTEGER NOT NULL)");
     d.run("CREATE UNIQUE INDEX IF NOT EXISTS idx_registration_links_cq_code ON registration_links(cq_code)");
     d.run("DELETE FROM registration_links WHERE expires_ms<=? OR cq_code=?", [Date.now(), normalizedCode]);
@@ -6005,7 +6005,8 @@ function mergeAnalytics(existing = {}, incoming = {}) {
     if(priorOriginal&&(!nextOriginal||priorOriginal.owner===nextOriginal.owner)){
       const events=new Map();
       for(const event of [...(priorOriginal.events||[]),...(nextOriginal?.events||[])])if(event?.eventId)events.set(event.eventId,event);
-      merged.coreOriginal={...priorOriginal,...nextOriginal,events:[...events.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at)))};
+      const ordered=[...events.values()].sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+      merged.coreOriginal={...priorOriginal,...nextOriginal,events:require('./app/shared/core-learning-task').boundedOriginalDraft(point,ordered)};
     }
     interactionEvidence[point]=merged;
     const old=prior?.coreTask,next=right.interactionEvidence?.[point]?.coreTask;
@@ -7972,7 +7973,7 @@ module.exports = {
   getUserByEmailNorm,
   getUsersByEmailNorm,
   updateUserProfile,
-  authTransaction, initializeAccountSecurity, createRegistrationInvites, createRegistrationLink,
+  transaction, authTransaction:transaction, initializeAccountSecurity, createRegistrationInvites, createRegistrationLink,
   validRegistrationInvite, consumeRegistrationInvite, authFailure, recordAuthFailure, clearAuthFailure,
   getRegistrationLink, consumeRegistrationLink,
   createSession,

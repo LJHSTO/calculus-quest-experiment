@@ -65,8 +65,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-01-K01.html",
-      "bytes": 10015,
-      "sha256": "7c22b558a54a344f670b97cbb54d91bd7a8cf45f13958001a562c2e53632f21e"
+      "bytes": 10299,
+      "sha256": "e477264fda4809c24e2260d3c98eb0ed4bee7ec104f8e799e3c5470606b4a58f"
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/audio/audio-4.mp3",
@@ -85,8 +85,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-01-K02.html",
-      "bytes": 8395,
-      "sha256": "e171948758195fdd37285075c7ebf3d2330b43f0e55ca1f2162b18ee6257bea8"
+      "bytes": 8679,
+      "sha256": "ccd732c6f1961c15c6a400f6d6c1f163362f28e5fd5eaa57fc33707e9ddf4e35"
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/audio/audio-7.mp3",
@@ -105,8 +105,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-01-K03.html",
-      "bytes": 8855,
-      "sha256": "527f8217c37a508fe0db1ec5549f4fee6cf124554d4692a4866e6fdd9d3f3f7a"
+      "bytes": 9139,
+      "sha256": "83852f3002eb78af2923e5f7bb0794105f0b39be8b85443092389d98f8882bb0"
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/audio/audio-10.mp3",
@@ -125,8 +125,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-02-K01.html",
-      "bytes": 8009,
-      "sha256": "4c8a974268c8df2462914c9f696dbb9c23144548266ec0fa766ab737d5691467"
+      "bytes": 8293,
+      "sha256": "9365844edef9625d3a2cd0b2d5b7f118ddede579ac86440fec1e70f4d6ab0d99"
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/audio/audio-13.mp3",
@@ -145,8 +145,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-02-K02.html",
-      "bytes": 8446,
-      "sha256": "e4dacd83667a32c47ee5cfda65656ccb738da3063d916c833e8967713206d48e"
+      "bytes": 8599,
+      "sha256": "b5e38cb6c62d6182811c027a35f1c4c722f1f41f1f122c66facb2131386d9024"
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/audio/audio-16.mp3",
@@ -165,8 +165,8 @@
     },
     {
       "path": "resources/open-maic/pro-supplements-r11/GH-02-K03.html",
-      "bytes": 8939,
-      "sha256": "e35f4259fc0a0979fdb8abd7cc8083fd2d825f7603f672e1428fff2b46c79ea7"
+      "bytes": 9223,
+      "sha256": "391f1e2f2dbb05b3aed78ad00bdb24455992ad906f5425a0920c720b345e9c49"
     }
   ],
   "localRefinement": {

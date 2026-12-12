@@ -1493,7 +1493,7 @@ function renderSlideDeck(pages = [], chapterId = currentChapterId, className = "
   </div>`;
 }
 
-function showSlideDeckPage(deck, target) {
+function showSlideDeckPage(deck, target, { recordView = true } = {}) {
   if (!deck) return;
   const pages = Array.from(deck.querySelectorAll("[data-slide-page]"));
   if (!pages.length) return;
@@ -1520,7 +1520,8 @@ function showSlideDeckPage(deck, target) {
   // width is the whole deck.
   const wrap = pages[index].querySelector("[data-slide-canvas]");
   if (wrap) syncSlideCanvasScale(wrap);
-  analyticsTrack("slide_page_view", {
+  if (recordView) analyticsTrack("slide_page_view", {
+    sceneType: "slide",
     data: { page: index + 1, pageCount: pages.length }
   });
 }
@@ -1542,7 +1543,8 @@ function setupSlideDeckControls(root = typeof document !== "undefined" ? documen
       showSlideDeckPage(deck, event.key === "ArrowRight" ? current + 1 : current - 1);
     });
     // Start on the first page with a correct scale.
-    showSlideDeckPage(deck, 0);
+    const managed = window.OpenMaicSlide && deck.closest(".multi-scene-slide-fullscreen-stage");
+    showSlideDeckPage(deck, 0, {recordView: !managed});
   });
 }
 
@@ -2296,7 +2298,8 @@ function renderLessonTimelineCard(unit, index) {
   ].filter(Boolean).join(" ");
   const statusText = lessonTimelineStatus(unit, isLocked, isSkipped, isDone, statusKind);
   const caption = lessonTimelineCaption(unit, statusText);
-  return '<button class="' + cls + '" type="button" data-unit="' + escapeHtml(unit.id) + '">'
+  const disabled = isLocked && window.StudyEntry && !window.LOCAL_REVIEW ? ' disabled' : '';
+  return '<button class="' + cls + '" type="button" data-unit="' + escapeHtml(unit.id) + '"' + disabled + '>'
     + '<span class="lesson-step-index">' + (index + 1) + '</span>'
     + '<span class="lesson-card-body"><strong>' + escapeHtml(unit.label) + '</strong>'
     + '<small>' + escapeHtml(caption) + '</small></span>'

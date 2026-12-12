@@ -81,6 +81,16 @@ function decide(kind, opp, p = profile(), extra = {}, policyState = {}, scope = 
   assert.equal(firstStage.completed,false);
   assert.equal(decide('mastery_enrichment',firstStage).displayAllowed,false);
   const finalStage = classroom.collect(nativeRecords,point,time);
+  const wrongFirst=game(point,'outputs',0,[-2,-3,4],-5000).payload;
+  const skipped=[wrongFirst,...nativeRecords.slice(1).map(r=>r.payload)];
+  assert.equal(core.summarizeOriginal(point,skipped).stageCount,0,'later answers cannot replace a failed first step');
+  const longDraft=[wrongFirst,...nativeRecords.slice(0,3).map(r=>r.payload),
+    ...Array.from({length:180},()=>game(point,'reason',1,[2],-1000).payload),nativeRecords.at(-1).payload];
+  const compact=core.boundedOriginalDraft(point,longDraft);
+  assert(compact.length<=160&&compact.includes(wrongFirst));
+  const resumed=core.summarizeOriginal(point,compact);
+  assert(resumed.completed);
+  assert.equal(core.firstPassMastery(resumed),false);
   assert.equal(finalStage.completed,true);
   assert.equal(finalStage.correct,true);
   assert.equal(finalStage.comparisonVerified,true);

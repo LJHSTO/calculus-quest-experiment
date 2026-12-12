@@ -7,15 +7,14 @@ const path = require("node:path");
 const caps = require("../lib/courseware-scene-capabilities");
 
 const root = path.join(__dirname, "..");
-const dirs = [
-  path.join(root, "resources", "open-maic", "GH-01-新课件v2", "interactive"),
-  path.join(root, "resources", "open-maic", "GH-02-新课件v2", "interactive")
-];
+const resources = require('../data/multi-scene-learning-route.json').chapters.find(c=>c.id==='V14-C1')
+  .modules.flatMap(m=>m.knowledgePoints).flatMap(p=>p.resourceCandidates.filter(c=>c.type!=='slide'));
+require('node:assert/strict').equal(resources.length,24);
 
 let problems = 0;
 const rows = [];
-for (const dir of dirs) {
-  for (const name of fs.readdirSync(dir).sort()) {
+for (const resource of resources) {
+    const name=resource.file,dir=path.join(root,'resources',resource.root);
     const html = fs.readFileSync(path.join(dir, name), "utf8");
     const raw = html.match(/id="openmaic-semantic-contract"[^>]*>([\s\S]*?)<\/script>/);
     if (!raw) {
@@ -47,7 +46,6 @@ for (const dir of dirs) {
       indep: restrictions.independent_evidence_allowed ? "y" : "-",
       bad: unverifiable.join(",")
     });
-  }
 }
 
 console.log("\norder | type            | events | hint reset judges indep | unverifiable");
