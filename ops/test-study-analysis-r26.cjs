@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const current = require('../lib/assessments/three-arm-measures-registry').current();
+const current = require('../lib/assessments/three-arm-measures-r54');
+const revised = require('../lib/assessments/three-arm-measures-registry').current();
 const regulation = require('../lib/assessments/regulation-transfer-r36');
 const legacy = require('../lib/assessments/three-arm-design-v1');
 const { build } = require('../lib/three-arm-analysis');
@@ -42,6 +43,33 @@ const { sourcePacket } = require('../lib/study-scenario-rating');
     Object.assign(record.document.answers,Object.fromEntries(scaleIds.map(id=>[id,4])),{unknown_deleted_item:2});
     checkedBundle.records.push({run_id:run.id,kind:'survey',slot:'baseline',document:{instrumentVersion:run.id==='bad-version'?'wrong':version,answers:Object.fromEntries(baselineIds.map(id=>[id,4]))}});
   }
+  const updated=structuredClone(checkedBundle);
+  updated.protocol=updated.protocols[1]={...protocol,measuresVersion:revised.version,instruments:revised};
+  for(const run of runs){
+    for(const record of updated.records.filter(r=>r.run_id===run.id)){
+      record.document.instrumentVersion=revised.version;
+      if(record.slot==='final')Object.assign(record.document.answers,{
+        post_rule_boundary:run.arm==='A'?1:4,agent_control:run.arm==='B'?'unknown':'na',
+        autonomy19:2,competence23:2,ai_hint:4,ai_graph:3,ai_verify:2
+      });
+    }
+    updated.records.push({run_id:run.id,kind:'function_orientation',slot:'once',document:{
+      ruleResponse:{instrumentVersion:revised.version,answers:{baseline_rule_boundary:run.arm==='B'?2:4}}
+    }});
+  }
+  const latest=build(updated);
+  const item=(runId,code)=>latest.surveyRows.find(r=>r.runId===runId&&r.itemCode===code);
+  assert.equal(item('A','B18').ruleScore,0);
+  assert.equal(item('A','B18').uncertain,true);
+  assert.equal(item('B','B18').ruleScore,1);
+  assert.equal(item('A','P15').ruleScore,1);
+  assert.equal(item('B','P15').uncertain,true);
+  assert.equal(item('A','P20').responseState,'not_applicable');
+  assert.equal(item('B','P20').responseState,'unable_to_judge');
+  assert.equal(item('A','P24').responseState,'structurally_not_applicable');
+  assert.equal(latest.participants[0].autonomy,3);
+  assert.equal(latest.participants[0].competence,3);
+  assert.equal(latest.participants[0].finalAiEfficacy,3);
   const checked=build(checkedBundle),invalid=checked.participants.find(r=>r.runId==='bad-version');
   const activeRatings=structuredClone(checkedBundle);
   for(const run of activeRatings.runs.filter(r=>r.protocolFingerprint==='new')){

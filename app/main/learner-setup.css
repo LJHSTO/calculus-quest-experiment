@@ -125,7 +125,7 @@
 @container (min-width: 42rem) {
   #three-arm-dialog.study-survey-dialog .study-five-point .study-rating{grid-template-columns:repeat(5,minmax(0,1fr));}
   #three-arm-dialog.study-survey-dialog .study-five-point .study-choice-text{white-space:normal;text-wrap:balance;}
-  #three-arm-dialog.study-survey-dialog .study-five-point .study-rating label:nth-child(6){grid-column:1/-1;justify-self:start;}
+  #three-arm-dialog.study-survey-dialog .study-five-point .study-rating label:nth-child(n+6){grid-column:1/-1;justify-self:start;}
 }
 @media (max-width: 360px) {
   #three-arm-dialog.study-survey-dialog .study-choice-short {white-space:normal;text-wrap:balance;}
@@ -488,3 +488,9 @@
 .study-card-review-group :is(.study-focus-anchors, .study-decision-cards) [role=radio]::before { content: '○'; flex: none; color: #5b6384; font-size: 1.05em; }
 .study-card-review-group :is(.study-focus-anchors, .study-decision-cards) [aria-checked=true]::before { content: '●'; color: #51458e; }
 .study-card-review-group .study-decision-cards [aria-checked=true] { border-color: #6e63b6; background: #eee9fc; box-shadow: inset 0 0 0 1px #6e63b6; }
+
+.guide-rule-question { border:0; padding:0; margin:12px 0 0; min-width:0; }
+.guide-rule-question legend { line-height:1.6; font-weight:600; }
+.guide-rule-question label { display:flex; align-items:center; gap:10px; padding:9px 6px; cursor:pointer; }
+.guide-rule-question input { flex:none; width:16px; height:16px; margin:0; }
+.guide-rule-question label:has(input:checked) { background:#eee8ff; border-radius:6px; }

@@ -98,7 +98,7 @@ async function checkStudy() {
     for(const arm of ['A','B','C']) {
       const run=store.resolve({id:'owner-'+arm},arm),id=run.id,rows=[];results.set(id,rows);
       const choices=Object.fromEntries(store.protocol().instruments.onboardingChecks.map(q=>[q.id,q.correctValue]));
-      store.completeOrientation(id,{answers:choices});store.confirm(id);
+      store.completeOrientation(id,{answers:{...choices,baseline_rule_boundary:2}});store.confirm(id);
       const window=()=>store.editWindow(store.get(id),{});
       assert.equal(window().allowed,false);
       assert.throws(()=>store.calibrate(id,'keep',{}),e=>e.status===403);

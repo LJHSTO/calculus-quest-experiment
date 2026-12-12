@@ -70,7 +70,7 @@
     operation_check:['independent'],operation_authorize:['decline_action'],
     operation_signal:['paused'],operation_ask:['accept']
   };
-  function sandbox({items=[],stage=0,onStage=()=>{},onComplete=()=>{}}={}){
+  function sandbox({items=[],ruleItem,ruleAnswer,stage=0,onStage=()=>{},onComplete=()=>{}}={}){
     const card=el('section',undefined,'task-support-panel guide-zhidi-sandbox');card.dataset.guideDemo='';
     const steps=global.LearnerPreferences.onboardingSandbox;
     const mapped=()=>Object.fromEntries(items.flatMap(q=>{
@@ -82,7 +82,21 @@
       card.replaceChildren();card.dataset.sandboxStage=String(stage);
       if(stage===3){
         const passed=el('p','练习完成。学习时可以提问、回应提醒，再回原题验证。','guide-sandbox-passed');
-        passed.setAttribute('role','status');card.append(passed);onComplete(mapped());return;
+        passed.setAttribute('role','status');card.append(passed);
+        if(!ruleItem){onComplete(mapped());return;}
+        const field=el('fieldset',undefined,'guide-rule-question');
+        field.dataset.studyQuestion=ruleItem.id;
+        field.append(el('legend',ruleItem.text));
+        ruleItem.options.forEach((option,index)=>{
+          const label=el('label'),input=el('input');
+          input.type='radio';input.name='guide-'+ruleItem.id;input.value=String(index+1);
+          input.checked=ruleAnswer===index+1;
+          input.onchange=()=>onComplete({...mapped(),[ruleItem.id]:index+1});
+          label.append(input,el('span',option));field.append(label);
+          if(input.checked)onComplete({...mapped(),[ruleItem.id]:ruleAnswer});
+        });
+        card.append(field);
+        return;
       }
       const [title,instruction,clue]=steps[stage];
       const heading=el('h3',`微演练 ${stage+1} / 3（${title}）`);heading.tabIndex=-1;
@@ -120,7 +134,8 @@
     if(!panel)return;
     const handsOn=steps[step][0]==='sandbox';
     panel.querySelector('[data-guide-count]').textContent=handsOn?'已完成 '+sandboxStage+' / 3 步':'';
-    panel.querySelector('[data-guide-next]').disabled=saving||(handsOn&&sandboxStage<3);
+    const waitingForRule=requiredTour&&orientation?.ruleItem&&!answers[orientation.ruleItem.id];
+    panel.querySelector('[data-guide-next]').disabled=saving||(handsOn&&(sandboxStage<3||waitingForRule));
     panel.querySelector('[data-guide-pause]').disabled=saving;
     panel.querySelector('[data-guide-back]').disabled=saving||step===0;
   }
@@ -136,9 +151,10 @@
     const slot=panel.querySelector('[data-guide-content]');slot.replaceChildren();
     if(key==='learn')slot.append(learnDemo());
     if(key==='sandbox')slot.append(sandbox({items:orientation?.items,stage:sandboxStage,
+      ruleItem:requiredTour?orientation?.ruleItem:null,ruleAnswer:answers[orientation?.ruleItem?.id],
       onStage:value=>{sandboxStage=value;saveProgress();refreshReady();},
       onComplete:values=>{answers=values;saveProgress();refreshReady();}}));
-    if(step===steps.length-1&&requiredTour)slot.append(el('p',global.ThreeArmStudyUI?.run?.arm==='A'?global.LearnerPreferences.fixedTitle:'接下来可以选择六项帮助设置，也可以保留默认值。','guide-tip'));
+    if(step===steps.length-1&&requiredTour&&!orientation?.ruleItem)slot.append(el('p',global.ThreeArmStudyUI?.run?.arm==='A'?global.LearnerPreferences.fixedTitle:'接下来可以选择六项帮助设置，也可以保留默认值。','guide-tip'));
     refreshReady();saveProgress();
     panel.querySelector('[data-guide-body]').scrollTop=0;panel.querySelector('[data-guide-title]').focus({preventScroll:true});
     log('step_viewed',{step:key});
@@ -156,6 +172,7 @@
     requiredTour=required;
     progressKey=currentProgressKey();const saved=readProgress(progressKey);step=Math.min(saved?.step||0,steps.length-1);
     sandboxStage=Number.isInteger(saved?.sandboxStage)&&saved.sandboxStage>=0&&saved.sandboxStage<=3?saved.sandboxStage:0;
+    if(orientation?.ruleItem&&sandboxStage===3&&saved?.answers)answers=saved.answers;
     previousFocus=document.activeElement;
     panel=el('dialog');panel.id='workspace-operation-tour';panel.className='operation-guide-overlay compact-operation-guide';panel.setAttribute('aria-labelledby','operation-guide-title');
     panel.innerHTML='<div data-guide-card><header><strong data-guide-progress></strong><button type="button" data-guide-pause></button></header><div data-guide-body><h2 id="operation-guide-title" data-guide-title tabindex="-1"></h2><p data-guide-copy></p><div data-guide-content></div><p data-guide-feedback role="status"></p></div><footer><button type="button" data-guide-back>上一步</button><span data-guide-count aria-live="polite"></span><button type="button" data-guide-next>下一步</button></footer></div>';
@@ -166,6 +183,7 @@
       if(step<steps.length-1){step++;draw();return;}
       const current=panel;
       if(requiredTour&&orientation?.items?.length){
+        if(orientation.ruleItem&&!answers[orientation.ruleItem.id])return;
         if(orientation.items.some(q=>!q.options.some(o=>o.value===answers[q.id])))return;
         const status=panel.querySelector('[data-guide-feedback]');saving=true;refreshReady();
         try{

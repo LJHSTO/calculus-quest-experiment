@@ -26,8 +26,8 @@
     const description = document.createElement('p');
     const timing=budget?.excludesConfiguration?'查看和选择设置会单独计时。':'这段时间包括签到和设置。';
     description.textContent = expired
-      ? '今天的学习时间到了。你的作答和草稿都已保留。三天后还有一次练习，现场研究人员会告诉你怎么参加。'
-      : `今天的学习约 90 分钟。${timing}请为最后的小测、回顾和问卷留出约 20 分钟。需要帮助可以找现场研究人员。三天后的练习约 30 分钟。`;
+      ? '今天的学习时间到了。你的作答和草稿都已保留。请在后续任务中查看随访的开放时间。'
+      : `今天的学习约 90 分钟。${timing}请为最后的小测、回顾和问卷留出约 20 分钟。需要帮助可以找现场研究人员。随访约 30 分钟。`;
     const close = document.createElement('button'); close.type = 'button'; close.textContent = expired ? '知道了，查看已保存内容' : '继续当前学习'; close.onclick = () => notice.close();
     notice.append(title, description, close); document.body.append(notice); notice.showModal();
   }

@@ -15,7 +15,7 @@ const checks = require('../lib/assessments/functions-limits-checks-r52');
 const catalog = build({ route, protocol: { fingerprint: 'synthetic-item-audit', arms: ['A', 'B', 'C'], primaryOutcome: 'behavior_12' } });
 const counts = {
   'onboarding-checks': 4, 'form-x': 8, 'form-y': 8, formative: 12, 'support-checks': 48, 'targeted-checks': 48,
-  retention: 6, transfer: 3, regulation: 4, 'baseline-survey': 17, 'final-survey': 30, 'followup-survey': 9
+  retention: 6, transfer: 3, regulation: 4, 'baseline-survey': 17, 'orientation-survey': 1, 'registration-survey': 13, 'final-survey': 26, 'followup-survey': 9
 };
 const sections = new Map(catalog.sections.map(section => [section.id, section.items]));
 const labelOf = option => typeof option === 'string' ? option : option.label;

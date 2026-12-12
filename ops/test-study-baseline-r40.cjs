@@ -41,7 +41,7 @@ async function main() {
   const questions = store.surveyItems(pending.id, 'baseline');
   assert.equal(questions.length, 17);
   assert(!questions.some(q => q.id === 'pa_expect_trigger'));
-  assert.equal(store.surveyItems(pending.id,'final').length, prior.surveys.filter(q => q.time === '即时后测后' && q.group==='A B C').length);
+  assert.equal(store.surveyItems(pending.id,'final').length, registry.current().surveys.filter(q => q.time === '即时后测后' && q.group==='A B C').length);
   const answers = Object.fromEntries(questions.map(q => [q.id,1]));
   const revised=registry.current();
   answers.pa_experience = 4;

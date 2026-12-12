@@ -34,7 +34,7 @@ async function main(){
    ok(await api(actor,'/api/learning/quiz/submit',{chapterId:'V14-C1',unitId:'V14-C1-pre',phase:'pre',answers:bank.questions('pre',run.assessmentOrder[0]).map(q=>({questionId:q.id,response:q.type==='short_answer'?'__unknown__':q.type==='multiple'?q.answer:q.answer[0]}))}));
    if(entry==='assigned'){const assigned=ok(await api(actor,'/api/study/state')).data.run;run.arm=assigned.arm;}
    const onboarding=require('../lib/assessments/three-arm-measures-registry').current().onboardingChecks;
-   ok(await api(actor,'/api/study/orientation',{answers:Object.fromEntries(onboarding.map(q=>[q.id,q.correctValue]))}));
+   ok(await api(actor,'/api/study/orientation',{answers:{...Object.fromEntries(onboarding.map(q=>[q.id,q.correctValue])),baseline_rule_boundary:2}}));
    const prefs=ok(await api(actor,'/api/learning/learner-preferences')).data;
    assert.equal(prefs.enabled,run.arm!=='A',`${entry}在生产环境中保留正确的学习配置权限`);
    prefs.record.answers.D2.value='quiet';

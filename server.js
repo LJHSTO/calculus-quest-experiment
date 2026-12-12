@@ -62,7 +62,8 @@ const engineeringControlStore = researchControls.createStore({root,config:proact
 const learnerPreferences = require('./lib/learner-preferences').createStore({db});
 const studyStages = require('./app/shared/study-stages');
 let threeArmRuntimeManifest;
-const threeArmStudy = require('./lib/three-arm-study').createStore({db,preferences:learnerPreferences,runtimeManifest:()=>{
+const {createStore:createThreeArmStudy,followupSchedule}=require('./lib/three-arm-study');
+const threeArmStudy = createThreeArmStudy({db,preferences:learnerPreferences,runtimeManifest:()=>{
   if(!threeArmRuntimeManifest){
     const files=protocolDeps.collectThreeArmManifestFiles(root,{mathFigurePaths:mathInstruments.figurePaths,proSupplementAssets});
     threeArmRuntimeManifest={exposureSchema:'qualified-offer-and-direct-v1',learningRoutePolicy:'common-original-scenes-r44',accelerationPolicy:'pretest-aggregate-5-of-6-optional-lecture-common-core',appVersion:process.env.APP_VERSION||'development',proactiveFingerprint:proactiveProtocolFingerprint,proactiveDefinition:proactiveProtocolDefinition,files:Object.fromEntries(files.map(f=>[f,protocolSourceDigest(f)]))};
@@ -2194,7 +2195,7 @@ function proactiveOutcomeState(
   const timedOutMissingPost=Boolean(outcomeRun?.regulationVersion&&firstClock?.enforce&&firstClock.expired&&!posttest.ready);
   const followupEligible=rehearsal.is(outcomeRun)||posttest.ready||timedOutMissingPost;
   const postCompletedAt = Date.parse(timedOutMissingPost?firstClock.deadlineAt:posttest.completedAt||'');
-  const isThreeArm=Boolean(outcomeRun),followupDelay=optionOrder.enabled(outcomeRun)?60:proactiveRetentionDelayHours;
+  const isThreeArm=Boolean(outcomeRun),followupDelay=optionOrder.enabled(outcomeRun)?followupSchedule.unlockAfterHours:proactiveRetentionDelayHours;
   const followupAnchor={kind:timedOutMissingPost?'first_session_deadline_after_time_limit':'posttest_completed',at:Number.isFinite(postCompletedAt)?new Date(postCompletedAt).toISOString():null,posttestMissing:!posttest.ready};
   if(timedOutMissingPost)threeArmStudy.record(userId,'followup_anchor','once',followupAnchor);
   const retentionUnlockAt = rehearsal.is(outcomeRun)?0:Number.isFinite(postCompletedAt)
@@ -2283,7 +2284,9 @@ function proactiveOutcomeState(
   const elapsedRetentionHours = Number.isFinite(postCompletedAt)
     ? Math.max(0, (now - postCompletedAt) / (60 * 60 * 1000))
     : 0;
-  const dueReminderHours = transferComplete
+  // The three-arm study starts with retention. Other workflows do transfer first.
+  const retentionPrerequisitesMet = isThreeArm || transferComplete;
+  const dueReminderHours = retentionPrerequisitesMet
     && Number.isFinite(retentionUnlockAt)
     && now >= retentionUnlockAt
     && (!Number.isFinite(retentionCloseAt) || now < retentionCloseAt)
@@ -2303,7 +2306,7 @@ function proactiveOutcomeState(
         ? "expired"
         : Number.isFinite(retentionUnlockAt) && now < retentionUnlockAt
           ? "waiting"
-          : transferComplete
+          : retentionPrerequisitesMet
             ? "open"
             : "waiting_for_transfer";
 
@@ -2414,8 +2417,8 @@ function proactiveOutcomeState(
     chapterId,
     followupAnchor,
     ...(optionOrder.enabled(outcomeRun)&&Number.isFinite(postCompletedAt)?{followupTiming:{
-      hoursSincePosttest:Math.max(0,(now-postCompletedAt)/3600000),targetHours:72,
-      windowStartHours:60,windowEndHours:84,afterWindow:now-postCompletedAt>84*3600000}}:{}),
+      ...followupSchedule,hoursSincePosttest:Math.max(0,(now-postCompletedAt)/3600000),
+      afterWindow:now-postCompletedAt>followupSchedule.windowEndHours*3600000}}:{}),
     instrumentVersion: versionUnavailable ? (priorVersion || null) : workflow.version,
     versionUnavailable,
     protocolFingerprint: proactiveProtocolFingerprint,
@@ -6663,7 +6666,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         }
         if(url.pathname==='/api/study/survey'){
           const stage=String(body.stage||url.searchParams.get('stage')||'');
-          if(stage==='followup'&&!rehearsal.is(run)&&!['submitted','expired'].includes(regulationTransfer.completionStatus(user)))throw Object.assign(new Error('请先完成三天后的调节任务'),{status:409});
+          if(stage==='followup'&&!rehearsal.is(run)&&!['submitted','expired'].includes(regulationTransfer.completionStatus(user)))throw Object.assign(new Error('请先完成随访中的调节任务'),{status:409});
           if(req.method==='POST'&&stage==='final'&&!rehearsal.is(run)&&!proactiveAssessmentCompletion(user,'post').ready)throw Object.assign(new Error('请先完成后测'),{status:409});
           const data=req.method==='POST'?threeArmStudy.submitSurvey(user,stage,body):{run:threeArmStudy.publicRun(threeArmStudy.get(user)),items:threeArmStudy.surveyItems(user,stage),saved:threeArmStudy.readRecord(user,'survey',stage)};
           sendJson(res,200,{ok:true,data});return;

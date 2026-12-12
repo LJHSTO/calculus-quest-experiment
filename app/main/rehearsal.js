@@ -8,8 +8,8 @@
     ['review-mid','中段回顾'],
     ['GH-02-K01','第四课 · 从数表观察趋近'],['GH-02-K02','第五课 · 左右极限'],['GH-02-K03','第六课 · 连续'],
     ['V14-C1-post','后测'],['review-final','最终回顾'],['final','当天体验问卷'],
-    ['retention','三天后 · 保持测验'],['transfer','三天后 · 近迁移测验'],['regulation','三天后 · 调节任务'],
-    ['followup','三天后 · 随访问卷'],['answers','统一答案反馈']
+    ['retention','随访 · 保持测验'],['transfer','随访 · 近迁移测验'],['regulation','随访 · 调节任务'],
+    ['followup','随访 · 问卷'],['answers','统一答案反馈']
   ];
   const lessonIds=new Set(destinations.filter(([id])=>id.startsWith('GH-')).map(([id])=>id));
   const stages=new Map(destinations.flatMap(([id,label])=>lessonIds.has(id)

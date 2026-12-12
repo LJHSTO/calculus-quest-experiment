@@ -159,7 +159,9 @@ function question(parent,q){
   }
   if(q.scale&&!options)parent.append(el('p',q.scale,'small'));
   if(q.responseLabels)parent.append(el('p',q.responseLabels.join(' · '),'small'));
+  if(q.rule)parent.append(el('p',q.rule,'small'));
   if(q.allowNotApplicable)parent.append(el('p','可选：'+q.notApplicableLabel,'small'));
+  if(q.unableToJudgeLabel)parent.append(el('p','可选：'+q.unableToJudgeLabel,'small'));
   if(q.notApplicable)parent.append(el('p','可选：'+(typeof q.notApplicable==='string'?q.notApplicable:q.notApplicable.label),'small'));
   if(q.type==='multi_choice')parent.append(el('p',multiChoiceInstruction(q),'small'));
   if(q.source){

@@ -262,7 +262,7 @@
       global.ThreeArmStudyUI.setRun(data.run);await open();
     },true);
     next.disabled=!Object.keys(orientationAnswers).length;
-    body.append(global.OperationGuide.sandbox({items:orientation?.items,onComplete:values=>{orientationAnswers=values;next.disabled=false;}}));
+    body.append(global.OperationGuide.sandbox({items:orientation?.items,ruleItem:orientation?.ruleItem,ruleAnswer:orientationAnswers[orientation?.ruleItem?.id],onComplete:values=>{orientationAnswers=values;next.disabled=false;}}));
     dialog.append(body,next);
   }
   function draw(){if(!dialog)return;dialog.dataset.mode=mode;dialog.replaceChildren();

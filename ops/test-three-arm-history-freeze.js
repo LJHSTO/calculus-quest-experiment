@@ -12,7 +12,7 @@ async function main(){
  const makeStudy=()=>require('../lib/three-arm-study').createStore({db,preferences,clock:()=>time,runtimeManifest:()=>structuredClone(runtime)});
  const study=makeStudy(),run=study.resolve({id:'synthetic-owner'},'B'),support=require('../lib/support-cycle').createStore({db,clock:()=>time,experimentId:'synthetic-history'});
  const {onboardingChecks}=study.protocol().instruments;
- study.completeOrientation(run.id,{answers:Object.fromEntries(onboardingChecks.map(q=>[q.id,q.correctValue]))});
+ study.completeOrientation(run.id,{answers:{...Object.fromEntries(onboardingChecks.map(q=>[q.id,q.correctValue])),baseline_rule_boundary:2}});
  preferences.save(run.id,{answers:preferences.read(run.id).answers,expectedRevision:1,generation:1,experimental:true,configurationWindow:{kind:'initial_configuration'}});study.confirm(run.id);
  const profile={...require('../lib/research-controls').defaults,supportFollowups:1,cooldownSeconds:60,ttlSeconds:900};
  let revision=preferences.read(run.id).revision;

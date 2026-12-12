@@ -861,10 +861,20 @@
     if(q.exclusiveOptions?.length)field.append(el('p','“'+q.exclusiveOptions.map(value=>q.options[value-1]).join('”“')+'”各自单独选择。'));
   }
 
-  function rating(parent,id,title,answers,choices=null,notApplicable=null,notApplicableValue='na'){
-    const field=el('fieldset');field.dataset.studyQuestion=id;field.append(el('legend',title));const row=el('div');row.className='study-rating';
-    const options=choices||['1','2','3','4','5'];
-    options.forEach((title,i)=>{const value=i+1;const label=el('label'),input=el('input');input.type='radio';input.required=true;input.name='study-'+id;input.value=String(value);input.checked=Object.hasOwn(answers,id)&&answers[id]===value;input.onchange=()=>answers[id]=value;label.append(input,surveyChoiceText(title));row.append(label);});if(notApplicable){const label=el('label'),input=el('input');input.type='radio';input.name='study-'+id;input.value=notApplicableValue;input.checked=answers[id]===notApplicableValue;input.onchange=()=>answers[id]=notApplicableValue;label.append(input,surveyChoiceText(notApplicable));row.append(label);}field.append(row);parent.append(field);
+  function rating(parent,id,title,answers,choices=null,notApplicable=null,notApplicableValue='na',unableToJudge=null){
+    const field=el('fieldset');field.dataset.studyQuestion=id;field.append(el('legend',title));
+    const row=el('div');row.className='study-rating';
+    function option(text,value){
+      const label=el('label'),input=el('input');
+      input.type='radio';input.required=true;input.name='study-'+id;input.value=String(value);
+      input.checked=answers[id]===value;
+      input.onchange=()=>answers[id]=value;
+      label.append(input,surveyChoiceText(text));row.append(label);
+    }
+    (choices||['1','2','3','4','5']).forEach((text,index)=>option(text,index+1));
+    if(notApplicable)option(notApplicable,notApplicableValue);
+    if(unableToJudge)option(unableToJudge,'unknown');
+    field.append(row);parent.append(field);
     return field;
   }
   function textQuestion(parent,q,answers){
@@ -898,7 +908,8 @@
     if(stage==='final'&&!run.finalReviewAt&&!global.LOCAL_REVIEW){await openReview();return;}
     const answers=formDraft('survey:'+stage,data.saved?.answers||{});
     const consent=stage==='baseline'?await request('consent'):null;
-    const d=modal(stage==='baseline'?'学习前问卷':stage==='followup'?'三天后 · 简短随访':'当天结束 · 学习体验');
+    const d=modal(stage==='baseline'?'学习前问卷':stage==='followup'?'随访问卷':'当天结束 · 学习体验');
+    d.dataset.surveyStage=stage;
     d.classList.add('study-survey-dialog');
     global.Rehearsal?.trackStage(d,stage);
     if(consent?.receipt){const signed=el('details');signed.append(el('summary',consent.receipt.signatureMethod==='synthetic_team_receipt'?'查看参与确认':'知情同意（已签署，可查看或保存副本）'));renderConsent(signed,consent.receipt.document,consent.receipt);d.append(signed);}
@@ -906,19 +917,23 @@
     const baselineIntro=data.items.some(q=>q.code==='B07')
       ?'请按现在的经验和想法填写。先回想过去 30 天使用 AI 的情况，再回答独立做题、借助 AI 学习时的把握，以及你对主动帮助的预期。'
       :'请回想使用 AI 的经历，填写你对帮助的预期，以及独立完成数学任务的把握。';
-    d.append(el('p',stage==='baseline'?baselineIntro:stage==='followup'?'请回想这三天的额外学习，以及今天完成任务的情况。':'请回想今天这次学习，按每题的选项填写。'));
+    d.append(el('p',stage==='baseline'?baselineIntro:stage==='followup'?'请回想从上次学习结束到今天测验前的额外学习，以及今天完成任务的情况。':'请回想今天这次学习，按每题的选项填写。'));
     const companionNote=el('p','注：问卷中提到的“主动式 AI 学习助手”即你在本次学习中使用的“知点”。');
     companionNote.className='study-survey-note';
     d.append(companionNote);
     d.append(el('p','请完成必答题；标注选填的内容可留空。填写会自动保存在当前浏览器，稍后可继续。'));
     let section=null;
     for(const q of data.items){
-      if(q.section&&q.section!==section){section=q.section;d.append(el('h3',section));if(q.type==='text'&&!q.optional)d.append(el('p','没有标准答案，写出你的建议和理由即可，两三句话就够。'));}
+      if(q.section&&q.section!==section){
+        section=q.section;
+        d.append(el('h3',stage==='followup'&&section==='这三天的学习'?'两次到访之间的学习':section));
+        if(q.type==='text'&&!q.optional)d.append(el('p','没有标准答案，写出你的建议和理由即可，两三句话就够。'));
+      }
       if(q.type==='text'){textQuestion(d,q,answers);continue;}
       if(q.type==='multi_choice'){multiChoice(d,q,answers);continue;}
       const choices=q.type==='choice'?q.options:q.responseLabels||null;
-      if(q.allowNotApplicable!==true&&answers[q.id]==='unknown')delete answers[q.id];
-      const field=rating(d,q.id,q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null,q.notApplicableValue);
+      if(!q.unableToJudgeLabel&&q.notApplicableValue!=='unknown'&&answers[q.id]==='unknown')delete answers[q.id];
+      const field=rating(d,q.id,q.text+(choices?'':'（'+q.scale+'）'),answers,choices,q.allowNotApplicable?q.notApplicableLabel:null,q.notApplicableValue,q.unableToJudgeLabel);
       if(q.type!=='choice'&&(choices?.length??5)===5)field.classList.add('study-five-point');
     }
     const syncConditions=()=>{
@@ -951,20 +966,33 @@
     }));
     const p=data.preparation;
     if(run.consentReceiptHash)d.append(button('查看参与确认',()=>openEnrollment()));
-    d.append(el('p',p.stage==='ready'?'这里查看体验问卷的完成情况，以及三天后独立任务的开放时间。':'先填学习前问卷并独立完成前测，再熟悉知点的用法，开始学第一节。'));
+    d.append(el('p',p.stage==='ready'?'这里可以查看体验问卷的完成情况和随访任务的开放时间。':'先填学习前问卷并独立完成前测，再熟悉知点的用法，开始学第一节。'));
     if(p.stage!=='ready')d.append(button('继续准备',async()=>{dialog.close();await global.LearnerSetup.resumePreparation();}));
     if(!run.finalSurveyAt&&data.posttestComplete)d.append(button(run.finalReviewAt?'填写学习体验问卷':'先回顾两阶段，再填写问卷',()=>run.finalReviewAt?openSurvey('final'):openReview()));else if(run.finalSurveyAt)d.append(el('p','学习体验已保存。'));
     if(data.posttestComplete)d.append(button(run.linkedFeedback?'比较两阶段的配置与学习经历':'回顾两阶段学习结果',openReview));
     const newer=Boolean(data.regulation),j=data.regulation||data.judgment;
     const order=newer?'先完成复习检测和数学应用题，再做情境决策任务。':'先完成复习检测和数学应用题，再回答有关学习帮助的情境题。';
-    const followupTiming=global.LOCAL_REVIEW?'正式实验在后测后第 60–84 小时预约随访。':j.unlockAt&&Date.parse(j.unlockAt)>0?`开放时间 ${new Date(j.unlockAt).toLocaleString('zh-CN')}。`:'完成后测后按预约时段进入。';
-    d.append(el('h3','三天后的独立任务'),el('p',followupTiming+order));
+    const followupTiming=j.unlockAt&&Date.parse(j.unlockAt)>0?`开放时间 ${new Date(j.unlockAt).toLocaleString('zh-CN')}。`
+      :r37()?'后测提交满 24 小时开放随访。':'完成后测后按预约时段进入。';
+    d.append(el('h3','随访独立任务'),el('p',followupTiming+order));
     if(newer&&j.status==='locked')d.append(el('p',j.reason));
-    const outcomes=button('查看延迟概念检测与近迁移',async()=>{dialog.close();await global.KnowledgeAssistant.openOutcomeStage('retention');});outcomes.disabled=!global.LOCAL_REVIEW&&(!j.unlockAt||(Date.parse(j.serverNow)||Date.now())<Date.parse(j.unlockAt));outcomes.title=outcomes.disabled?'到开放时间后可以开始':'';d.append(outcomes);
+    const outcomes=button('查看延迟概念检测与近迁移',async()=>{dialog.close();await global.KnowledgeAssistant.openOutcomeStage('retention');});
+    const remaining=Date.parse(j.unlockAt)-(Date.parse(j.serverNow)||Date.now());
+    outcomes.disabled=!global.LOCAL_REVIEW&&(!Number.isFinite(remaining)||remaining>0);
+    outcomes.title=outcomes.disabled?'到开放时间后可以开始':'';
+    d.append(outcomes);
+    if(outcomes.disabled&&remaining>0&&remaining<=2147483647){
+      const refresh=setTimeout(()=>{
+        if(!d.open||!outcomes.isConnected)return;
+        outcomes.disabled=false;
+        outcomes.title='';
+      },remaining);
+      d.onclose=()=>clearTimeout(refresh);
+    }
     if(newer){const b=button(j.status==='active'?'继续调节任务':'开始调节任务',async()=>{dialog.close();await openJudgment();});b.disabled=!['available','active'].includes(j.status);d.append(b);if(['submitted','expired'].includes(j.status))d.append(el('p','调节任务记录已保存。'));}
     else if(j.status==='submitted')d.append(el('p','学习帮助情境已提交，等待研究人员评分。'));
     else{const b=button(j.status==='active'?'继续学习帮助情境':'开始学习帮助情境',()=>openJudgment());b.disabled=j.status==='locked';d.append(b);}
-    if(['submitted','expired','review_closed'].includes(j.status))d.append(button(run.followupSurveyAt?'查看随访问卷':'填写三天后的随访问卷',()=>openSurvey('followup')));
+    if(['submitted','expired','review_closed'].includes(j.status))d.append(button(run.followupSurveyAt?'查看随访问卷':'填写随访问卷',()=>openSurvey('followup')));
     if(data.finalFeedback?.available)d.append(button('查看独立测量反馈',openFinalFeedback));
     else if(data.finalFeedback?.reason)d.append(el('p',data.finalFeedback.reason));
     if(run.mode==='preview'){
@@ -1111,7 +1139,7 @@
   }
   const followupFocus=event=>{
     const regulation=global.RegulationTransferUI?.active;
-    const survey=dialog?.open&&dialog.getAttribute('aria-label')==='三天后 · 简短随访';
+    const survey=dialog?.open&&dialog.classList.contains('study-survey-dialog')&&dialog.dataset.surveyStage==='followup';
     if(regulation||survey)recordFollowupFocus(regulation?'regulation':'followup',event);
   };
   global.addEventListener('blur',()=>followupFocus('blur'));

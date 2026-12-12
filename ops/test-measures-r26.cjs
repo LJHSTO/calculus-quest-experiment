@@ -14,10 +14,11 @@ assert.equal(legacy.surveys.find(q=>q.id==='pa_verify_habit').allowNotApplicable
 assert.equal(r26.surveys.length,50);assert.equal(r26.pilotOnlySurveys.length,2);
 assert.equal(r26.onboardingChecks.length,2);
 assert.match(r26.onboardingChecks.find(q=>q.id==='operation_help_entry').text,/怎样找到知点/,'r26 wording remains frozen');
-assert.equal(latest.version,'three-arm-measures-functions-r54');
+const r54=registry.forVersion('three-arm-measures-functions-r54');
+assert.equal(latest.version,'three-arm-measures-functions-r55');
 assert.deepEqual(r51.surveys,r45.surveys);
 const trustCodes=new Set(['B10','B11','B12','P17a','P17b','P17c']);
-assert.deepEqual(latest.surveys.filter(q=>!trustCodes.has(q.code)),r51.surveys.filter(q=>!trustCodes.has(q.code)));
+assert.deepEqual(r54.surveys.filter(q=>!trustCodes.has(q.code)),r51.surveys.filter(q=>!trustCodes.has(q.code)));
 assert.deepEqual(latest.commonFeatureIntroduction.map(item=>item.label),['提醒条件','提醒间隔','讲解方式','显示位置','提醒方式','继续帮助']);
 assert.doesNotMatch(JSON.stringify(latest.commonFeatureIntroduction),/提醒灵敏度|讲解深浅|帮助授权|好处是|代价是/);
 for(const item of latest.onboardingChecks){
@@ -26,13 +27,30 @@ for(const item of latest.onboardingChecks){
   for(const option of item.options.filter(o=>o.value!==item.correctValue))assert.notEqual(option.label,previous.options.find(o=>o.value===option.value).label);
 }
 for(const code of ['B10','B11','B12']){
-  assert.equal(latest.surveys.find(q=>q.code===code).notApplicableValue,'unknown');
+  assert.equal(r54.surveys.find(q=>q.code===code).notApplicableValue,'unknown');
   assert.equal(r51.surveys.find(q=>q.code===code).allowNotApplicable,undefined);
   assert.equal(registry.forVersion('three-arm-measures-functions-r43-20261129').surveys.find(q=>q.code===code).notApplicableValue,'unknown');
 }
-assert.equal(latest.surveys.length,57);assert.equal(latest.pilotOnlySurveys.length,0);
+assert.equal(r54.surveys.length,57);
+assert.equal(latest.surveys.length,54);
+const byCode=code=>latest.surveys.find(q=>q.code===code);
+for(const code of ['B12','B13','B14','P10','P11','P12']){
+  assert.deepEqual(byCode(code).responseLabels,['非常不同意','不同意','既不同意也不反对','同意','非常同意']);
+  assert(!byCode(code).allowNotApplicable);
+}
+for(let index=1;index<=15;index++){
+  const after=byCode('P'+String(index).padStart(2,'0'));
+  assert.equal(byCode(after.pairedCode).pairedCode,after.code);
+}
+assert.equal(byCode('B18').time,'操作指引后');
+assert.deepEqual(latest.ruleKeys,{B18:2,P15:1});
+assert.equal(byCode('P20').unableToJudgeLabel,'遇到过但无法判断');
+assert.equal(byCode('P21').options.length,4);
+assert.equal(byCode('P26').options[1],'页面请我自己回想刚才的学习经历');
+assert.equal(latest.registration.length,13);
+assert.equal(latest.pilotOnlySurveys.length,0);
 assert.equal(latest.surveys.filter(q=>q.time==='前测前').length,17);
-for(const [arm,count]of [['A',29],['B',30],['C',30]])assert.equal(latest.surveys.filter(q=>q.time==='即时后测后'&&q.appliesTo.includes(arm)).length,count);
+for(const [arm,count]of [['A',25],['B',26],['C',26]])assert.equal(latest.surveys.filter(q=>q.time==='即时后测后'&&q.appliesTo.includes(arm)).length,count);
 assert.ok(latest.surveys.filter(q=>q.time!=='三天后主要测验完成后').every(q=>q.stageLabel&&q.purpose&&q.appliesTo&&q.measurementRole));
 assert.ok(latest.surveys.every(q=>!q.id.startsWith('scenario_')));
 assert.ok(r26.pilotOnlySurveys.every(q=>q.researchUse==='pilot_only'));
