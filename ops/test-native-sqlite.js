@@ -3,6 +3,64 @@ const assert = require("node:assert/strict"), fs = require("node:fs"), path = re
 const { spawnSync } = require("node:child_process");
 const { openDatabase } = require("../lib/native-sqlite");
 const initSqlJs = require("sql.js");
+
+async function verifyClassroomWrites(dir) {
+  process.env.DB_DRIVER = "native";
+  process.env.DB_PATH = path.join(dir, "classroom.db");
+  const store = require("../db");
+  await store.getDb();
+  const at = new Date().toISOString();
+  for (const id of ["one", "two", "three"]) store.upsertUser(id, id, at, at);
+  const event = (user, id) => ({ id, user_id: user, type: "interaction", learning_generation: 1, created_at: at });
+  const first = event("one", "first");
+  const decision = {
+    id: "d2", user_id: "two", experiment_id: "test", condition: "test", policy_mode: "active",
+    chapter_id: "V14-C1", unit_id: "GH-01-K01", candidate_kind: "quiet_dwell",
+    policy_version: "test", contract_version: "test", adapter_version: "test",
+    decision: "stay_silent", delivery_decision: "stay_silent", action: "stay_silent",
+    support_level: "L0", created_at: at, expires_at: at
+  };
+  function offer() {
+    assert.equal(store.consumeLearningAssistantInterventionBudget("two", "2026-12-12", 1, at).used, 1);
+    store.insertProactiveDecision(decision);
+  }
+  const results = await Promise.allSettled([
+    store.saveLearningEvents([first]),
+    store.commitLearningWrite("two", () => {
+      offer();
+      store.insertEvent(event("two", "partial"));
+      throw new Error("synthetic dispatch failure");
+    }),
+    store.saveLearningEvents([event("three", "third")])
+  ]);
+  assert.deepEqual(results.map(r => r.status), ["fulfilled", "rejected", "fulfilled"]);
+  assert.match(results[1].reason.message, /synthetic dispatch failure/);
+  assert.equal(store.getLearningAssistantDailyUsage("two", "2026-12-12").interventionCount, 0);
+  assert.equal(store.getProactiveDecision(decision.id), null, "failed event rolls back the matching decision");
+  const readIds = () => {
+    const reader = openDatabase(process.env.DB_PATH, {readOnly: true});
+    const stmt = reader.prepare("SELECT id FROM events ORDER BY id");
+    const ids = [];
+    try {
+      while (stmt.step()) ids.push(stmt.getAsObject().id);
+      return ids;
+    } finally { stmt.free(); reader.close(); }
+  };
+  assert.deepEqual(readIds(), ["first", "third"], "acknowledged writes are visible from another connection");
+  const pending = store.commitLearningWrite("two", () => {
+    offer();
+    store.insertEvent(event("two", "retry"));
+    return decision.id;
+  });
+  store.flushPendingEvidence("two");
+  assert.equal(store.getProactiveDecision(decision.id).user_id, "two");
+  assert.equal(await pending, decision.id);
+  await store.saveLearningEvents([first]);
+  assert.deepEqual(readIds(), ["first", "retry", "third"]);
+  assert.throws(() => store.saveLearningEvents([first, event("two", "mixed")]), /one participant/);
+  store.saveNow();
+}
+
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cq-native-sqlite-")), filename = path.join(dir, "test.db");
   const SQL = await initSqlJs(), legacy = new SQL.Database();
@@ -42,6 +100,7 @@ async function main() {
   const script=`const db=require(${JSON.stringify(path.resolve(__dirname,"../lib/native-sqlite"))}).openDatabase(process.argv[1]);db.run("INSERT INTO sample VALUES(?,?,NULL)",["exit","提交后立即退出"]);process.exit(0);`;
   const child=spawnSync(process.execPath,["-e",script,filename],{encoding:"utf8"});assert.equal(child.status,0,child.stderr);
   const restored=openDatabase(filename),s=restored.prepare("SELECT value FROM sample WHERE id='exit'");assert.ok(s.step());assert.equal(s.getAsObject().value,"提交后立即退出");s.free();restored.close();
-  console.log("通过：原 sql.js 文件兼容、按页持久化、绑定与遍历、BLOB、变化行数、事务回滚、跨进程读取和立即退出后的已提交数据");
+  await verifyClassroomWrites(dir);
+  console.log("通过：原 sql.js 文件兼容、按页持久化、绑定与遍历、BLOB、变化行数、独立回滚、并发重试、跨进程读取和立即退出后的已提交数据");
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

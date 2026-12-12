@@ -240,10 +240,14 @@ function withRequestReads(work) {
 
 // Only reuse read-only derived values inside this HTTP request. Every save
 // invalidates them; another request (or participant) always gets a fresh map.
-function memoizeRequestRead(key, read) {
+function memoizeRequestRead(key, read, { synchronous = false } = {}) {
   const cache = responseSaves.getStore()?.reads;
   if (!cache) return read();
-  if (!cache.has(key)) cache.set(key, read());
+  if (!cache.has(key)) {
+    cache.set(key, read());
+    // A mutable run may change in another request while this one awaits I/O.
+    if (synchronous) queueMicrotask(() => cache.delete(key));
+  }
   return cache.get(key);
 }
 
@@ -1875,11 +1879,12 @@ function consumeLearningAssistantDailyQuota(userId, usageDate, limit, updatedAt)
 function consumeLearningAssistantInterventionBudget(userId, usageDate, limit, updatedAt) {
   const safeLimit = Math.max(0, Number(limit || 0));
   const d = getDbSync();
-  d.run("BEGIN IMMEDIATE");
+  // The reservation can be part of the same commit as the offer and its audit.
+  d.run("SAVEPOINT intervention_budget");
   try {
     const current = getLearningAssistantDailyUsage(userId, usageDate);
     if (current.interventionCount >= safeLimit) {
-      d.run("ROLLBACK");
+      d.run("RELEASE intervention_budget");
       return {
         ok: false,
         used: current.interventionCount,
@@ -1897,7 +1902,7 @@ function consumeLearningAssistantInterventionBudget(userId, usageDate, limit, up
          updated_at = excluded.updated_at`,
       [userId, usageDate, nextCount, updatedAt]
     );
-    d.run("COMMIT");
+    d.run("RELEASE intervention_budget");
     scheduleSave();
     return {
       ok: true,
@@ -1906,7 +1911,10 @@ function consumeLearningAssistantInterventionBudget(userId, usageDate, limit, up
       limit: safeLimit
     };
   } catch (error) {
-    try { d.run("ROLLBACK"); } catch {}
+    try {
+      d.run("ROLLBACK TO intervention_budget");
+      d.run("RELEASE intervention_budget");
+    } catch {}
     throw error;
   }
 }
@@ -2049,6 +2057,69 @@ function deleteLearningNote(userId, noteId) {
 }
 
 // ---- Events ----
+
+// Share one durable commit across a burst of independent learners. All the
+// work inside the transaction is synchronous, including each request's rollback.
+const pendingEvidence = new Map();
+let evidenceTimer;
+
+function performLearningWrite(work) {
+  // Each job gets its own request cache. A write can invalidate only its own
+  // reads. Defer sql.js exports until the transaction finishes.
+  const result = deferResponseSaves(work);
+  if (result?.then) throw new TypeError("Learning writes must be synchronous");
+  return result;
+}
+
+function flushPendingEvidence(userId) {
+  if (!pendingEvidence.size || (userId && !pendingEvidence.has(userId))) return;
+  clearTimeout(evidenceTimer);
+  const batch = [...pendingEvidence.values()];
+  pendingEvidence.clear();
+  try {
+    transaction(d => {
+      for (const job of batch) {
+        d.run("SAVEPOINT learner_evidence");
+        try {
+          job.result = performLearningWrite(job.work);
+        } catch (error) {
+          d.run("ROLLBACK TO learner_evidence");
+          job.error = error;
+        }
+        d.run("RELEASE learner_evidence");
+      }
+    });
+  } catch (error) {
+    for (const job of batch) job.reject(error);
+    return;
+  }
+  for (const job of batch) {
+    if (job.error) job.reject(job.error);
+    else job.resolve(job.result);
+  }
+}
+
+function commitLearningWrite(userId, work, { immediate = false } = {}) {
+  responseSaves.getStore()?.reads?.clear();
+  flushPendingEvidence(userId);
+  if (!getDbSync().native || immediate) {
+    const result = transaction(() => performLearningWrite(work));
+    return flush().then(() => result);
+  }
+  return new Promise((resolve, reject) => {
+    pendingEvidence.set(userId, { work, resolve, reject });
+    if (pendingEvidence.size === 1) evidenceTimer = setTimeout(flushPendingEvidence, 8);
+    if (pendingEvidence.size >= 100) flushPendingEvidence();
+  });
+}
+
+function saveLearningEvents(events, options) {
+  const userId = events[0]?.user_id;
+  if (!userId || events.some(event => event.user_id !== userId)) {
+    throw new Error("Learning events must belong to one participant");
+  }
+  return commitLearningWrite(userId, () => events.forEach(insertEvent), options);
+}
 
 function insertEvent(record) {
   const generation = Number(record.learning_generation || currentLearningGeneration(record.user_id, record.created_at));
@@ -7958,6 +8029,9 @@ module.exports = {
   getDbSync,
   saveNow,
   flush,
+  saveLearningEvents,
+  commitLearningWrite,
+  flushPendingEvidence,
   deferResponseSaves,
   withRequestReads,
   memoizeRequestRead,

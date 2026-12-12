@@ -10,7 +10,12 @@ for(const version of mathInstruments.versions){
  const selected=context.mathIndexesForVersion(version).assessmentIndex;
  for(const id of selected.keys())assert(context.assessmentIndex.has(id),'缺少已注册历史题：'+id);
  const begin=source.indexOf('function assignedAssessmentEntry('),finish=source.indexOf('function proactiveAssessmentQuestionCount(',begin);
- const selectContext={mathVersionFor:()=>version,threeArmStudy:{get:()=>({assessmentOrder:'XY'})}};vm.createContext(selectContext);vm.runInContext(source.slice(begin,finish),selectContext);
+ const selectContext={
+  db:require('../db'),
+  mathIndexesForUser:()=>({assessmentIndex:selected}),
+  threeArmStudy:{get:()=>({assessmentOrder:'XY'})}
+ };
+ vm.createContext(selectContext);vm.runInContext(source.slice(begin,finish),selectContext);
  for(const phase of ['pre','post','formative']){
   const allowed=index=>[...index.values()].filter(e=>e.chapterId==='V14-C1'&&e.phase===phase&&selectContext.assignedAssessmentEntry(e,'synthetic')).map(e=>e.question.id).sort();
   assert.deepEqual(allowed(context.assessmentIndex),allowed(selected),'跨版本题目不得进入当前轮次');

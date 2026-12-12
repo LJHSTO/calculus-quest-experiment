@@ -1360,6 +1360,9 @@ function authenticate(req, body = {}) {
   }
   const accountRoute=/\/api\/(auth\/|study\/enroll)/.test(req.url)||/\/api\/admin\//.test(req.url);
   const run=accountRoute?null:studyRunForRequest(req,participant);
+  // A later request from this learner must see previous clicks, submissions
+  // and decisions even if its HTTP connection overtakes the earlier receipt.
+  db.flushPendingEvidence(run?.id || participant.id);
   if(run?.status==='withdrawn'){
     const pathname=new URL(req.url||'/', 'http://localhost').pathname;
     const terminalState=req.method==='GET'&&pathname.endsWith('/api/study/state');
@@ -5161,242 +5164,241 @@ async function handleManagedProactiveIntervention({
     policyDecision={...policyDecision,displayAllowed:false,deliveryDecision:"stay_silent",reasonCodes:[...policyDecision.reasonCodes,"pilot_probe_pending"]};
     renderedDecision=proactiveSilentAssistantDecision(policyDecision);
   }
-  if (policyDecision.displayAllowed) {
-    interventionBudget = consumeAssistantInterventionBudget(auth.participant.id, now);
-    if (!interventionBudget.ok) {
+  // Budget, invitation, dispatch, decision and event must succeed together.
+  // Only register an in-memory reply target after SQLite confirms the commit.
+  const reply = await db.commitLearningWrite(auth.participant.id, () => {
+    if (policyDecision.displayAllowed) {
+      interventionBudget = consumeAssistantInterventionBudget(auth.participant.id, now);
+      if (!interventionBudget.ok) {
+        policyDecision = {
+          ...policyDecision,
+          deliveryDecision: "stay_silent",
+          displayAllowed: false,
+          reasonCodes: Array.from(new Set([
+            ...(policyDecision.reasonCodes || []),
+            "intervention_budget_exhausted"
+          ]))
+        };
+        renderedDecision = proactiveSilentAssistantDecision(policyDecision);
+      }
+    }
+
+    const optionalOpportunity=['exploration_reflection','mastery_enrichment'].includes(signal.kind);
+    let needInquiry=null;
+    if(policyDecision.displayAllowed && renderedDecision.intervene && !policyDecision.stateTransition
+        && !resolved.isQuiz && signal.kind!=="student_requested_alternative"
+        && researchControlStore.canUseSupport(auth.participant.id)) {
+      const recentCheck=agentRuntime.state(auth.participant.id,generation).memory.find(r=>r.scope===policyScopeKey);
+      const latestAnswerAt=Math.max(0,...(evidence.evidenceRefs||[]).filter(r=>["quiz_result","common_independent_probe"].includes(r.sourceType)||r.serverRechecked===true).map(r=>Date.parse(r.capturedAt)||0));
+      const inquiryContext={...evidence,independentAttemptSuccess:evidence.independentAttemptSuccess===true||Boolean(recentCheck?.payload.outcome.success===true&&Date.parse(recentCheck.created_at)>latestAnswerAt)};
+      if (agentProfile.supportInquiryEnabled === true) {
+        needInquiry=supportCycles.invite(auth.participant.id,policyScopeKey,generation,{
+          sceneType:sceneType||resolved.sceneType||'slide',evidence:inquiryContext,signal,decisionId,profile:agentProfile,profileRevision:engineeringControl?.revision||0});
+        if(needInquiry){
+          if(needInquiry.inquiry?.basis==='verified_slide_dwell')policyDecision={...policyDecision,reasonCodes:[...policyDecision.reasonCodes,'verified_slide_dwell']};
+          evidence.needInquiry={id:needInquiry.id,stage:"awaiting_student_confirmation",cue:needInquiry.inquiry};
+          policyDecision={...policyDecision,displayAllowed:false,deliveryDecision:"stay_silent",
+            reasonCodes:[...policyDecision.reasonCodes,"need_confirmation_offered"]};
+          renderedDecision=proactiveSilentAssistantDecision(policyDecision);
+        } else {
+          // A pending/declined/cooling inquiry must never fall through to an
+          // unsolicited legacy knowledge hint when the learner chose ask first.
+          policyDecision={...policyDecision,displayAllowed:false,deliveryDecision:"stay_silent",
+            reasonCodes:[...policyDecision.reasonCodes,"need_confirmation_unavailable"]};
+          renderedDecision=proactiveSilentAssistantDecision(policyDecision);
+        }
+      }
+    }
+    if(evidence.delayedTask?.status==="ready") {
+      const delivered=Boolean(needInquiry)||(policyDecision.displayAllowed && renderedDecision.intervene);
+      evidence.delayedTask.status=delivered?"delivered":"cancelled";
+    }
+    if(policyDecision.displayAllowed && renderedDecision.intervene) {
+      const adapter=verificationAdapter(resolved.unit.chapterId,auth.participant.id);
+      const sceneGuide=!resolved.isQuiz&&!optionalOpportunity&&policyDecision.action!=='switch_representation'&&require('./lib/courseware/scene-support-guidance')(policyScopeKey,sceneType);
+      const observedOpportunity=evidence.classroomOpportunity;
+      const stage=!resolved.isQuiz&&signal.kind!=='mastery_enrichment'&&policyDecision.action!=='switch_representation'
+        &&(observedOpportunity?.latestCorrect===false&&stageGuidance.fromOpportunity(policyScopeKey,sceneType,observedOpportunity)||assistantInteractiveStage(auth.participant.id,resolved));
+      const move=stage?.isUnfinishedInteractiveTask&&stageGuidance.guidance(stage,{level:policyDecision.supportLevel});
+      const readingPage=!resolved.isQuiz&&sceneType==='slide'&&currentLecturePage(auth.participant.id,policyScopeKey,generation);
+      const reading=readingPage&&supportGoals.readingSupport(policyScopeKey,readingPage,policyDecision.supportLevel);
+      if(reading){
+        const text=reading.message+' '+reading.nextStep;
+        renderedDecision={...renderedDecision,title:'一起看看这页讲义',body:text,assistantPrompt:text,lecturePage:readingPage,
+          contentVersion:lectureSupport.version,replyOptions:[],invitation:'要一起看一下这页的图或文字吗？'};
+      }else if(move){
+        const text=stageGuidance.text(move);
+        renderedDecision={...renderedDecision,body:text,assistantPrompt:text,invitation:stage.invitation,replyOptions:[],contentVersion:stageGuidance.version};
+      }else if(sceneGuide&&policyDecision.supportLevel!=='L5'){
+        const text=policyDecision.supportLevel==='L3'?sceneGuide.steps.join(' '):sceneGuide.focus;
+        renderedDecision={...renderedDecision,body:text,assistantPrompt:text,contentVersion:'scene-support-guidance-r30'};
+      }
+      if(resolved.isQuiz&&resolved.quizSubmitted){
+        const questionContext=learningAssistant.quizQuestionContext(resolved,renderedDecision.questionId);
+        const scaffold=learningAssistant.authoredScaffolds(resolved).forQuestion(questionContext?.questionId,policyDecision.supportLevel);
+        if(scaffold){
+          renderedDecision={...renderedDecision,body:scaffold.text,assistantPrompt:scaffold.text,
+            questionContext,questionId:questionContext.questionId,contentVersion:scaffold.version};
+          if(!renderedDecision.replyOptions?.length&&agentProfile.supportFollowups>0)
+            renderedDecision.replyOptions=['题目里哪个条件最重要？','我该怎样核对刚才的判断？'];
+        }
+      }
+      if(renderedDecision.action!=='switch_representation'&&!String(renderedDecision.assistantPrompt||'').trim()){
+        renderedDecision.assistantPrompt=renderedDecision.body?.trim()||renderedDecision.title?.trim()||'一起看看这一步。哪个条件让你拿不准？';
+      }
+      const check=adapter?.nextVerificationCheck?.(policyScopeKey,policyDecision.supportLevel,
+        parseStoredJson(policyState.lifecycle_json||"{}",{}).lastVerificationCheckId,supportCycles.issuedChecks(auth.participant.id,policyScopeKey,db.currentLearningGeneration(auth.participant.id)),renderedDecision.questionId||'');
+      if(check) {
+        const functions={L1:"self_explanation",L2:"concept_hint",L3:"subgoal_prompt",L4:"next_step_scaffold",L5:"worked_example_step"};
+        const contract=new proactivePolicy.SupportAction({depth:policyDecision.supportLevel,
+          functionType:functions[policyDecision.supportLevel],targetKp:policyScopeKey,
+          contentText:renderedDecision.body || renderedDecision.title,
+          remainingStudentTask:"学生自行解释判断，再独立完成检查；不自动填写或提交答案。",
+          followupCheckId:check.id,contentVersion:renderedDecision.contentVersion || adapter.version || "template-v1"});
+        evidence.supportContract={...contract.toJSON(),answerLeakAudit:"teacher_review_pending",checkBinding:"planned_not_yet_issued"};
+      }
+      const followupConfirmationRequired=signal.kind==='independent_attempt_outcome'
+        &&policyDecision.lifecycleOutcome==='continued_friction';
+      const authorityLevel=protectiveRecovery?'A2':followupConfirmationRequired?'A1':agentProfile.authorityLevel;
+      const receipt=authorityLevel==="A4"
+        ? agentRuntime.openHint(auth.participant.id,policyScopeKey,decisionId) : null;
+      if(resolved.isQuiz){
+        renderedDecision.questionContext=learningAssistant.quizQuestionContext(resolved,renderedDecision.questionId);
+        if(renderedDecision.questionContext)renderedDecision.questionId=renderedDecision.questionContext.questionId;
+      }
+      const attemptEvidence=evidence.classroomOpportunity||evidence.practiceOpportunity;
+      if(!resolved.isQuiz&&signal.kind==='task_difficulty'&&attemptEvidence?.latestAt&&['slip','concept'].includes(evidence.errorFocus)){
+        renderedDecision.predictionSignal={signalFamily:evidence.errorFocus,at:attemptEvidence.latestAt};
+      }else if(evidence.slideDwellTriggered||evidence.unproductiveStageDwell){
+        const signalFamily=evidence.slideDwellTriggered?(evidence.slideBacktrackFromFailure?'slideBacktrackFromFailure':'slide_dwell'):'unproductive_stage_dwell';
+        renderedDecision.predictionSignal={signalFamily,at:now.getTime()};
+      }
+      Object.assign(renderedDecision,{errorFocus:evidence.errorFocus,stageId:evidence.stageId,distinctFailures:evidence.distinctFailures,
+        supportFollowups:agentProfile.supportFollowups,followupPolicy:agentProfile.followupPolicy});
+      if(agentProfile.supportFollowups===0||agentProfile.followupPolicy==='on_request')renderedDecision.replyOptions=[];
+      renderedDecision.presentationFormat=agentProfile.presentationFormat;
+      renderedDecision.followupConfirmationRequired=followupConfirmationRequired;
+      renderedDecision.authority={level:authorityLevel,autoExpanded:Boolean(receipt),
+        receiptId:receipt?.id||"",permissionId:receipt?.permission_id||"",reversibleAction:"expand_hint_only"};
+      evidence.authority=renderedDecision.authority;
+      if(protectiveRecovery)renderedDecision.coreStallAssist=true;
+      if(!resolved.isQuiz&&policyDecision.action!=='switch_representation') {
+        renderedDecision.activity=move||reading?null:require('./lib/support-activity').create({scope:policyScopeKey,sceneType,plan:{primaryGoal:'cognitive',knowledgeScaffoldLevel:policyDecision.supportLevel}});
+        renderedDecision.assistanceActions=!protectiveRecovery&&['A2','A3','A4'].includes(authorityLevel)?require('./lib/agent-assistance-actions').list(policyScopeKey):[];
+        renderedDecision.toolActions=[];
+      }
+      renderedDecision.supportSpec=require('./lib/support-spec').create({id:decisionId,run:threeArmStudy.get(auth.participant.id),scope:policyScopeKey,sceneType,
+        profileRevision:engineeringControl?.revision,profile:agentProfile,content:renderedDecision,supportLevel:policyDecision.supportLevel,
+        expiresAt:policyDecision.expiresAt,source:'template',contentVersion:renderedDecision.contentVersion || adapter?.version});
+      evidence.supportSpec=renderedDecision.supportSpec;
+    }
+
+    if (
+      policyDecision.stateTransition
+      && proactivePolicy.lifecycle.isLifecycleAction(policyDecision.action)
+      && !policyDecision.displayAllowed
+    ) {
+      const deliveryReason = [
+        "intervention_budget_exhausted",
+        "open_intervention_exists",
+        "renderer_action_mismatch",
+        "shadow_mode_suppressed",
+        "control_condition_suppressed",
+        "experiment_arm_display_suppressed",
+        "arm_support_ceiling",
+        "arm_representation_switch_disabled"
+      ].find((code) => policyDecision.reasonCodes.includes(code))
+        || "delivery_suppressed";
+      const closedTransition = proactivePolicy.lifecycle.closeUndeliveredAction({
+        transition: policyDecision.stateTransition,
+        deliveryReason
+      });
       policyDecision = {
         ...policyDecision,
-        deliveryDecision: "stay_silent",
-        displayAllowed: false,
+        lifecycleOutcome: "support_escalation_not_delivered",
+        stateTransition: closedTransition,
+        followupOutcome: closedTransition.followupOutcome,
         reasonCodes: Array.from(new Set([
           ...(policyDecision.reasonCodes || []),
-          "intervention_budget_exhausted"
+          "support_escalation_not_delivered"
         ]))
       };
-      renderedDecision = proactiveSilentAssistantDecision(policyDecision);
     }
-  }
 
-  const optionalOpportunity=['exploration_reflection','mastery_enrichment'].includes(signal.kind);
-  let needInquiry=null;
-  if(policyDecision.displayAllowed && renderedDecision.intervene && !policyDecision.stateTransition
-      && !resolved.isQuiz && signal.kind!=="student_requested_alternative"
-      && researchControlStore.canUseSupport(auth.participant.id)) {
-    const recentCheck=agentRuntime.state(auth.participant.id,generation).memory.find(r=>r.scope===policyScopeKey);
-    const latestAnswerAt=Math.max(0,...(evidence.evidenceRefs||[]).filter(r=>["quiz_result","common_independent_probe"].includes(r.sourceType)||r.serverRechecked===true).map(r=>Date.parse(r.capturedAt)||0));
-    const inquiryContext={...evidence,independentAttemptSuccess:evidence.independentAttemptSuccess===true||Boolean(recentCheck?.payload.outcome.success===true&&Date.parse(recentCheck.created_at)>latestAnswerAt)};
-    if (agentProfile.supportInquiryEnabled === true) {
-      needInquiry=supportCycles.invite(auth.participant.id,policyScopeKey,generation,{
-        sceneType:sceneType||resolved.sceneType||'slide',evidence:inquiryContext,signal,decisionId,profile:agentProfile,profileRevision:engineeringControl?.revision||0});
-      if(needInquiry){
-        if(needInquiry.inquiry?.basis==='verified_slide_dwell')policyDecision={...policyDecision,reasonCodes:[...policyDecision.reasonCodes,'verified_slide_dwell']};
-        evidence.needInquiry={id:needInquiry.id,stage:"awaiting_student_confirmation",cue:needInquiry.inquiry};
-        policyDecision={...policyDecision,displayAllowed:false,deliveryDecision:"stay_silent",
-          reasonCodes:[...policyDecision.reasonCodes,"need_confirmation_offered"]};
-        renderedDecision=proactiveSilentAssistantDecision(policyDecision);
-      } else {
-        // A pending/declined/cooling inquiry must never fall through to an
-        // unsolicited legacy knowledge hint when the learner chose ask first.
-        policyDecision={...policyDecision,displayAllowed:false,deliveryDecision:"stay_silent",
-          reasonCodes:[...policyDecision.reasonCodes,"need_confirmation_unavailable"]};
-        renderedDecision=proactiveSilentAssistantDecision(policyDecision);
-      }
-    }
-  }
-  if(evidence.delayedTask?.status==="ready") {
-    const delivered=Boolean(needInquiry)||(policyDecision.displayAllowed && renderedDecision.intervene);
-    evidence.delayedTask.status=delivered?"delivered":"cancelled";
-  }
-  if(policyDecision.displayAllowed && renderedDecision.intervene) {
-    const adapter=verificationAdapter(resolved.unit.chapterId,auth.participant.id);
-    const sceneGuide=!resolved.isQuiz&&!optionalOpportunity&&policyDecision.action!=='switch_representation'&&require('./lib/courseware/scene-support-guidance')(policyScopeKey,sceneType);
-    const observedOpportunity=evidence.classroomOpportunity;
-    const stage=!resolved.isQuiz&&signal.kind!=='mastery_enrichment'&&policyDecision.action!=='switch_representation'
-      &&(observedOpportunity?.latestCorrect===false&&stageGuidance.fromOpportunity(policyScopeKey,sceneType,observedOpportunity)||assistantInteractiveStage(auth.participant.id,resolved));
-    const move=stage?.isUnfinishedInteractiveTask&&stageGuidance.guidance(stage,{level:policyDecision.supportLevel});
-    const readingPage=!resolved.isQuiz&&sceneType==='slide'&&currentLecturePage(auth.participant.id,policyScopeKey,generation);
-    const reading=readingPage&&supportGoals.readingSupport(policyScopeKey,readingPage,policyDecision.supportLevel);
-    if(reading){
-      const text=reading.message+' '+reading.nextStep;
-      renderedDecision={...renderedDecision,title:'一起看看这页讲义',body:text,assistantPrompt:text,lecturePage:readingPage,
-        contentVersion:lectureSupport.version,replyOptions:[],invitation:'要一起看一下这页的图或文字吗？'};
-    }else if(move){
-      const text=stageGuidance.text(move);
-      renderedDecision={...renderedDecision,body:text,assistantPrompt:text,invitation:stage.invitation,replyOptions:[],contentVersion:stageGuidance.version};
-    }else if(sceneGuide&&policyDecision.supportLevel!=='L5'){
-      const text=policyDecision.supportLevel==='L3'?sceneGuide.steps.join(' '):sceneGuide.focus;
-      renderedDecision={...renderedDecision,body:text,assistantPrompt:text,contentVersion:'scene-support-guidance-r30'};
-    }
-    if(resolved.isQuiz&&resolved.quizSubmitted){
-      const questionContext=learningAssistant.quizQuestionContext(resolved,renderedDecision.questionId);
-      const scaffold=learningAssistant.authoredScaffolds(resolved).forQuestion(questionContext?.questionId,policyDecision.supportLevel);
-      if(scaffold){
-        renderedDecision={...renderedDecision,body:scaffold.text,assistantPrompt:scaffold.text,
-          questionContext,questionId:questionContext.questionId,contentVersion:scaffold.version};
-        if(!renderedDecision.replyOptions?.length&&agentProfile.supportFollowups>0)
-          renderedDecision.replyOptions=['题目里哪个条件最重要？','我该怎样核对刚才的判断？'];
-      }
-    }
-    if(renderedDecision.action!=='switch_representation'&&!String(renderedDecision.assistantPrompt||'').trim()){
-      renderedDecision.assistantPrompt=renderedDecision.body?.trim()||renderedDecision.title?.trim()||'一起看看这一步。哪个条件让你拿不准？';
-    }
-    const check=adapter?.nextVerificationCheck?.(policyScopeKey,policyDecision.supportLevel,
-      parseStoredJson(policyState.lifecycle_json||"{}",{}).lastVerificationCheckId,supportCycles.issuedChecks(auth.participant.id,policyScopeKey,db.currentLearningGeneration(auth.participant.id)),renderedDecision.questionId||'');
-    if(check) {
-      const functions={L1:"self_explanation",L2:"concept_hint",L3:"subgoal_prompt",L4:"next_step_scaffold",L5:"worked_example_step"};
-      const contract=new proactivePolicy.SupportAction({depth:policyDecision.supportLevel,
-        functionType:functions[policyDecision.supportLevel],targetKp:policyScopeKey,
-        contentText:renderedDecision.body || renderedDecision.title,
-        remainingStudentTask:"学生自行解释判断，再独立完成检查；不自动填写或提交答案。",
-        followupCheckId:check.id,contentVersion:renderedDecision.contentVersion || adapter.version || "template-v1"});
-      evidence.supportContract={...contract.toJSON(),answerLeakAudit:"teacher_review_pending",checkBinding:"planned_not_yet_issued"};
-    }
-    const followupConfirmationRequired=signal.kind==='independent_attempt_outcome'
-      &&policyDecision.lifecycleOutcome==='continued_friction';
-    const authorityLevel=protectiveRecovery?'A2':followupConfirmationRequired?'A1':agentProfile.authorityLevel;
-    const receipt=authorityLevel==="A4"
-      ? agentRuntime.openHint(auth.participant.id,policyScopeKey,decisionId) : null;
-    if(resolved.isQuiz){
-      renderedDecision.questionContext=learningAssistant.quizQuestionContext(resolved,renderedDecision.questionId);
-      if(renderedDecision.questionContext)renderedDecision.questionId=renderedDecision.questionContext.questionId;
-    }
-    const attemptEvidence=evidence.classroomOpportunity||evidence.practiceOpportunity;
-    if(!resolved.isQuiz&&signal.kind==='task_difficulty'&&attemptEvidence?.latestAt&&['slip','concept'].includes(evidence.errorFocus)){
-      renderedDecision.predictionSignal={signalFamily:evidence.errorFocus,at:attemptEvidence.latestAt};
-    }else if(evidence.slideDwellTriggered||evidence.unproductiveStageDwell){
-      const signalFamily=evidence.slideDwellTriggered?(evidence.slideBacktrackFromFailure?'slideBacktrackFromFailure':'slide_dwell'):'unproductive_stage_dwell';
-      renderedDecision.predictionSignal={signalFamily,at:now.getTime()};
-    }
-    Object.assign(renderedDecision,{errorFocus:evidence.errorFocus,stageId:evidence.stageId,distinctFailures:evidence.distinctFailures,
-      supportFollowups:agentProfile.supportFollowups,followupPolicy:agentProfile.followupPolicy});
-    if(agentProfile.supportFollowups===0||agentProfile.followupPolicy==='on_request')renderedDecision.replyOptions=[];
-    renderedDecision.presentationFormat=agentProfile.presentationFormat;
-    renderedDecision.followupConfirmationRequired=followupConfirmationRequired;
-    renderedDecision.authority={level:authorityLevel,autoExpanded:Boolean(receipt),
-      receiptId:receipt?.id||"",permissionId:receipt?.permission_id||"",reversibleAction:"expand_hint_only"};
-    evidence.authority=renderedDecision.authority;
-    if(protectiveRecovery)renderedDecision.coreStallAssist=true;
-    if(!resolved.isQuiz&&policyDecision.action!=='switch_representation') {
-      renderedDecision.activity=move||reading?null:require('./lib/support-activity').create({scope:policyScopeKey,sceneType,plan:{primaryGoal:'cognitive',knowledgeScaffoldLevel:policyDecision.supportLevel}});
-      renderedDecision.assistanceActions=!protectiveRecovery&&['A2','A3','A4'].includes(authorityLevel)?require('./lib/agent-assistance-actions').list(policyScopeKey):[];
-      renderedDecision.toolActions=[];
-    }
-    renderedDecision.supportSpec=require('./lib/support-spec').create({id:decisionId,run:threeArmStudy.get(auth.participant.id),scope:policyScopeKey,sceneType,
-      profileRevision:engineeringControl?.revision,profile:agentProfile,content:renderedDecision,supportLevel:policyDecision.supportLevel,
-      expiresAt:policyDecision.expiresAt,source:'template',contentVersion:renderedDecision.contentVersion || adapter?.version});
-    evidence.supportSpec=renderedDecision.supportSpec;
-  }
-
-  if (
-    policyDecision.stateTransition
-    && proactivePolicy.lifecycle.isLifecycleAction(policyDecision.action)
-    && !policyDecision.displayAllowed
-  ) {
-    const deliveryReason = [
-      "intervention_budget_exhausted",
-      "open_intervention_exists",
-      "renderer_action_mismatch",
-      "shadow_mode_suppressed",
-      "control_condition_suppressed",
-      "experiment_arm_display_suppressed",
-      "arm_support_ceiling",
-      "arm_representation_switch_disabled"
-    ].find((code) => policyDecision.reasonCodes.includes(code))
-      || "delivery_suppressed";
-    const closedTransition = proactivePolicy.lifecycle.closeUndeliveredAction({
-      transition: policyDecision.stateTransition,
-      deliveryReason
-    });
-    policyDecision = {
-      ...policyDecision,
-      lifecycleOutcome: "support_escalation_not_delivered",
-      stateTransition: closedTransition,
-      followupOutcome: closedTransition.followupOutcome,
-      reasonCodes: Array.from(new Set([
-        ...(policyDecision.reasonCodes || []),
-        "support_escalation_not_delivered"
-      ]))
-    };
-  }
-
-  const priorLifecycle = proactivePolicy.lifecycle.normalize(
-    parseStoredJson(policyState.lifecycle_json || "{}", {})
-  );
-  if (policyDecision.followupOutcome && priorLifecycle.activeInterventionId) {
-    db.updateProactiveInterventionFollowup({
-      userId: auth.participant.id,
-      interventionId: priorLifecycle.activeInterventionId,
-      followupOutcome: {
-        independentAttempt: {
-          ...policyDecision.followupOutcome,
-          unitId: resolved.unit.id,
-          recordedAt: policyDecision.createdAt
-        }
-      },
-      updatedAt: policyDecision.createdAt
-    });
-  }
-  if (policyDecision.followupOutcome && (evidence.independentAttemptVerified===true || evidence.independentAttemptDeclined===true)
-      && evidence.verificationCheckId) {
-    agentRuntime.remember({user:auth.participant.id,scope:policyScopeKey,generation,
-      sourceId:`${generation}:${priorLifecycle.activeInterventionId}:${evidence.verificationCheckId}`,
-      outcome:{...policyDecision.followupOutcome,...responseExtras.checkResult,checkId:evidence.verificationCheckId,
-        success:evidence.independentAttemptDeclined===true?null:evidence.independentAttemptSuccess===true},reviewHours:agentProfile.reviewAfterHours});
-  }
-  if (policyDecision.stateTransition) {
-    const transition = policyDecision.stateTransition;
-    let cooldownUntil=Number(transition.cooldownMs)>0?new Date(Date.parse(policyDecision.createdAt)+transition.cooldownMs).toISOString():policyState.cooldown_until||'';
-    const nextLifecycle={...transition.lifecycle,lastOutcomeAt:policyDecision.createdAt};
-    if(engineeringControl && (responseExtras.checkResult || evidence.independentAttemptVerified) && ['exited','closed','maximum_support_reached'].includes(nextLifecycle.phase)){
-      const timing=require('./lib/proactive-policy/intervention-resolution').responseTiming('independent_check_finished',0,agentProfile.cooldownSeconds);
-      cooldownUntil=new Date(Date.parse(policyDecision.createdAt)+timing.cooldownMs).toISOString();
-      nextLifecycle.lastTimedResponse={resolution:'independent_check_finished',at:policyDecision.createdAt,until:cooldownUntil,
-        stageId:priorLifecycle.lastTimedResponse?.stageId||evidence.stageId,sceneType};
-    }
-    policyState = db.upsertProactivePolicyState(proactivePolicyStateRecord(
-      policyState,
-      {
+    const priorLifecycle = proactivePolicy.lifecycle.normalize(
+      parseStoredJson(policyState.lifecycle_json || "{}", {})
+    );
+    if (policyDecision.followupOutcome && priorLifecycle.activeInterventionId) {
+      db.updateProactiveInterventionFollowup({
         userId: auth.participant.id,
-        scopeKey: policyScopeKey,
-        updatedAt: policyDecision.createdAt,
-        lastReasonCode: policyDecision.lifecycleOutcome
-          || "lifecycle_state_updated",
-        currentLevel: transition.currentLevel || policyState.current_level || "L0",
-        fadeLevel: Number(
-          transition.fadeLevel ?? policyState.fade_level ?? 0
-        ),
-        cooldownUntil,lifecycle:nextLifecycle
+        interventionId: priorLifecycle.activeInterventionId,
+        followupOutcome: {
+          independentAttempt: {
+            ...policyDecision.followupOutcome,
+            unitId: resolved.unit.id,
+            recordedAt: policyDecision.createdAt
+          }
+        },
+        updatedAt: policyDecision.createdAt
+      });
+    }
+    if (policyDecision.followupOutcome && (evidence.independentAttemptVerified===true || evidence.independentAttemptDeclined===true)
+        && evidence.verificationCheckId) {
+      agentRuntime.remember({user:auth.participant.id,scope:policyScopeKey,generation,
+        sourceId:`${generation}:${priorLifecycle.activeInterventionId}:${evidence.verificationCheckId}`,
+        outcome:{...policyDecision.followupOutcome,...responseExtras.checkResult,checkId:evidence.verificationCheckId,
+          success:evidence.independentAttemptDeclined===true?null:evidence.independentAttemptSuccess===true},reviewHours:agentProfile.reviewAfterHours});
+    }
+    if (policyDecision.stateTransition) {
+      const transition = policyDecision.stateTransition;
+      let cooldownUntil=Number(transition.cooldownMs)>0?new Date(Date.parse(policyDecision.createdAt)+transition.cooldownMs).toISOString():policyState.cooldown_until||'';
+      const nextLifecycle={...transition.lifecycle,lastOutcomeAt:policyDecision.createdAt};
+      if(engineeringControl && (responseExtras.checkResult || evidence.independentAttemptVerified) && ['exited','closed','maximum_support_reached'].includes(nextLifecycle.phase)){
+        const timing=require('./lib/proactive-policy/intervention-resolution').responseTiming('independent_check_finished',0,agentProfile.cooldownSeconds);
+        cooldownUntil=new Date(Date.parse(policyDecision.createdAt)+timing.cooldownMs).toISOString();
+        nextLifecycle.lastTimedResponse={resolution:'independent_check_finished',at:policyDecision.createdAt,until:cooldownUntil,
+          stageId:priorLifecycle.lastTimedResponse?.stageId||evidence.stageId,sceneType};
       }
-    ));
-  }
-  const policyStateAfter = proactivePolicyStateSnapshot(policyState);
+      policyState = db.upsertProactivePolicyState(proactivePolicyStateRecord(
+        policyState,
+        {
+          userId: auth.participant.id,
+          scopeKey: policyScopeKey,
+          updatedAt: policyDecision.createdAt,
+          lastReasonCode: policyDecision.lifecycleOutcome
+            || "lifecycle_state_updated",
+          currentLevel: transition.currentLevel || policyState.current_level || "L0",
+          fadeLevel: Number(
+            transition.fadeLevel ?? policyState.fade_level ?? 0
+          ),
+          cooldownUntil,lifecycle:nextLifecycle
+        }
+      ));
+    }
+    const policyStateAfter = proactivePolicyStateSnapshot(policyState);
 
-  // 把本次决策点的实验条件写进 evidence。`proactive_decisions` 是固定列表，
-// 新增列要走 schema 迁移；而 `evidence` 会整体写入 `evidence_snapshot_json`，
-// 所以放这里既落库又不用动表结构——分析脚本靠这些字段还原条件。
-  evidence.proactivityCondition = knowledgePointAssignment.condition;
-  evidence.proactivityPolicy = proactivity.proactivityPolicyForCondition(
-    knowledgePointAssignment.condition
-  );
-  evidence.proactivityLevel = policyDecision.proactivityLevel;
-  evidence.proactivityAssignmentDigest = knowledgePointAssignment.assignmentDigest;
-  evidence.knowledgePointIndex = knowledgePointIndex;
-  evidence.decisionSequence = decisionSequence;
-  // 分配到的时机格 —— 只作协变量/依从性分析用。这一维没有被真正实施（见上文注释），
-  // 所以字段名带 Assigned 后缀，避免后来的人把它误读成"学生实际经受的时机操纵"。
-  evidence.triggerTimingAssigned = decisionCondition.triggerTiming;
+    // Keep experimental conditions with the evidence used by the analysis export.
+    evidence.proactivityCondition = knowledgePointAssignment.condition;
+    evidence.proactivityPolicy = proactivity.proactivityPolicyForCondition(
+      knowledgePointAssignment.condition
+    );
+    evidence.proactivityLevel = policyDecision.proactivityLevel;
+    evidence.proactivityAssignmentDigest = knowledgePointAssignment.assignmentDigest;
+    evidence.knowledgePointIndex = knowledgePointIndex;
+    evidence.decisionSequence = decisionSequence;
+    // 分配到的时机格 —— 只作协变量/依从性分析用。这一维没有被真正实施（见上文注释），
+    // 所以字段名带 Assigned 后缀，避免后来的人把它误读成"学生实际经受的时机操纵"。
+    evidence.triggerTimingAssigned = decisionCondition.triggerTiming;
 
-  // Persist after annotating: the analysis export must receive the same source,
-  // condition and two-snapshot audit that the live projection receives.
-  db.insertProactiveDecision(proactiveDecisionRecord({
-    decisionId, userId: auth.participant.id, assignment, policyDecision, evidence,
-    budget: interventionBudget, policyStateBefore, policyStateAfter
-  }));
+    // Persist after annotating: the analysis export must receive the same source,
+    // condition and two-snapshot audit that the live projection receives.
+    const decisionRecord = proactiveDecisionRecord({
+      decisionId, userId: auth.participant.id, assignment, policyDecision, evidence,
+      budget: interventionBudget, policyStateBefore, policyStateAfter
+    });
 
-  let interventionId = "";
-  if (policyDecision.displayAllowed && renderedDecision.intervene) {
-    interventionId = crypto.randomUUID();
-    db.insertProactiveIntervention({
+    const interventionId = policyDecision.displayAllowed && renderedDecision.intervene ? crypto.randomUUID() : "";
+    const intervention = interventionId ? {
       id: interventionId,
       decision_id: decisionId,
       user_id: auth.participant.id,
@@ -5404,95 +5406,95 @@ async function handleManagedProactiveIntervention({
       presentation: renderedDecision,
       created_at: policyDecision.createdAt,
       updated_at: policyDecision.createdAt
-    });
-    issueAssistantIntervention(
-      auth.participant.id,
-      resolved,
-      renderedDecision,
-      now.getTime(),
-      { id: interventionId, decisionId }
-    );
-  }
-  if(delayed?.status==="ready" && evidence.delayedTask?.id===delayed.id) {
-    agentRuntime.settle(delayed.id,auth.participant.id,interventionId||needInquiry?"delivered":"cancelled",
-      needInquiry?"need_confirmation_offered":interventionId?"fresh_policy_approved":"delivery_guard");
-  }
-
-  db.insertEvent({
-    id: `${decisionId}:event`,
-    user_id: auth.participant.id,
-    type: "interaction",
-    payload: {
-      schemaVersion: 1,
-      eventType: policyDecision.decision === "intervene"
-        ? "proactive_decision_intervene"
-        : "proactive_decision_silent",
-      source: "proactive_policy",
-      chapterId: resolved.unit.chapterId,
-      unitId: resolved.unit.id,
-      sceneType,
-      research: {
-        experimentId: proactiveStudyConfig.experimentId,
-        condition: policyDecision.condition || "unassigned",
-        cohort: assignment?.cohort || proactiveStudyConfig.cohort || "",
-        ...(threeArmStudy.get(auth.participant.id)?{runId:auth.participant.id,kind:threeArmStudy.get(auth.participant.id).mode,protocolFingerprint:threeArmStudy.get(auth.participant.id).protocolFingerprint}: {})
+    } : null;
+    const decisionEvent = {
+      id: `${decisionId}:event`,
+      user_id: auth.participant.id,
+      learning_generation: decisionRecord.learning_generation,
+      type: "interaction",
+      payload: {
+        schemaVersion: 1,
+        eventType: policyDecision.decision === "intervene"
+          ? "proactive_decision_intervene"
+          : "proactive_decision_silent",
+        source: "proactive_policy",
+        chapterId: resolved.unit.chapterId,
+        unitId: resolved.unit.id,
+        sceneType,
+        research: {
+          experimentId: proactiveStudyConfig.experimentId,
+          condition: policyDecision.condition || "unassigned",
+          cohort: assignment?.cohort || proactiveStudyConfig.cohort || "",
+          ...(researchRun ? {runId:researchRun.id,kind:researchRun.mode,protocolFingerprint:researchRun.protocolFingerprint} : {})
+        },
+        data: {
+          decisionId,
+          interventionId,
+          policyMode: proactiveStudyConfig.mode,
+          policyVersion: proactiveStudyConfig.policyVersion,
+          contractVersion: proactiveStudyConfig.contractVersion,
+          adapterVersion: proactiveStudyConfig.adapterVersion,
+          candidateKind: signal.kind,
+          interventionPurpose:policyDecision.interventionPurpose||null,
+          policyDecision: policyDecision.decision,
+          deliveryDecision: policyDecision.deliveryDecision,
+          action: policyDecision.action,
+          supportLevel: policyDecision.supportLevel,
+          reasonCodes: policyDecision.reasonCodes
+        },
+        timing: {
+          clientAt: policyDecision.createdAt,
+          durationMs: 0
+        }
       },
-      data: {
-        decisionId,
-        interventionId,
-        policyMode: proactiveStudyConfig.mode,
-        policyVersion: proactiveStudyConfig.policyVersion,
-        contractVersion: proactiveStudyConfig.contractVersion,
-        adapterVersion: proactiveStudyConfig.adapterVersion,
-        candidateKind: signal.kind,
-        interventionPurpose:policyDecision.interventionPurpose||null,
-        policyDecision: policyDecision.decision,
+      created_at: policyDecision.createdAt
+    };
+    db.insertProactiveDecision(decisionRecord);
+    if (intervention) db.insertProactiveIntervention(intervention);
+    db.insertEvent(decisionEvent);
+    if(delayed?.status==="ready" && evidence.delayedTask?.id===delayed.id) {
+      agentRuntime.settle(delayed.id,auth.participant.id,interventionId||needInquiry?"delivered":"cancelled",
+        needInquiry?"need_confirmation_offered":interventionId?"fresh_policy_approved":"delivery_guard");
+    }
+
+    return {
+      ok: true,
+      provider: "deterministic-policy",
+      fallback: false,
+      ...responseExtras,
+      decisionId,
+      interventionId,
+      decision: renderedDecision,
+      study: {
+        ...proactivePolicy.publicConfig(proactiveStudyConfig),
+        participation: publicProactiveParticipation(participation),
+        assignment: publicProactiveAssignment(assignment),
+        assignmentPending: participation?.status === "enrolled" && !assignment,
+        runtime: publicProactiveRuntime(experimentRuntime),
+        studentPreference,
         deliveryDecision: policyDecision.deliveryDecision,
-        action: policyDecision.action,
-        supportLevel: policyDecision.supportLevel,
-        reasonCodes: policyDecision.reasonCodes
+        supportCycles: publicSupportCycles(auth.participant.id,generation),
+        ...(evidence.openInterventionId?{directOffers:recoverDirectOffer(auth.participant.id,resolved.unit)}:{}),
+        observation: require("./lib/proactive-policy/design-space").observation({
+          decision: policyDecision, evidence, signal, scopeKey: policyScopeKey, decisionId
+        }),
+        policyState: publicProactivePolicyState(policyState, {
+          studentPreference
+        }),
+        pendingBoundaryEvaluation: proactivePendingQuietCandidate(
+          policyState,
+          now.getTime()
+        ).valid
       },
-      timing: {
-        clientAt: policyDecision.createdAt,
-        durationMs: 0
-      }
-    },
-    created_at: policyDecision.createdAt
+      interventionBudget,
+      quota: assistantQuotaInfo(auth.participant.id)
+    };
   });
-  await db.flush();
-
-  sendJson(res, 200, {
-    ok: true,
-    provider: "deterministic-policy",
-    fallback: false,
-    ...responseExtras,
-    decisionId,
-    interventionId,
-    decision: renderedDecision,
-    study: {
-      ...proactivePolicy.publicConfig(proactiveStudyConfig),
-      participation: publicProactiveParticipation(participation),
-      assignment: publicProactiveAssignment(assignment),
-      assignmentPending: participation?.status === "enrolled" && !assignment,
-      runtime: publicProactiveRuntime(experimentRuntime),
-      studentPreference,
-      deliveryDecision: policyDecision.deliveryDecision,
-      supportCycles: publicSupportCycles(auth.participant.id,generation),
-      ...(evidence.openInterventionId?{directOffers:recoverDirectOffer(auth.participant.id,resolved.unit)}:{}),
-      observation: require("./lib/proactive-policy/design-space").observation({
-        decision: policyDecision, evidence, signal, scopeKey: policyScopeKey, decisionId
-      }),
-      policyState: publicProactivePolicyState(policyState, {
-        studentPreference
-      }),
-      pendingBoundaryEvaluation: proactivePendingQuietCandidate(
-        policyState,
-        now.getTime()
-      ).valid
-    },
-    interventionBudget,
-    quota: assistantQuotaInfo(auth.participant.id)
-  });
+  if (reply.interventionId) {
+    issueAssistantIntervention(auth.participant.id, resolved, reply.decision, now.getTime(),
+      { id: reply.interventionId, decisionId });
+  }
+  sendJson(res, 200, reply);
 }
 
 async function handleApi(req, res, url, {teamResume=false}={}) {
@@ -6007,18 +6009,20 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         auth.study
       );
 
-      db.insertEvent({
+      const event = {
         id: eventId,
         user_id: auth.participant.id,
         type: eventType,
         payload: boundEvent.payload,
         learning_generation: boundEvent.learningGeneration,
         created_at: timestamp
-      });
-      if (proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && body.payload?.unitId) {
+      };
+      const lectureVisit = proactiveEventType({payload:boundEvent.payload}) === 'slide_page_view' && body.payload?.unitId;
+      const saved = db.saveLearningEvents([event], {immediate:Boolean(lectureVisit)});
+      if (lectureVisit) {
         refreshLectureHelp(auth.participant.id, body.payload.unitId, boundEvent.learningGeneration);
       }
-      await db.flush();
+      await saved;
 
       sendJson(res, 200, { ok: true, eventId });
       return;
@@ -6065,12 +6069,14 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           created_at: createdAt
         };
       });
-      if (pendingEvents.length) db.transaction(() => pendingEvents.forEach(db.insertEvent));
+      const saved = pendingEvents.length
+        ? db.saveLearningEvents(pendingEvents, {immediate:lectureVisits.size > 0})
+        : null;
       if (lectureVisits.size) {
         const generation = db.currentLearningGeneration(auth.participant.id);
         for (const scope of lectureVisits) refreshLectureHelp(auth.participant.id, scope, generation);
       }
-      await db.flush();
+      await saved;
 
       sendJson(res, 200, { ok: true, eventIds });
       return;
@@ -11612,6 +11618,7 @@ function shutdown(signal) {
   console.log(`${signal} received. Saving database before shutdown...`);
   systemAnnouncementApi.closeStreams();
   try {
+    db.flushPendingEvidence();
     db.saveNow();
   } catch (error) {
     console.error("Final database save failed:", error.message);

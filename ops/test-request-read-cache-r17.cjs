@@ -15,6 +15,16 @@ const assert=require('node:assert/strict'),db=require('../db');
  })));
  assert.deepEqual(results,[['A','A'],['B','B'],['C','C']]);
  assert.equal(await db.deferResponseSaves(()=>db.memoizeRequestRead('same-key',()=> 'fresh')),'fresh');
+ await db.withRequestReads(async()=>{
+  let revision=0;
+  const run=()=>db.memoizeRequestRead('mutable-run',()=>++revision,{synchronous:true});
+  assert.equal(run(),1);
+  assert.equal(run(),1);
+  await Promise.resolve();
+  assert.equal(run(),2,'a mutable run is re-read after yielding to another request');
+  db.saveNow();
+  assert.equal(run(),3,'a local edit invalidates the run immediately');
+ });
  db.withRequestReads(()=>{
   let n=0;assert.equal(db.memoizeRequestRead('synchronous',()=>++n),1);assert.equal(db.memoizeRequestRead('synchronous',()=>++n),1);
   db.saveNow();assert.equal(db.flushResponseSaves(),null,'read scopes preserve immediate persistence');

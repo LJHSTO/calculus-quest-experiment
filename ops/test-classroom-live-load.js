@@ -2,6 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const base=process.env.CLASSROOM_LOAD_URL,users=Number(process.env.CLASSROOM_LOAD_USERS||100);
 const ordinaryOnly=process.argv.includes('--ordinary-only');
+const exerciseDifficulty=process.argv.includes('--difficulty');
+if(exerciseDifficulty)assert.ok(ordinaryOnly&&!process.argv.includes('--browser'),'请在独立的普通请求压测中核验全班连续答错。');
 const registry=require('../lib/assessments/functions-limits-registry');
 const measures=require('../lib/assessments/three-arm-measures-registry').current();
 const trafficProfile=process.env.CLASSROOM_LOAD_PROFILE||'simultaneous';
@@ -30,6 +32,35 @@ async function readAnswer(response,at){
 }
 async function api(c,route,body){const at=performance.now();let r,json;try{r=await fetch(base+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Study-Arm':c?.arm||'A',...(c?.token?{Authorization:'Bearer '+c.token}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)});json=await r.json();}catch(e){http.push({worker:c?.worker,path:route,status:0,ms:performance.now()-at,error:e.name,cause:e.cause?.code});throw e;}http.push({worker:c?.worker,path:route,status:r.status,ms:performance.now()-at,...(!r.ok?{code:json.code,message:json.message}:{})});assert.equal(r.status,200,route+' '+r.status+' '+(json.code||json.message));return json;}
 async function cohort(tasks){const settled=await Promise.allSettled(tasks),failed=settled.find(r=>r.status==='rejected');if(failed)throw failed.reason;}
+async function checkDifficultyBurst() {
+  const unitId='GH-01-K01', chapterId='V14-C1', sceneType='game';
+  function wrongOutput(value) {
+    return {
+      eventId:crypto.randomUUID(), type:'interaction',
+      payload:{unitId,chapterId,sceneType,eventType:'courseware_challenge_result',data:{
+        core_scene_version:'openmaic-core-v2', resource_id:unitId+':game', knowledge_point_id:unitId,
+        scene_type:sceneType, independent:false, attempt_id:crypto.randomUUID(),
+        evidence_scope:'openmaic_game_attempt', feedback_version:'openmaic-games-20261102-v1',
+        parameters:{task:'outputs',round:0,values:[2,5,value]}
+      }}
+    };
+  }
+  await cohort(clients.map(c=>api(c,'/api/learning/events',{events:[wrongOutput(6),wrongOutput(8)]})));
+  const first=http.length;
+  const decisions=new Set();
+  await cohort(clients.map(async c=>{
+    const response=await api(c,'/api/learning/assistant/intervention',{
+      unitId,chapterId,sceneType,signal:{kind:'task_difficulty'}
+    });
+    const invited=response.study.supportCycles.some(cycle=>cycle.scope===unitId
+      && cycle.status==='awaiting_confirmation' && cycle.inquiry?.decisionId===response.decisionId);
+    assert.ok(invited || response.decision.intervene && response.interventionId,'两次不同的错误应产生本人的帮助机会');
+    assert.ok(response.decisionId);
+    decisions.add(response.decisionId);
+  }));
+  assert.equal(decisions.size,clients.length);
+  return {offered:decisions.size,latencyMs:distribution(http.slice(first).map(r=>r.ms))};
+}
 const started=new Date().toISOString();let monitor,ordinaryMonitor;const ordinaryPending=new Set();
 async function main(){try{
  const first=await api(null,'/api/health');
@@ -60,10 +91,12 @@ async function main(){try{
  console.log(users+' 人同时评估主动介入，均保持安静');
  if(process.argv.includes('--browser'))await require('./frontend-classroom-r16.cjs')({clients,base,dir});
  if(ordinaryOnly){
+  const difficulty=exerciseDifficulty?await checkDifficultyBurst():null;
   clearInterval(monitor);monitor=null;
   const latency=http.filter(r=>r.status===200).map(r=>r.ms).sort((a,b)=>a-b);
   const summary={users,scope:'普通请求与持久化并发，不含真实模型吞吐',ordinaryRequests:http.length,ordinaryFailures:http.filter(r=>r.status!==200).length,latencyMs:{p50:latency[Math.ceil(latency.length*.5)-1],p95:latency[Math.ceil(latency.length*.95)-1],max:latency.at(-1)},passed:http.every(r=>r.status===200),manifestSha256:process.env.CLASSROOM_LOAD_MANIFEST_SHA};
   summary.healthErrors=health.filter(h=>h.error||h.status!==200).length;summary.passed&&=summary.healthErrors===0;
+  if(difficulty)summary.difficulty=difficulty;
   fs.writeFileSync(path.join(dir,'班级并发摘要.json'),JSON.stringify(summary,null,2));console.log(JSON.stringify({dir,...summary}));if(!summary.passed)process.exitCode=1;return;
  }
  clients.sort((a,b)=>a.worker-b.worker);
