@@ -29,6 +29,20 @@ async function survey(page,count){
 async function quiz(page,id,questions,{wrong=0}={}){
   await page.waitForFunction(id=>getUnit()?.id===id,id);
   const cards=page.locator('.question-card[data-question]');await cards.first().waitFor();assert.equal(await cards.count(),questions.length);
+  if(id.endsWith('-formative')&&page.viewportSize().width>=1180){
+    const status=page.locator('#workspace-tools-toggle[data-companion-state="paused"]');
+    await status.waitFor();
+    const fits=await status.evaluate(control=>{
+      const label=control.querySelector('span');
+      const rect=label.getBoundingClientRect(),button=control.getBoundingClientRect();
+      return rect.left>=button.left-1&&rect.right<=button.right+1&&button.right<=innerWidth+1
+        &&control.scrollWidth<=control.clientWidth+1&&control.disabled&&label.innerText==='知点已暂停';
+    });
+    assert(fits,id+' 的知点暂停状态应在右上角完整显示');
+    if(process.env.ZHIDI_QA_OUTPUT&&id==='GH-01-K02-formative'){
+      await page.screenshot({path:path.join(process.env.ZHIDI_QA_OUTPUT,`quiz-${await page.evaluate(()=>ThreeArmStudyUI.run.arm)}.png`)});
+    }
+  }
   for(const [index,q] of questions.entries()){
     const card=page.locator(`.question-card[data-question="${q.id}"]`);
     if(q.type==='short_answer')await card.locator('[data-short-unknown]').check();
@@ -63,17 +77,25 @@ async function guidance(page,arm){
   else {
     if(arm==='C'){
       await setup.locator('input[name=D1][value=cautious]').check();
-      await setup.getByText('为什么选这一项？（选填）').click();
+      const reason=setup.locator('[name=preference-reason]');
+      assert.equal(await button(setup,'下一项').isEnabled(),false);
+      await reason.selectOption('other');
+      assert.equal(await button(setup,'下一项').isEnabled(),false);
       await setup.locator('[name=preference-note]').fill('我想在看过自己的作答以后再求助。');
+      await button(setup,'提醒间隔').click();await reason.selectOption('thinking_rhythm');
       await button(setup,'讲解方式').click();
-      await setup.locator('input[value=guided]').check();
+      await setup.locator('input[value=guided]').check();await reason.selectOption('find_reason');
       await button(setup,'显示位置').click();
-      await setup.locator('input[value=sidebar]').check();
+      await setup.locator('input[value=sidebar]').check();await reason.selectOption('continue_dialogue');
       await button(setup,'提醒方式').click();
       assert.match(await setup.locator('label:has(input[value=cue])').innerText(),/拆成小步骤引导/);
-      await setup.locator('input[value=cue]').check();
-      await button(setup,'继续帮助').click();
+      await setup.locator('input[value=cue]').check();await reason.selectOption('effort_to_open');
+      await button(setup,'继续帮助').click();await reason.selectOption('end_control');
       await button(setup,'核对选择').click();
+      assert.equal(await button(setup,'保存并开始学习').isEnabled(),false);
+      await setup.locator('.learner-priorities input[value=other]').check();
+      assert.equal(await button(setup,'保存并开始学习').isEnabled(),false);
+      await setup.locator('[name=priority-note]').fill('想先找到自己算错的那一步。');
     }else{
       await button(setup,'先使用全部默认设置').click();
       await setup.locator('.learner-priorities input[value=try_default]').check();
@@ -110,7 +132,7 @@ async function nativeLesson(page,id,arm,{openQuiz=true}={}){
     await fill('#out-b',7);await click('button[onclick="submitComparison()"]');await click(button(frame,'同一个新输入得到不同输出，所以两条规则不同。'));await click('.r7-continue:visible');
     await click(frame.locator('#input-grid button').filter({hasText:/^0$/}));await fill('#out-a',-1);await fill('#out-b',1);await click('button[onclick="submitComparison()"]');await click(button(frame,'2(x − 1)(x − 2)'));
   }else if(id===points[1]){
-    for(const [i,value]of [5,4,1].entries()){if(i)await click('#height-next-case');if(i===0){await fill('#coordinate-rule-a',5);await fill('#coordinate-rule-b',6);}if(i===2)await fill('#coordinate-hole',4);await fill('#height-answer',value);await click('#height-task button[type=submit]');}
+    for(const [i,value]of [5,4,1].entries()){if(i)await click('#height-next-case');if(i===0){await fill('#coordinate-rule-b',6);}if(i===2)await fill('#coordinate-hole',4);await fill('#height-answer',value);await click('#height-task button[type=submit]');}
   }else if(id===points[2]){
     for(const values of [[-5,-2,-3],[4,1,3]]){for(const [i,n]of values.entries())await frame.locator('#input-controls input').nth(i).fill(String(n));await click('button[onclick="checkConstruction()"]');await click('.r7-continue:visible');}
     await click('button[onclick*="checkExplanation(\'B\')"]');
@@ -138,8 +160,7 @@ async function review(page,arm,final){
   if(arm==='B'){assert.ok(await d.locator('.study-review-hero').count());assert.ok(await d.locator('.study-review-insight').count());if(!final)assert.equal(await d.locator('.study-episode-step:visible').count(),4);}
   else{assert.equal(await d.locator('.study-unlinked-grid > article').count(),3);assert.equal(await d.locator('.study-episode-step,.study-review-hero').count(),0);}
   const options=d.locator('.study-decision-cards [role=radio]');assert.equal(await options.count(),arm!=='A'?2:0);
-  if(final&&arm!=='A')assert.equal(await options.first().getAttribute('aria-checked'),'true');
-  if(await options.count()&&(!final||arm==='C'))await options.nth(arm==='C'?1:0).click();
+  assert.equal(await d.locator('.study-decision-cards [aria-checked=true]').count(),0);
   if(final)assert.equal(await d.locator(arm==='B'?'tr[data-knowledge-point]':'.study-unlinked-grid .study-result-row').count(),6);
   const save=button(d,final?'完成回顾并进入问卷':'确认并继续下一阶段');assert.equal(await save.isEnabled(),false,'reading period is enforced');
   const anchors=d.locator('.study-focus-anchors [role=radio]');assert.equal(await anchors.count(),4);
@@ -149,10 +170,22 @@ async function review(page,arm,final){
   const chosen=d.locator(`.study-focus-anchors [data-value=${focusAnchor}]`);
   const draftReceipt=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/study/review-pulse')&&r.request().postDataJSON()?.draft?.focusAnchor===focusAnchor);
   await chosen.click();assert.equal(await chosen.getAttribute('aria-checked'),'true');assert.equal((await draftReceipt).status(),200);
+  if(arm!=='A'){
+    await save.click();assert.match(await d.locator('.study-review-timer').innerText(),/请选择保留或调整/);
+    const note=d.locator('#study-decision-reason');
+    await options.nth(arm==='C'?0:1).click();
+    await d.locator('.study-quick-tags button').first().click();
+    assert((await note.inputValue()).length>0);
+    await options.nth(arm==='C'?1:0).click();
+    assert.equal(await note.inputValue(),'');
+    await save.click();assert.match(await d.locator('.study-review-timer').innerText(),/请选择一个理由/);
+    if(arm==='B')await d.locator('.study-quick-tags button').first().click();
+    else await note.fill('我想多试一步再看提示。');
+  }
   const receipt=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/study/review'),{timeout:90000});
   await save.click({timeout:85000});
   const submitted=await receipt;assert.equal(submitted.status(),200);assert.equal(submitted.request().postDataJSON().focusAnchor,focusAnchor);
-  if(arm==='C'){const settings=page.locator('#learner-setup[open]');await settings.waitFor();await button(settings,'先使用全部默认设置').click();await button(settings,final?'保存并进入问卷':'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});}
+  if(arm==='C'){const settings=page.locator('#learner-setup[open]');await settings.waitFor();await button(settings,'先使用全部默认设置').click();await settings.locator('.learner-priorities input[value=less_interrupt]').check();await button(settings,final?'保存并进入问卷':'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});}
 }
 async function main(){
   const scratch=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cq-three-arm-sequence-')));
@@ -195,7 +228,7 @@ async function main(){
       const {token}=await api('/api/auth/register',{password,registrationToken:decodeURIComponent(invite.registrationUrl.split('#registration=')[1])});
       const gate=await api('/api/study/state',null,token,409);assert.equal(gate.code,'study_enrollment_required');
       await page.goto(base+'/?study=assigned');await page.locator('#login-identifier').fill(invite.code);await page.locator('#login-password').fill(password);await page.locator('#login-submit').click();await page.locator('#auth-gate').waitFor({state:'hidden'});
-      const enter=button(page,'确认并继续');if(!await enter.isVisible())await page.locator('[data-view=learn]').first().click();await enter.waitFor();await checkCopy(page);
+      const enter=button(page,'确认并继续');await enter.waitFor();await checkCopy(page);
       const enrolled=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/study/enroll'));
       await enter.click();assert.equal((await enrolled).status(),200);
       assert.equal((await api('/api/learning/learner-preferences',null,token)).preparation.stage,'baseline');
@@ -204,6 +237,7 @@ async function main(){
       const pre=await api('/api/study/state',null,token);step='前测';await quiz(page,'V14-C1-pre',bank.questions('pre',pre.run.assessmentOrder[0]));
       step='操作指引与配置';await guidance(page,arm);
       const initial=await api('/api/learning/learner-preferences',null,token);assert.equal(initial.study.arm,arm);assert.equal(initial.preparation.stage,'ready');assert.equal(initial.enabled,false);
+      if(arm==='C')assert.equal(initial.record.priorityNote,'想先找到自己算错的那一步。');
       if(arm==='C')assert.deepEqual(initial.record.answers.D1,{value:'cautious',reason:'other',note:'我想在看过自己的作答以后再求助。'});
       await api('/api/learning/learner-preferences',{answers:initial.record.answers,expectedRevision:initial.record.revision},token,403);
       const formal=require('../lib/assessments/functions-limits-registry').routeFor(require('../data/multi-scene-learning-route.json')).chapters.find(c=>c.id==='V14-C1');
@@ -218,12 +252,17 @@ async function main(){
           if(!r.url().endsWith('/api/learning/assistant/intervention') || r.request().postDataJSON()?.signal?.kind!=='formative_outcome')return false;
           return (await r.json()).study?.deliveryDecision==='intervene';
         },{timeout:62000}):null;
-        await quiz(page,id+'-formative',point.formativeQuiz.questions,{wrong:cautiousCase?i+1:0});
+        const [,response]=await Promise.all([
+          quiz(page,id+'-formative',point.formativeQuiz.questions,{wrong:cautiousCase?i+1:0}),
+          delivered
+        ]);
         if(delivered){
-          const r=await delivered;
-          assert.equal(r.request().postDataJSON().signal.formativeReviewRecheck,i===0);
+          assert.equal(response.request().postDataJSON().signal.formativeReviewRecheck,i===0);
           const cue=page.locator('.knowledge-proactive-inline-offer:visible');
-          await cue.waitFor();
+          try{await cue.waitFor();}catch(error){
+            const debug=await page.evaluate(()=>{const s=KnowledgeAssistant.designSpaceSnapshot();return {offer:s.offer?.kind,stage:s.stageId,scene:s.sceneType,ready:s.surfaceReady,locked:s.locked,view:s.view,body:document.querySelector('.workspace-chat-pane')?.innerText.slice(0,300)};});
+            throw new Error(JSON.stringify({debug,errors:errors.slice(0,3),consoleErrors:consoleErrors.slice(0,3),reason:error.message}));
+          }
           assert.match(await cue.innerText(),/分步引导/);
           await page.getByRole('button',{name:'结束本轮帮助',exact:true}).filter({visible:true}).first().click();
           await cue.waitFor({state:'hidden'});
@@ -268,6 +307,7 @@ async function main(){
                 }
               }
               await page.setViewportSize({width:1440,height:900});await settings.locator(`input[value="${value}"]`).check();
+              await settings.locator('[name=preference-reason]').selectOption(dim==='D1'?'mistaken_need':'sufficient_help');
             }
             await button(settings,'核对选择').click();const priority=settings.locator('.learner-priorities input[value=try_default]');await priority.uncheck();await settings.locator('.learner-priorities input[value=independent_space]').check();await button(settings,'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});
           }else{
@@ -313,6 +353,8 @@ async function main(){
       const savedReviews=exported.records.filter(row=>row.run_id===result.run.id&&['review','final_review'].includes(row.kind));
       assert.deepEqual(savedReviews.map(row=>row.slot).sort(),['S1','final']);
       assert(savedReviews.every(row=>row.document.focusAnchor===(arm==='B'?'matched_well':'mostly_independent')));
+      assert(savedReviews.every(row=>arm==='A'?row.document.reason===null:
+        row.document.reason===(arm==='B'?'提醒出现的时间适合我':'我想多试一步再看提示。')));
       await Promise.all(gateReceipts);for(const m of consoleErrors){if(m.text.startsWith('Failed to load resource:')&&m.url&&expectedPaths.has(new URL(m.url).pathname))continue;errors.push(m.text);}
       assert.deepEqual(errors,[]);console.log('PASS '+arm+' 入组、前测、配置门禁、6课原版互动、6次形成测、S1/S2、两次回顾、后测和 '+final.items.length+' 项结束问卷');
     }catch(e){throw new Error(arm+' '+step+' '+e.message+' '+e.stack?.split('\n').find(line=>line.includes('armJourney'))+' 当前界面 '+JSON.stringify(await page.evaluate(()=>({unit:typeof currentUnitId==='string'?currentUnitId:'',controls:[...document.querySelectorAll('dialog[open] button,#learning-action-dock button,.quiz-nav-buttons button')].filter(n=>n.getClientRects().length).map(n=>n.innerText).slice(-16),heading:document.querySelector('dialog[open] h2')?.textContent,help:window.KnowledgeAssistant?.designSpaceSnapshot().supportCycle?.status,warning:document.querySelector('.task-navigation-warning')?.textContent})).catch(()=>null)));}finally{await context.close();}

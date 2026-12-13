@@ -57,7 +57,7 @@ async function main(){
    if(arm==='A'){
     assert.equal((await api('/api/learning/learner-preferences',{answers:C.defaults(),expectedRevision:1},arm)).status,403);
     assert.equal((await api('/api/study/confirm-defaults',{},arm)).status,200);
-   }else{const saved=await api('/api/learning/learner-preferences',{answers:ready.record.answers,expectedRevision:1},arm);assert.equal(saved.status,200,JSON.stringify(saved));}
+   }else{const saved=await api('/api/learning/learner-preferences',{answers:ready.record.answers,selectionSource:'defaults_button',priorities:['try_default'],expectedRevision:1},arm);assert.equal(saved.status,200,JSON.stringify(saved));}
    assert.equal((await api('/api/learning/learner-preferences',null,arm)).data.preparation.stage,'ready');
    const configured=(await api('/api/study/state',null,arm)).data.run;assert.equal(configured.firstSessionClock.pausedForConfiguration,false);assert.equal(configured.configurationTiming.active,null);assert(configured.configurationTiming.episodes.some(e=>e.status==='completed'));
    assert.equal((await api('/api/study/configuration-time',{action:'open',sessionId},arm)).status,409,'保存后不得继续扣除配置时间');
@@ -141,13 +141,15 @@ async function main(){
    assert.equal((await api('/api/learning/learner-preferences',null,'C')).data.enabled,false,'检测完成也要等回顾决策后开放');
    assert.equal((await api('/api/study/phase-effort',{stage:'S1',value:3},'C')).status,200);
    assert.equal((await api('/api/study/review',null,'C')).status,200);
-   const decision={stage:module.id,review_understanding:4,review_action:4,review_next_focus:'合成回答：先核对左右两侧的趋势',decision:'change'};
+   const decision={stage:module.id,focusAnchor:'too_late_or_shallow',decision:'change',reason:'提示还不够具体，想换成分步讲解。'};
+   assert.equal((await api('/api/study/review',{...decision,focusAnchor:null},'C')).status,400);
+   assert.equal((await api('/api/study/review',{...decision,reason:'   '},'C')).status,400);
    assert.equal((await api('/api/study/review',{...decision,decision:'bypass'},'C')).status,400);
    assert.equal((await api('/api/study/review',decision,'C')).status,200);
    const open=(await api('/api/learning/learner-preferences',null,'C')).data;assert.equal(open.enabled,true);assert.equal(open.configurationWindow.kind,'stage_review_configuration');
    const blocked=await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:point.id+'-formative',phase:'formative',answers:answer.answers},'C');assert.equal(blocked.status,409,'尚未保存配置不能绕过窗口提交');
    assert.equal((await api('/api/learning/learner-preferences',{answers:changed,expectedRevision:open.record.revision-1},'C')).status,409,'窗口内旧版本不能覆盖');
-   assert.equal((await api('/api/learning/learner-preferences',{answers:changed,expectedRevision:open.record.revision},'C')).status,200);
+   assert.equal((await api('/api/learning/learner-preferences',{answers:changed,priorities:['independent_space'],expectedRevision:open.record.revision},'C')).status,200);
    assert.equal((await api('/api/learning/learner-preferences',null,'C')).data.enabled,false,'保存后立即关闭窗口');
   }
   check('阶段回顾后的配置窗口、旧版本冲突与保存后锁定均由服务器执行');
@@ -157,14 +159,26 @@ async function main(){
    assert.equal((await api('/api/study/phase-effort',{stage:'S1',value:3},'B')).status,200);
    const review=(await api('/api/study/review',null,'B')).data;assert.equal(review.pendingStage.id,module.id);assert.equal(review.reviewFactsPolicy,'linked-help-experience');assert(Array.isArray(review.configurationHistory));assert.deepEqual(review.phases.map(p=>p.id),[module.id]);assert.equal(review.linked,null);
    const ordinaryFacts=(await api('/api/study/review',null,'C')).data;assert.equal(ordinaryFacts.reviewFactsPolicy,'unlinked-basic-facts');assert.equal(ordinaryFacts.configurationHistory,undefined);assert.equal(ordinaryFacts.phases,undefined);assert(ordinaryFacts.results.length>0);assert(Array.isArray(ordinaryFacts.basicSettings));assert(ordinaryFacts.basicHelpCounts);assert.equal(ordinaryFacts.linked,null);
-   const saved=await api('/api/study/review',{stage:module.id,review_understanding:4,review_action:4,review_next_focus:'合成回答：先核对左右两侧的趋势',decision:'keep',reason:'合成测试：保持并观察下一阶段独立作答'},'B');assert.equal(saved.status,200,JSON.stringify(saved));
+   const saved=await api('/api/study/review',{stage:module.id,focusAnchor:'matched_well',decision:'keep',reason:'合成测试：保持并观察下一阶段独立作答'},'B');assert.equal(saved.status,200,JSON.stringify(saved));
   }
   assert.equal((await api('/api/study/survey',{stage:'final',answers:{}},'B')).status,409);
   assert.equal((await api('/api/study/phase-effort',{stage:'S2',value:3},'B')).status,200);
   const postForm=(await api('/api/study/state',null,'B')).data.run.assessmentOrder[1],postQuestions=registry.forVersion(registry.version).questions('post',postForm);
   const post=await api('/api/learning/quiz/submit',{chapterId:course.id,unitId:course.id+'-post',phase:'post',answers:postQuestions.map(q=>({questionId:q.id,response:q.type==='short_answer'?'__unknown__':q.type==='multiple'?q.answer:q.answer[0]}))},'B');
   assert.equal(post.status,200,JSON.stringify(post));
-  const final=(await api('/api/study/survey?stage=final',null,'B')).data;assert.equal(final.items.length,measures.surveys.filter(q=>q.time==='即时后测后'&&q.group.split(' ').includes('B')).length);assert(final.items.every(q=>!q.scoringGuide));const finalAnswers=surveyAnswers(final.items);assert.equal((await api('/api/study/survey',{stage:'final',answers:finalAnswers},'B')).status,409,'后测后须先回顾');assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'须先打开回顾');assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'失败的确认不能伪造打开回顾记录');assert.equal((await api('/api/study/review',null,'B')).data.finalReview,true);assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,200);assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,200,'确认回顾可安全重试');
+  const final=(await api('/api/study/survey?stage=final',null,'B')).data;
+  assert.equal(final.items.length,measures.surveys.filter(q=>q.time==='即时后测后'&&q.group.split(' ').includes('B')).length);
+  assert(final.items.every(q=>!q.scoringGuide));
+  const finalAnswers=surveyAnswers(final.items);
+  assert.equal((await api('/api/study/survey',{stage:'final',answers:finalAnswers},'B')).status,409,'后测后须先回顾');
+  assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'须先打开回顾');
+  assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'失败的确认不能伪造打开回顾记录');
+  assert.equal((await api('/api/study/review',null,'B')).data.finalReview,true);
+  const finalReview={stage:'final',focusAnchor:'mostly_independent',decision:'keep',reason:'我用得少，还想多试几次'};
+  assert.equal((await api('/api/study/review',{...finalReview,decision:null},'B')).status,400);
+  assert.equal((await api('/api/study/review',{...finalReview,reason:''},'B')).status,400);
+  assert.equal((await api('/api/study/review',finalReview,'B')).status,200);
+  assert.equal((await api('/api/study/review',finalReview,'B')).status,200,'确认回顾可安全重试');
   assert.equal((await api('/api/study/survey',{stage:'final',answers:{...finalAnswers,post_trust_goal:'unknown'}},'B')).status,400);
   const finalReceipt=await api('/api/study/survey',{stage:'final',answers:{...finalAnswers,agent_control:'unknown',autonomy19:5}},'B');
   assert.equal(finalReceipt.status,200);

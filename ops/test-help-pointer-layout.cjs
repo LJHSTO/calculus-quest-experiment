@@ -18,6 +18,7 @@ const {chromium}=require('playwright-core');
       window.getUnit=()=>current;window.CoreLearningActivity={currentStep:()=> 'prediction'};
       window.SupportCycleUI={active:c=>Boolean(c&&c.status==='offered'),deferInquiry:()=>false,canOpenManual:()=>false,manualOpen:()=>false,sync(){}};
       window.KnowledgeAssistant={createSupportContent(){const n=document.createElement('div'),b=document.createElement('button');b.textContent='Help action';b.onclick=()=>helpPressed++;n.append(b);return n;},observeSupportOffer(){},unobserveSupportOffer(){},trackSupportSurface(){},designSpaceSnapshot(){return window.currentSnapshot;}};
+      KnowledgeAssistant.createCompanionAvatar=()=>document.createElement('span');
       window.document.getElementById('course-control').onclick=()=>pressed++;
     });
     await page.addScriptTag({path:path.resolve(__dirname,'../app/main/task-support.js')});

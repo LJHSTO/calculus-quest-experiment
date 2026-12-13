@@ -101,6 +101,7 @@
     }
 
     function unwatch(element) {
+      if (!targets.has(element)) return;
       observer.unobserve(element);
       targets.delete(element);
       if (!targets.size && timer !== null) { global.clearInterval(timer); timer = null; }

@@ -488,6 +488,10 @@
 .study-card-review-group h4 { margin: 0; color: #29445f; font-size: 1rem; }
 .study-card-review-group p { margin: 0; font-size: .88rem; }
 .study-card-review-group .study-focus-anchors { margin: 0; }
+.study-review-reasons:not([hidden]) { display: grid; gap: 9px; margin-top: 6px; min-width: 0; }
+.study-review-reasons label { color: #29445f; font-size: .94rem; font-weight: 600; }
+.study-review-reasons .study-quick-tags button { max-width: 100%; white-space: normal; text-align: start; line-height: 1.45; }
+.study-review-reasons input { box-sizing: border-box; min-width: 0; }
 .study-card-review-group :is(.study-focus-anchors, .study-decision-cards) [role=radio] { display: flex; align-items: baseline; gap: .5em; }
 .study-card-review-group :is(.study-focus-anchors, .study-decision-cards) [role=radio]::before { content: '○'; flex: none; color: #5b6384; font-size: 1.05em; }
 .study-card-review-group :is(.study-focus-anchors, .study-decision-cards) [aria-checked=true]::before { content: '●'; color: #51458e; }
@@ -498,3 +502,15 @@
 .guide-rule-question label { display:flex; align-items:center; gap:10px; padding:9px 6px; cursor:pointer; }
 .guide-rule-question input { flex:none; width:16px; height:16px; margin:0; }
 .guide-rule-question label:has(input:checked) { background:#eee8ff; border-radius:6px; }
+.learner-preference-reason {margin-top:16px;padding:14px 16px;background:#f7f6fc;border-radius:12px}
+.learner-preference-reason label,.learner-priority-note {display:grid;gap:7px;font-weight:600;line-height:1.5}
+.learner-preference-reason label+label {margin-top:10px}
+.learner-preference-reason [hidden],.learner-priority-note[hidden] {display:none!important}
+.learner-preference-reason :is(select,textarea),.learner-priority-note textarea {box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid #bab5ce;background:white;color:#2e2a42;font:inherit;font-weight:400;border-radius:8px}
+#learner-setup :is(select,textarea):focus-visible {border-color:var(--cq-primary);outline:2px solid var(--cq-primary);outline-offset:-2px;box-shadow:none}
+#learner-setup :is(.learner-preference-reason,.learner-priority-note) :is(select,textarea) {font-weight:400}
+.learner-review-reason {grid-column:2/-1;color:#514b6a;overflow-wrap:anywhere}
+#learner-setup .learner-priorities {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+#learner-setup .learner-priorities label {min-height:40px;line-height:1.5;border-radius:10px;cursor:pointer;font-size:14px}
+#learner-setup .learner-priorities input {flex-shrink:0;width:17px;height:17px}
+@media(max-width:760px){#learner-setup .learner-priorities {grid-template-columns:1fr}.learner-preference-reason{padding:10px}.learner-review-reason{grid-column:1/-1}}

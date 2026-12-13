@@ -233,7 +233,7 @@ function publicSupportCycles(user,generation,{deliver=true}={}){
   const rows=deliver?supportCycles.forDelivery(user,generation):supportCycles.state(user,generation),protectedCheck=rows.some(c=>c.status==="awaiting_check");
   return rows.map(({pendingContent,...c})=>({...c,content:protectedCheck?null:c.content&&{...c.content,audit:learnerModelAudit(c.content.audit)},
     ...(!protectedCheck&&['offered','engaged'].includes(c.status)&&c.rounds>1?supportCycles.earlierTurns(user,c):{}),
-    assistanceActions:!protectedCheck&&['offered','engaged'].includes(c.status)?require('./lib/agent-assistance-actions').list(c.scope):[],
+    assistanceActions:!protectedCheck&&c.need?.need!=='enrichment'&&['offered','engaged'].includes(c.status)?require('./lib/agent-assistance-actions').list(c.scope,c.stageId):[],
     toolActions:protectedCheck?[]:c.toolActions||[]}));
 }
 function publicDeferredReviews(user, generation) {
@@ -364,7 +364,23 @@ const studyChecksR52=require('./lib/proactive-policy/adapters/functions-limits-r
 function verificationAdapter(chapter,user){
   const run=chapter==='V14-C1'&&user ? threeArmStudy.get(user) : null;
   const regulationRelease=Number(run?.regulationVersion?.match(/^regulation-transfer-r(\d+)-/)?.[1]);
-  if(regulationRelease>=52)return studyChecksR52;
+  if(regulationRelease>=52)return {...studyChecksR52,
+    nextVerificationCheck(scope,level,last,seen,questionId,context={}){
+      if(questionId||!require('./app/shared/core-learning-task').validStage(scope,context.stageId))
+        return studyChecksR52.nextVerificationCheck(scope,level,last,seen,questionId);
+      const generation=db.currentLearningGeneration(user);
+      const cycles=supportCycles.state(user,generation).filter(c=>c.scope===scope&&c.checkResult);
+      const outcomes=agentRuntime.state(user,generation).memory.filter(r=>r.scope===scope&&r.payload.outcome?.checkId);
+      const results=[...cycles.map(c=>c.checkResult),...outcomes.map(r=>r.payload.outcome)]
+        .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+      const core=require('./app/shared/core-learning-task');
+      const attempt=db.coreLearningTaskSubmissionRows(user,scope).map(e=>core.verifyOriginalEvent(scope,e.data,e.eventType))
+        .findLast(a=>a?.completionStage===context.stageId);
+      const observed=attempt&&require('./resources/open-maic/主动探索证据/native-task-observation').describe(scope,attempt.observed);
+      return studyChecksR52.nextVerificationCheck(scope,level,last,seen,'',{...context,results,correct:attempt?.correct,
+        misconception:attempt?.correct===false?observed?.misconception:null});
+    }
+  };
   if(regulationRelease>=50)return studyChecksR50;
   const adapter=proactivePolicy.adapterForChapter(chapter);
   if(run&&(optionOrder.enabled(run)||[studyChecksR50.version,studyChecksR52.version].includes(adapter?.version)))return studyChecksR37;
@@ -2778,6 +2794,35 @@ function refreshLectureHelp(user, scope, generation) {
   }
 }
 
+function refreshTaskHelp(user, events) {
+  const core=require('./app/shared/core-learning-task');
+  const scopes=new Set();
+  for(const event of events){
+    const {unitId,eventType,data}=event.payload||{};
+    if(event.type!=='interaction'||!core.originalScenes[unitId])continue;
+    if(eventType==='courseware_stage_enter'||core.verifyOriginalEvent(unitId,data,eventType)?.correct)scopes.add(unitId);
+  }
+  for(const scope of scopes){
+    const generation=db.currentLearningGeneration(user);
+    const rows=db.coreLearningTaskSubmissionRows(user,scope,{includePractice:true});
+    const last=rows.findLast(({eventType,data})=>eventType==='courseware_stage_enter'&&core.validStage(scope,data?.stageId)
+      ||core.verifyOriginalEvent(scope,data,eventType)?.kind==='attempt');
+    if(!last)continue;
+    const result=core.verifyOriginalEvent(scope,last.data,last.eventType);
+    const stage=result?.completionStage||last.data.stageId;
+    const passed=result?.correct===true;
+    supportCycles.leaveTaskStage(user,scope,generation,stage,passed);
+    const offer=db.getOpenProactiveInterventionForScope(user,proactiveStudyConfig.experimentId,scope,nowIso());
+    if(!offer)continue;
+    const presentation=parseStoredJson(offer.presentation||'{}',{});
+    presentation.kind ||= db.getProactiveDecisionForUser(user,offer.decision_id)?.candidate_kind;
+    if(!core.helpMatchesStage(scope,presentation,stage,passed)){
+      db.resolveProactiveIntervention({userId:user,decisionId:offer.decision_id,resolution:'ignored',resolvedAt:nowIso(),
+        followupOutcome:{outcome:passed?'core_step_completed':'stage_changed',stage}});
+    }
+  }
+}
+
 function proactivePendingQuietCandidate(row = {}, now = Date.now()) {
   return proactiveEvidenceAudit.pendingCandidate(row, now);
 }
@@ -4698,14 +4743,17 @@ async function generateAssistantTurn({
     const stepValidation=authoredMath.validateGuidedStep(prompt.responseGuard?.guidedStep,originalText);
     const readingCueIssue=prompt.responseGuard.firstReadingCue && authoredMath.readingCueRevealsTarget?.(originalText)
       ? 'first_table_hint_supplies_target' : '';
-    const pageIssue = resolved.visibleLecture && supportGoals.pageContentMismatch(originalText, resolved.unit.id, resolved.visibleLecture.page);
+    const tableQuestion=!resolved.isQuiz&&resolved.unit.id==='GH-02-K01'&&resolved.contextRef?.sceneType==='slide'
+      &&/这张表|这张数表|当前讲解|本页|这一页/.test(question)&&!pointFacts;
+    const wrongTable=tableQuestion&&/(?:x\s*(?:\\to|→|=|趋近|靠近)\s*2|输入.{0,6}(?:趋近|靠近|接近)[二2])/.test(originalText);
+    const pageIssue = wrongTable||resolved.visibleLecture && supportGoals.pageContentMismatch(originalText, resolved.unit.id, resolved.visibleLecture.page);
     const focus=resolved.quizAttempt?.incorrectItems?.find(item=>item.questionId===prompt.guidance.focusQuestionId);
     const reviewDump=prompt.responseGuard.guideFirstReview&&(/(?:正确|标准)(?:答案|选项)|(?:应(?:该)?选|选择|选|填)\s*(?:[A-H]项?|\d+号?选项)|完整解析/.test(originalText)
       ||[focus?.correctAnswer,focus?.analysis].some(value=>typeof value==='string'&&value.trim() &&
         (originalText.trim()===value.trim()||value.trim().length>=10&&originalText.includes(value.trim()))));
     const issues=[...(protectedReply&&quizSafeText!==originalText?['unfinished_task_response_replaced']:[]),...(reviewDump?['first_review_supplies_solution']:[]),...(readingCueIssue?[readingCueIssue]:[]),...(pageIssue?['lecture_page_formula_mismatch']:[]),...authoredValidation.issues,...pointValidation.issues,...scopeValidation.issues,...arithmeticValidation.issues,...stepValidation.issues];
     const validation={version:'course-response-stage-v1',valid:!issues.length,issues};
-    const lectureCorrection = pageIssue && supportGoals.readingSupport(resolved.unit.id,resolved.visibleLecture.page,'L3');
+    const lectureCorrection = wrongTable?{message:'先看输入 x。表里左边的输入从小于 1 的一侧靠近 1，右边的输入从大于 1 的一侧靠近 1。再看输出 f(x)，两边都越来越接近 2。'}:pageIssue&&supportGoals.readingSupport(resolved.unit.id,resolved.visibleLecture.page,'L3');
     const text=validation.valid?originalText:protectedReply||firstReviewCue||firstReadingCue||lectureCorrection?.message||prompt.responseGuard?.guidedStep?.correction||(pointFacts?pointCheck.explanation(pointFacts):(prompt.contextAudit.activeCheckId&&supportContext?.lastCompletedCheck?.explanation)||authoredMath.correctionForQuestion(prompt.guidance.focusQuestionId,validation.issues)||authoredMath.forQuestion(prompt.guidance.focusQuestionId,supportContext?.scaffoldLevel||'L3')?.text||'先把这一小步的算式写出来，我们核对各个数值，再继续。');
     const example=validation.valid&&!prompt.responseGuard.independentCheckInProgress&&!prompt.contextAudit.activeCheckId&&(!resolved.isQuiz||quizSubmitted)
       &&stageGuidance.requestedExampleLead(resolved.interactiveStage||{scope:resolved.unit.knowledgePointId||resolved.unit.id},
@@ -5217,12 +5265,18 @@ async function handleManagedProactiveIntervention({
       const adapter=verificationAdapter(resolved.unit.chapterId,auth.participant.id);
       const sceneGuide=!resolved.isQuiz&&!optionalOpportunity&&policyDecision.action!=='switch_representation'&&require('./lib/courseware/scene-support-guidance')(policyScopeKey,sceneType);
       const observedOpportunity=evidence.classroomOpportunity;
-      const stage=!resolved.isQuiz&&signal.kind!=='mastery_enrichment'&&policyDecision.action!=='switch_representation'
-        &&(observedOpportunity?.latestCorrect===false&&stageGuidance.fromOpportunity(policyScopeKey,sceneType,observedOpportunity)||assistantInteractiveStage(auth.participant.id,resolved));
+      const liveStage=!resolved.isQuiz&&signal.kind!=='mastery_enrichment'&&policyDecision.action!=='switch_representation'
+        &&assistantInteractiveStage(auth.participant.id,resolved);
+      const stage=liveStage&&observedOpportunity?.latestCorrect===false&&observedOpportunity.stageId===liveStage.stageId
+        ?stageGuidance.fromOpportunity(policyScopeKey,sceneType,observedOpportunity):liveStage;
       const move=stage?.isUnfinishedInteractiveTask&&stageGuidance.guidance(stage,{level:policyDecision.supportLevel});
       const readingPage=!resolved.isQuiz&&sceneType==='slide'&&currentLecturePage(auth.participant.id,policyScopeKey,generation);
       const reading=readingPage&&supportGoals.readingSupport(policyScopeKey,readingPage,policyDecision.supportLevel);
-      if(reading){
+      const challenge=signal.kind==='mastery_enrichment'&&require('./app/shared/core-advanced-challenge').tasks[policyScopeKey];
+      if(challenge){
+        renderedDecision={...renderedDecision,title:'延伸挑战 · 选做',body:challenge.invitation,invitation:challenge.invitation,
+          assistantPrompt:challenge.invitation,replyOptions:[],contentVersion:require('./app/shared/core-advanced-challenge').version};
+      }else if(reading){
         const text=reading.message+' '+reading.nextStep;
         renderedDecision={...renderedDecision,title:'一起看看这页讲义',body:text,assistantPrompt:text,lecturePage:readingPage,
           contentVersion:lectureSupport.version,replyOptions:[],invitation:'要一起看一下这页的图或文字吗？'};
@@ -5247,7 +5301,7 @@ async function handleManagedProactiveIntervention({
         renderedDecision.assistantPrompt=renderedDecision.body?.trim()||renderedDecision.title?.trim()||'一起看看这一步。哪个条件让你拿不准？';
       }
       const check=adapter?.nextVerificationCheck?.(policyScopeKey,policyDecision.supportLevel,
-        parseStoredJson(policyState.lifecycle_json||"{}",{}).lastVerificationCheckId,supportCycles.issuedChecks(auth.participant.id,policyScopeKey,db.currentLearningGeneration(auth.participant.id)),renderedDecision.questionId||'');
+        parseStoredJson(policyState.lifecycle_json||"{}",{}).lastVerificationCheckId,supportCycles.issuedChecks(auth.participant.id,policyScopeKey,db.currentLearningGeneration(auth.participant.id)),renderedDecision.questionId||'',{stageId:stage?.stageId});
       if(check) {
         const functions={L1:"self_explanation",L2:"concept_hint",L3:"subgoal_prompt",L4:"next_step_scaffold",L5:"worked_example_step"};
         const contract=new proactivePolicy.SupportAction({depth:policyDecision.supportLevel,
@@ -5273,7 +5327,7 @@ async function handleManagedProactiveIntervention({
         const signalFamily=evidence.slideDwellTriggered?(evidence.slideBacktrackFromFailure?'slideBacktrackFromFailure':'slide_dwell'):'unproductive_stage_dwell';
         renderedDecision.predictionSignal={signalFamily,at:now.getTime()};
       }
-      Object.assign(renderedDecision,{errorFocus:evidence.errorFocus,stageId:evidence.stageId,distinctFailures:evidence.distinctFailures,
+      Object.assign(renderedDecision,{kind:signal.kind,errorFocus:evidence.errorFocus,stageId:stage?.stageId||evidence.stageId,distinctFailures:evidence.distinctFailures,
         supportFollowups:agentProfile.supportFollowups,followupPolicy:agentProfile.followupPolicy});
       if(agentProfile.supportFollowups===0||agentProfile.followupPolicy==='on_request')renderedDecision.replyOptions=[];
       renderedDecision.presentationFormat=agentProfile.presentationFormat;
@@ -5284,7 +5338,7 @@ async function handleManagedProactiveIntervention({
       if(protectiveRecovery)renderedDecision.coreStallAssist=true;
       if(!resolved.isQuiz&&policyDecision.action!=='switch_representation') {
         renderedDecision.activity=move||reading?null:require('./lib/support-activity').create({scope:policyScopeKey,sceneType,plan:{primaryGoal:'cognitive',knowledgeScaffoldLevel:policyDecision.supportLevel}});
-        renderedDecision.assistanceActions=!protectiveRecovery&&['A2','A3','A4'].includes(authorityLevel)?require('./lib/agent-assistance-actions').list(policyScopeKey):[];
+        renderedDecision.assistanceActions=!challenge&&!protectiveRecovery&&['A2','A3','A4'].includes(authorityLevel)?require('./lib/agent-assistance-actions').list(policyScopeKey,renderedDecision.stageId):[];
         renderedDecision.toolActions=[];
       }
       renderedDecision.supportSpec=require('./lib/support-spec').create({id:decisionId,run:threeArmStudy.get(auth.participant.id),scope:policyScopeKey,sceneType,
@@ -6023,6 +6077,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         refreshLectureHelp(auth.participant.id, body.payload.unitId, boundEvent.learningGeneration);
       }
       await saved;
+      refreshTaskHelp(auth.participant.id,[event]);
 
       sendJson(res, 200, { ok: true, eventId });
       return;
@@ -6077,6 +6132,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         for (const scope of lectureVisits) refreshLectureHelp(auth.participant.id, scope, generation);
       }
       await saved;
+      refreshTaskHelp(auth.participant.id,pendingEvents);
 
       sendJson(res, 200, { ok: true, eventIds });
       return;
@@ -6839,7 +6895,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
           assertFirstSessionOpen(user);
           if(!enabled)throw Object.assign(new Error(preparation.stage==='pretest'?'请先完成知识前测，再设置学习方式。':window.message||'当前预试条件不能修改学习偏好'),{status:403});
           if(pilotProtection(user,generation))throw Object.assign(new Error('请先结束独立测量或当前帮助，再修改偏好'),{status:409});
-          const record=learnerPreferences.save(user,{...input,generation,experimental:Boolean(run)||e?.arm==='configurable',configurationWindow:window});
+          const record=learnerPreferences.save(user,{...input,studentChoice:true,generation,experimental:Boolean(run)||e?.arm==='configurable',configurationWindow:window});
           if(window.kind==='rehearsal_configuration')threeArmStudy.configurationTime(user,{action:'complete'});
           else if(run)threeArmStudy.confirm(user,window,snapshot);
           pilotStudy.configure(user,generation,record);cancelLearnerSupport(user,generation);
@@ -6952,7 +7008,8 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         if(body.action==="report") {
           if(learnerEnrollment(user)?.experiencePolicy && !body.inquiryId)throw Object.assign(new Error('请在知点当前的询问中选择你需要的帮助。'),{status:409});
           if(supportCycles.protects(user,generation))throw Object.assign(new Error("请先完成独立检查，或结束本轮帮助"),{status:409});
-          cycle=supportCycles.report(user,scope,generation,{...body,sceneType:body.sceneType||'slide'},profile,revision);
+          const stageId=body.sceneType!=='slide'&&assistantInteractiveStage(user,resolved)?.stageId;
+          cycle=supportCycles.report(user,scope,generation,{...body,stageId,sceneType:body.sceneType||'slide'},profile,revision);
           db.closeOpenProactiveInterventionsForUser({userId:user,experimentId:proactiveStudyConfig.experimentId,
             resolution:"ignored",resolvedAt:nowIso(),followupOutcome:{outcome:"student_confirmed_different_support"}});
         } else if(body.action!=="advance") {
@@ -8409,7 +8466,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         try{
           if(!presentation.assistanceActions?.some(tool=>tool.id===body.toolId))throw new Error('当前提示没有提出该操作');
           const previous=parseStoredJson(intervention.followup_outcome_json||'{}',{}).toolActions||[];
-          const result=require('./lib/support-cycle').applyAssistanceTool(scope,previous,body,{round:1,at:nowIso()});
+          const result=require('./lib/support-cycle').applyAssistanceTool(scope,previous,body,{round:1,at:nowIso(),stageId:presentation.stageId});
           if(result.changed){
             db.updateProactiveInterventionFollowup({userId:user,interventionId:intervention.id,followupOutcome:{toolActions:result.actions},updatedAt:nowIso()});
             db.insertEvent({id:crypto.randomUUID(),user_id:user,type:'interaction',payload:{schemaVersion:1,eventType:`proactive_support_tool_${result.receipt.status}`,source:'support_activity_server',chapterId:decision.chapter_id,unitId:decision.unit_id,sceneType:decision.scene_type,data:{decisionId,receipt:result.receipt}},created_at:nowIso()});
@@ -8789,13 +8846,13 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         const presentation=parseStoredJson(intervention.presentation||'{}',{});
         const checkAdapter=verificationAdapter(chapterId,auth.participant.id);
         const seen=supportCycles.issuedChecks(auth.participant.id,scopeKey,db.currentLearningGeneration(auth.participant.id));
-        const check=presentVerificationCheck(auth.participant.id,checkAdapter?.nextVerificationCheck?.(scopeKey,next.supportLevel,life.lastVerificationCheckId,seen,presentation.questionId||presentation.questionContext?.questionId||''),scopeKey,seen.length,checkAdapter);
+        const check=presentVerificationCheck(auth.participant.id,checkAdapter?.nextVerificationCheck?.(scopeKey,next.supportLevel,life.lastVerificationCheckId,seen,presentation.questionId||presentation.questionContext?.questionId||'',{stageId:presentation.stageId}),scopeKey,seen.length,checkAdapter);
         if(!check){sendJson(res,409,{ok:false,message:'当前没有可用的独立检查。'});return;}
         next.activeVerificationCheckId=check.id;
         next.issuedVerificationCheckIds=[...(life.issuedVerificationCheckIds||[]),check.id];
         next.activeVerificationOptionOrder=check.presentedOptionOrder;
         db.upsertProactivePolicyState(proactivePolicyStateRecord(policyState,{userId:auth.participant.id,scopeKey,updatedAt:at,lastReasonCode:'student_requested_check',lifecycle:next}));
-        db.insertEvent({id:crypto.randomUUID(),user_id:auth.participant.id,type:'interaction',payload:{eventType:'proactive_independent_check_requested',unitId,scopeKey,interventionId:life.activeInterventionId,checkId:check.id},created_at:at});
+        db.insertEvent({id:crypto.randomUUID(),user_id:auth.participant.id,type:'interaction',payload:{eventType:'proactive_independent_check_requested',unitId,scopeKey,interventionId:life.activeInterventionId,checkId:check.id,selection:check.selection},created_at:at});
         db.saveNow();
         sendJson(res,200,{ok:true});return;
       }
@@ -10091,6 +10148,7 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
       const heartbeat=setInterval(()=>writeNdjson(res,{type:'heartbeat'}),10000);
       let generated,generationError;
       resolved.interactiveStage=assistantInteractiveStage(auth.participant.id,resolved,question,associatedSupportCycle?.need?.need==='enrichment');
+      if(resolved.interactiveStage)resolved.contextRef.stageId=resolved.interactiveStage.stageId;
       try{generated = await generateAssistantTurn({
         signal:requestController.signal,
         onQueue:({position})=>{if(!position)executionStarted??=Date.now();writeNdjson(res,{type:'status',phase:position?'queued':'generating',position,message:position?`知点正在依次回答，你在等待队列中排第 ${position} 位。可以停止等待，继续学习。`:'知点正在组织这一步的解释…'});},

@@ -383,50 +383,92 @@
     actions.prepend(timer,status,save);
   }
   function cardReview(d,actions,data,stop,setTimer){
-    const stage=data.reflection.stage,slot='card-review:'+stage,form=formDraft(slot,{decision:null,reason:'',focusAnchor:data.reviewDraft?.focusAnchor||null});
+    const {stage,responseRequired}=data.reflection,slot='card-review:'+stage;
+    const form=formDraft(slot,{decision:data.reviewDraft?.decision||null,reason:data.reviewDraft?.reason||'',focusAnchor:data.reviewDraft?.focusAnchor||null});
     const area=el('section');area.className='study-card-review';const editable=Boolean(data.reflection.decisionRequired);
-    area.append(el('h3',stage==='final'&&editable?'回顾完这两阶段学习，如果接下来继续学下一章，你会怎样安排知点？':data.pendingStage?'准备进入下一阶段':'完成这次学习回顾'));
+    area.append(el('h3',stage==='final'&&editable?'回想这六节课，下次学习时你想怎样用知点？':data.pendingStage?'准备进入下一阶段':'回想这六节课'));
     const focusGroup=el('section');focusGroup.className='study-card-review-group';
     const focus=el('div');focus.className='study-focus-anchors';focus.setAttribute('role','radiogroup');
-    const focusHeading=el('h4','① 本阶段体验诊断');
+    const focusHeading=el('h4','哪句话最像你刚才的经历？');
     focusHeading.id='study-focus-anchor-heading';focus.setAttribute('aria-labelledby',focusHeading.id);
-    focusGroup.append(focusHeading,el('p','选一条最贴近本阶段实际经历的描述。'),focus);
+    focus.setAttribute('aria-required','true');
+    focusGroup.append(focusHeading,focus);
     const focusOptions=[
-      ['matched_well','提醒时机和讲解方式适合我；收起知点后，我也能独立答对'],
-      ['too_early_or_crowded','提醒来得较早或挤占画面；我能自己核对，但需要留出时间或空间'],
-      ['too_late_or_shallow','卡住后提醒来得较晚，或第一条提示还不够；我还需要更多帮助'],
-      ['mostly_independent','这阶段我大多自己完成，知点用得较少']
+      ['matched_well','知点提醒得正好，看完讲解我就能自己接着做'],
+      ['too_early_or_crowded','我还在想，提醒就出现了，或是提醒挡住了课件'],
+      ['too_late_or_shallow','我等了很久才得到帮助，或看完提示还是不懂'],
+      ['mostly_independent','我大多自己完成，很少用到知点']
     ];
     const syncFocus=()=>{for(const chip of focus.querySelectorAll('[role=radio]')){
       const selected=chip.dataset.value===form.focusAnchor;
       chip.classList.toggle('is-selected',selected);chip.setAttribute('aria-checked',String(selected));
     }};
     for(const [value,label] of focusOptions){
-      const chip=button(label,()=>{form.focusAnchor=value;focusRequired=false;syncFocus();tick();pulse();});
+      const chip=button(label,()=>{form.focusAnchor=value;syncFocus();tick();pulse();});
       chip.dataset.value=value;chip.setAttribute('role','radio');focus.append(chip);
     }
     syncFocus();area.append(focusGroup);
     if(editable){
-      if(stage==='final'&&!form.decision)form.decision='keep';
+      if(!responseRequired&&stage==='final'&&!form.decision)form.decision='keep';
       const decisionGroup=el('section');decisionGroup.className='study-card-review-group';
-      const decisionHeading=el('h4',stage==='final'?'② 后续学习的知点设置安排':'② 下一阶段知点设置安排');
+      const decisionHeading=el('h4',stage==='final'?'下次学习，你想怎么设置知点？':'接下来三节课，你想怎么设置知点？');
       decisionHeading.id='study-decision-heading';
       const cards=el('div');cards.className='study-decision-cards';cards.setAttribute('role','radiogroup');cards.setAttribute('aria-labelledby',decisionHeading.id);
-      for(const [value,label] of (stage==='final'?[['keep','保持当前设置进入问卷'],['change','再调一下我理想的设置']]:[['keep','先保持当前设置，进入下一阶段'],['change','调整部分设置后再进入下一阶段']])){
-        const b=button(label,()=>{form.decision=value;for(const x of cards.children){const selected=x.dataset.value===value;x.classList.toggle('is-selected',selected);x.setAttribute('aria-checked',String(selected));}});b.dataset.value=value;b.setAttribute('role','radio');b.classList.toggle('is-selected',form.decision===value);b.setAttribute('aria-checked',String(form.decision===value));cards.append(b);
-      }
-      const note=el('input');note.type='text';note.placeholder='选填：记一句调整想法';note.setAttribute('aria-label',note.placeholder);note.maxLength=1000;note.value=form.reason||'';
+      cards.setAttribute('aria-required','true');
+      const reasons=el('div');reasons.className='study-review-reasons';
       const tags=el('div');tags.className='study-quick-tags';
-      const sync=()=>{for(const b of tags.children){const active=note.value.split('；').includes(b.textContent);b.classList.toggle('is-active',active);b.setAttribute('aria-pressed',String(active));}};
-      for(const text of ['目前节奏刚刚好','想让知点更早提醒我','希望减少打断','想要更细的步骤或例子','想换个帮助显示位置'])tags.append(button(text,()=>{const chosen=new Set(note.value.split('；').filter(Boolean));chosen.has(text)?chosen.delete(text):chosen.add(text);note.value=[...chosen].join('；');form.reason=note.value;sync();}));
-      note.oninput=()=>{form.reason=note.value;sync();};sync();decisionGroup.append(decisionHeading,cards,tags,note);area.append(decisionGroup);
+      const note=el('input');note.type='text';note.maxLength=1000;note.value=form.reason||'';
+      note.placeholder='也可以用自己的话写一句';note.required=Boolean(responseRequired);
+      const label=el('label',responseRequired?'为什么这样选？点一个理由，或自己写一句。':'可以补充这次选择的理由。');
+      note.id='study-decision-reason';label.htmlFor=note.id;
+      const syncReason=()=>{
+        for(const chip of tags.children){
+          const selected=chip.textContent===form.reason;
+          chip.classList.toggle('is-active',selected);chip.setAttribute('aria-pressed',String(selected));
+        }
+      };
+      function drawReasons(){
+        reasons.hidden=!form.decision;
+        tags.replaceChildren();
+        const choices=form.decision==='keep'
+          ?['提醒出现的时间适合我','看完讲解我能自己接着做','现在的位置方便我对照课件','我用得少，还想多试几次']
+          :['我想先自己多试一步','卡住时我想更早得到提醒','我想换一种讲解方式','我想换个位置看提示','我想换一种方式决定是否继续求助'];
+        for(const text of choices)tags.append(button(text,()=>{
+          note.value=form.reason===text?'':text;form.reason=note.value;syncReason();tick();pulse();
+        }));
+        syncReason();
+      }
+      note.oninput=()=>{form.reason=note.value;syncReason();tick();};
+      note.onchange=()=>pulse();
+      reasons.append(label,tags,note);drawReasons();
+      const syncDecision=()=>{
+        for(const card of cards.children){
+          const selected=card.dataset.value===form.decision;
+          card.classList.toggle('is-selected',selected);card.setAttribute('aria-checked',String(selected));
+        }
+      };
+      for(const [value,text] of [['keep','保留当前设置'],['change','调整设置']]){
+        const card=button(text,()=>{
+          if(form.decision===value)return;
+          form.decision=value;form.reason='';note.value='';
+          syncDecision();drawReasons();tick();pulse();
+        });
+        card.dataset.value=value;card.setAttribute('role','radio');cards.append(card);
+      }
+      syncDecision();decisionGroup.append(decisionHeading,cards,reasons);area.append(decisionGroup);
     }
     d.append(area);const timer=el('p');timer.className='study-review-timer';timer.setAttribute('role','status');
     const sessionId=crypto.randomUUID();let remaining=data.reviewWindow.remainingSeconds||0,last=Date.now(),disposed=false,beats=0,timingQueue=Promise.resolve();
-    let confirmedReady=remaining===0||data.reviewWindow.secondsUntilCutoff===0,saving=false,focusRequired=false;
+    let confirmedReady=remaining===0||data.reviewWindow.secondsUntilCutoff===0,saving=false,attemptedSave=false;
+    function missingAnswer(){
+      if(!form.focusAnchor)return '请先点选一条最贴近这段学习经历的描述。';
+      if(editable&&!form.decision)return '请选择保留或调整设置。';
+      if(editable&&responseRequired&&!form.reason.trim())return '请选择一个理由，或用自己的话说明。';
+      return '';
+    }
     const save=button(data.pendingStage?'确认并继续下一阶段':'完成回顾并进入问卷',async()=>{
-      if(!form.focusAnchor){focusRequired=true;tick();return;}
-      if(editable&&!form.decision){timer.textContent='请选择保持或调整设置。';return;}
+      attemptedSave=true;
+      if(missingAnswer()){tick();return;}
       if(saving||!confirmedReady)return;
       saving=true;save.disabled=true;
       try{await timingQueue;setRun(await request('review',{stage,decision:form.decision,reason:form.reason,focusAnchor:form.focusAnchor}));clearDraft(slot);dispose(false);stop();d.close();
@@ -435,7 +477,15 @@
         else {const target=pendingUnit||data.pendingStage?.next;pendingUnit=null;if(target&&typeof selectUnit==='function')selectUnit(target);}
       }catch(error){saving=false;save.disabled=!confirmedReady;timer.textContent=error.message;}
     });
-    const tick=()=>{const now=Date.now();if(!document.hidden&&d.open)remaining=Math.max(0,remaining-(now-last)/1000);last=now;timer.textContent=confirmedReady?(focusRequired?'请先点选一条最贴近本阶段经历的诊断小结。':'可以继续。'):remaining>0?`请继续阅读，还需 ${Math.ceil(remaining)} 秒。`:'正在确认阅读时间…';save.disabled=saving||!confirmedReady;};
+    const tick=()=>{
+      const now=Date.now();
+      if(!document.hidden&&d.open)remaining=Math.max(0,remaining-(now-last)/1000);
+      last=now;
+      const message=attemptedSave&&missingAnswer();
+      timer.textContent=confirmedReady?message||'阅读时间已满，填完后即可提交。'
+        :remaining>0?`请继续阅读，还需 ${Math.ceil(remaining)} 秒。`:'正在确认阅读时间…';
+      save.disabled=saving||!confirmedReady;
+    };
     const pulse=(visible=!document.hidden&&d.open)=>{
       if(disposed||saving)return timingQueue;
       const draft={answers:{},decision:form.decision,reason:form.reason,focusAnchor:form.focusAnchor};

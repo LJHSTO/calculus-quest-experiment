@@ -237,17 +237,39 @@
     'GH-02-K02': ['左右两边靠近的数不一样说明什么？', '为什么改点上的值修不好跳跃断口？'],
     'GH-02-K03': ['连续需要哪三个条件同时成立？', '什么样的断口只改一个点就能修好？']
   };
+  const stepQuestions={
+    'outputs:0':['同一个输入怎么代入甲和乙？','怎样检查两栏有没有填反？'],
+    'outputs:1':['丙和丁分别先算哪一步？','负数代入时怎么写括号？'],
+    'reason:0':['新输入的记录能说明什么？','两个结果碰巧一样，能说明规则一样吗？'],
+    'reason:1':['加上一项后，怎样保留原来的输出？','为什么还要检查一个新输入？'],
+    'height:0':['第二格要按哪条规则算？','为什么要用同一个横坐标？'],
+    'height:1':['负数的平方怎么写？','算出高度后，怎样在图上找位置？'],
+    'height:2':['第二格填哪个点的高度？','空心圈和实心点有什么区别？'],
+    'construction:0':['在横轴下方也能上升吗？','第一段要比较哪两个点？'],
+    'construction:1':['怎样让第一段向右下降？','三个点都要在横轴上方吗？'],
+    'construction:3':['中间一段水平是什么意思？','怎样检查最后一段的方向？'],
+    'reason:2':['高度的正负和升降有什么区别？','怎样用刚才的两段线检查理由？'],
+    trend:['怎样选较远和较近的输入？','估计趋近值时应该读哪一列？'],
+    point_change:['只改中间一行会影响哪些读数？','趋近值和点值有什么区别？'],
+    'class:same':['怎样对照两次取样的读数？','左右当前读数不同，怎么判断趋势？'],
+    'class:different':['左右两列应该怎样分别看？','为什么不能只看平均数？'],
+    'class:unbounded':['怎么判断读数是否会稳定下来？','两侧一样高就有有限极限吗？'],
+    repair_decision:['左右两格各按哪一段读？','只改点值，图上哪些地方会动？'],
+    repair_value:['修复后的值应该和什么比较？','怎么在图上预览补点的位置？'],
+    extension:['这道挑战要满足哪些条件？','可以换一组数举例吗？']
+  };
   function predictLearnerQuestions(context = {}, recentEvents = [], now = Date.now()) {
     if (context.scope === 'quiz') return { signalFamily: '', questions: suggestionsForContext(context) };
     const signal = recentEvents.filter(event => event.unitId === context.unitId && event.at <= now && now-event.at <= 120000
       && (event.sceneType === context.sceneType || ['slip','concept','recovered'].includes(event.signalFamily)))
       .sort((a,b) => a.at-b.at).at(-1);
     const signalFamily = signal?.signalFamily;
+    if(stepQuestions[context.stageId])return {signalFamily:signalFamily||'',questions:stepQuestions[context.stageId]};
     const topic = compactText(context.slideTopic || '这个概念', 80);
     const questions = {
       slip: ['我刚才代入计算哪一步出偏差了？', '这道题应该先算哪一部分？'],
       concept: conceptQuestions[context.unitId],
-      slide_dwell: [`这一页说的「${topic}」用大白话怎么理解？`, '能举个简单数字例子帮我看懂这一页吗？'],
+      slide_dwell: [`「${topic}」是什么意思？`, '能用几个具体的数解释这一页吗？'],
       unproductive_stage_dwell: ['这一步我应该重点观察哪个量的变化？', '我先试哪一个操作最能看清规律？'],
       slideBacktrackFromFailure: ['这一页的内容怎么用到刚才卡住的那一步上？', '刚才做错的地方对应这页哪句话？']
     }[signalFamily];
@@ -478,6 +500,15 @@
     }
 
     const progressFrames = new WeakMap();
+    function syncInitialStage(frame,stageId){
+      if(frame.dataset.coreScene!=='true'||!frame.getClientRects().length)return;
+      const unit=win.getUnit?.();
+      const stage=stageId||frame.dataset.initialStage;
+      delete frame.dataset.initialStage;
+      if(stage&&win.CoreLearningActivity?.enterStage(unit,stage)){
+        win.analyticsTrack?.('courseware_stage_enter',{unitId:unit.id,source:'courseware_semantic',data:{stageId:stage,sceneType:frame.dataset.contextSceneType}});
+      }
+    }
     function releaseProgressFrame(frame,binding=progressFrames.get(frame)) {
       if(!binding?.restoring)return;
       win.clearTimeout(binding.restoreTimer);
@@ -501,6 +532,11 @@
       releaseProgressFrame(frame);
       const channel = win.crypto.randomUUID(),binding={key,channel};progressFrames.set(frame,binding);
       let saved = null; try { saved = JSON.parse(win.localStorage.getItem(key)||'null'); } catch {}
+      if(frame.dataset.restartPractice==='true'&&frame.dataset.coreScene!=='true'){
+        delete frame.dataset.restartPractice;
+        saved=null;
+        try{win.localStorage.removeItem(key);}catch{}
+      }
       const remote=frame.dataset.coreScene==='true'?options.readNativeProgress?.(key):null;
       if(remote&&(!saved||(Number(remote._savedAt)||0)>(Number(saved._savedAt)||0)))saved=remote;
       if(frame.dataset.coreScene==='true'&&saved?.version===1){
@@ -520,6 +556,7 @@
         binding.restoreTimer=win.setTimeout(()=>{if(progressFrames.get(frame)===binding)releaseProgressFrame(frame,binding);},3500);
       }
       postFrame(frame,{type:'cq:progress-config',channel,saved});
+      if(!binding.restoring)syncInitialStage(frame);
     }
     function syncProgressFrames() {
       for(const frame of resolveRoot()?.querySelectorAll?.('iframe')||[]){
@@ -1228,7 +1265,10 @@
       }
       if(type==='cq:progress-restored'){
         const binding=progressFrames.get(frame);
-        if(binding?.channel===event.data.channel&&binding.key===progressIdentity(frame))releaseProgressFrame(frame,binding);
+        if(binding?.channel===event.data.channel&&binding.key===progressIdentity(frame)){
+          releaseProgressFrame(frame,binding);
+          syncInitialStage(frame,event.data.stageId);
+        }
         return;
       }
 

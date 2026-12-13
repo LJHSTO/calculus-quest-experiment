@@ -6,7 +6,7 @@ assert.equal(C.profile(a,require('../lib/research-controls').defaults).maxEscala
 assert.equal(typeof C.optionsFor,'function','需要按研究条件区分选项');
 assert.ok(!C.optionsFor('D5',true).some(x=>x[0]==='request'),'实验组不能把被动助手选成常规条件');
 assert.ok(C.optionsFor('D5',false).some(x=>x[0]==='request'),'普通学习保留个人关闭主动帮助的选择');
-const x=structuredClone(a);x.D5.value='request';assert.throws(()=>C.validate(x,{experimental:true}),/主动/);
+const x=structuredClone(a);x.D5.value='request';assert.throws(()=>C.validate(x,{experimental:true}),/先询问或直接显示/);
 for(const d of C.dimensions){
   assert.ok(C.reasonsFor(d.id).length>=4);
   for(const o of C.optionsFor(d.id,true))assert.ok(C.previewFor(d.id,o[0]).length>20);

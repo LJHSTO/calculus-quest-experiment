@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync(require("node:path").join(__dirname,
   "../app/main/knowledge-assistant.js"), "utf8");
 const start = source.indexOf("  function executeProactiveAction(");
-const end = source.indexOf("  function acceptProactiveSuggestion(", start);
+const end = source.indexOf("  async function acceptProactiveSuggestion(", start);
 assert.ok(start >= 0 && end > start);
 function fixture({ locked = false, allowed = true, selected = "simulation", navigation = true } = {}) {
   const calls = [];

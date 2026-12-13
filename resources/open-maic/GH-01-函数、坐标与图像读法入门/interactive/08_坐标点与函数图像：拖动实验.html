@@ -223,7 +223,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
 #placement-options summary{margin-bottom:6px}#height-feedback:not(:empty){padding:6px 0}
 body[data-coordinate-core] :is(#hud,#instructions,.r8-primary-controls,.r8-actions,#message-overlay,#main-btn,#reset-btn){display:none!important}
 body[data-coordinate-core] .r8-guidance .r7-guide{display:none!important}
-</style><script src="../../主动探索证据/native-task-observation.js"></script><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=batch3"></script>
+</style><script src="../../主动探索证据/native-task-observation.js"></script><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -459,6 +459,29 @@ body{display:block!important;overflow:auto!important;max-height:none!important}
 #height-task button:disabled{opacity:.55}
 #height-task #height-next-case{width:100%;margin-top:8px;background:#c4b5fd}
 #height-feedback:not(:empty){padding:8px 10px;border-left:3px solid #a5b4fc;background:#172338}
+#height-task :is(.height-field,button)[hidden],body[data-core-positioning] #placement-options{display:none!important}
+#height-task :is(#height-question,#height-instructions){margin:4px 0 10px;line-height:1.6}
+#height-task .height-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,28%);align-items:center;gap:8px;margin:8px 0;padding:9px;background:#18243a;border-radius:8px;color:#edf3ff;font-size:15px;line-height:1.45}
+#height-task .height-field input{min-width:0;width:100%;min-height:40px;border:1px solid #8091aa;border-radius:6px;color:#f8fafc;background:#0e192b;font:inherit;font-variant-numeric:tabular-nums;padding:6px;box-sizing:border-box}
+#height-task .height-field input:focus-visible{outline:3px solid #9ed9fe;outline-offset:2px}
+#height-task .height-field input:disabled{color:#b3f2d7;border-color:#468a7d}
+#height-task button[type=submit]{width:100%;margin-top:4px}
+#height-feedback{margin:10px 0 0;line-height:1.55}
+#height-feedback:empty{display:none}
+@media(min-width:768px) and (max-height:570px){
+ #height-task{padding:9px;margin-bottom:0}
+ #height-task :is(#height-question,#height-instructions,#height-feedback){margin:4px 0 7px;font-size:14px;line-height:1.45}
+ #height-task .height-field{margin:6px 0;padding:6px;font-size:14px}
+ #height-task #height-stage{font-size:14px;margin-bottom:2px}
+ #height-task #height-feedback:not(:empty){padding:6px 8px}
+}
+body[data-core-positioning] #controls>.section-title{display:none}
+@media(max-width:767px){
+ body[data-core-positioning] #app-container{grid-template-rows:minmax(250px,43dvh) auto!important}
+ body[data-core-positioning] #app-container>:is(.r8-figure,#canvas-container){grid-row:1!important}
+ body[data-core-positioning] #controls{grid-row:2!important}
+ body[data-core-positioning] .r8-guidance{display:none}
+}
 @media(max-width:767px){
   body[data-coordinate-core] #app-container{grid-template-rows:auto minmax(300px,55dvh)!important}
   body[data-coordinate-core] #controls{grid-row:1}
@@ -473,14 +496,10 @@ body{display:block!important;overflow:auto!important;max-height:none!important}
       <span id="height-stage" data-task-progress role="status" hidden></span>
       <p id="height-question">当 x = 2 时，按 y = 2x + 1，点该放在哪个高度？</p>
       <p id="height-instructions">拖动图上的橙点，或输入纵坐标后点击「提交定位」。</p>
-      <label for="height-answer">纵坐标 y</label>
-      <fieldset id="coordinate-counterexample" hidden><legend>检验候选规则</legend>
-        <p>x=1 时，2x+1 和 x²+2 都得到 3。请各算一次 x=2，区分这两条规则。</p>
-        <label>2x+1 的输出 <input id="coordinate-rule-a" type="number" step="any"></label>
-        <label>x²+2 的输出 <input id="coordinate-rule-b" type="number" step="any"></label>
-      </fieldset>
-      <label id="coordinate-nearby" hidden>附近折线靠近的空心圈高度 <input id="coordinate-hole" type="number" step="any"></label>
-      <div class="height-entry"><input id="height-answer" type="number" step="any" required><button type="submit" data-primary-control="true">提交定位</button></div>
+      <label class="height-field" id="coordinate-nearby" hidden><span>① 空心圈的高度</span><input id="coordinate-hole" type="number" step="any" aria-describedby="height-instructions"></label>
+      <label class="height-field" for="height-answer"><span id="height-label">纵坐标 y</span><input id="height-answer" type="number" step="any" aria-describedby="height-instructions" required></label>
+      <label class="height-field" id="coordinate-counterexample" hidden><span>② 另一条规则<br>y = x² + 2 的输出</span><input id="coordinate-rule-b" type="number" step="any" aria-describedby="height-instructions"></label>
+      <button type="submit" data-primary-control="true">提交定位</button>
       <p id="height-feedback" role="status"></p>
       <button id="height-next-case" type="button" hidden>继续下一组</button>
     </form>
@@ -563,16 +582,38 @@ const coreCoordinateCases=[{x:2,rule:'linear'},{x:-2,rule:'quadratic'},{x:2,rule
 let coordinateCase=0,heightAttempted=false;
 const currentCoordinateCase=()=>coreCoordinateCases[deeperCoordinateCore?coordinateCase:0];
 function syncCoordinateChallenge(){
-  const c=currentCoordinateCase();
   const stage=document.getElementById('height-stage');
   stage.hidden=!deeperCoordinateCore;
-  stage.textContent='当前第 '+(coordinateCase+1)+' / 3 组 · '+(coordinateCase===0?'直线':coordinateCase===1?'抛物线':'空心点与实心点')+(heightAttempted?' · 已核对':'');
-  document.getElementById('height-question').textContent=deeperCoordinateCore
-    ?(coordinateCase===0?'直线':coordinateCase===1?'第二组 · 抛物线':'第三组 · 空心点与实心点')+'：当 x = '+c.x+' 时，按 '+functions[c.rule].label+'，纵坐标是多少？'
-    :'当 x = 2 时，按 y = 2x + 1，点该放在哪个高度？';
-  document.getElementById('height-instructions').textContent=deeperCoordinateCore
-    ?(coordinateCase===2?'读出实际取到的高度':'算出纵坐标')+'，填好后点击「提交定位」，也可拖动橙点作答。'
-    :'拖动橙点到目标高度，或输入纵坐标后点击「提交定位」。';
+  const compare=deeperCoordinateCore&&CQCoursewareOptions.active;
+  const prompts=[
+    compare?'当 x = 1 时，两条规则的输出都是 3。换成 x = 2，两条规则各得到多少？':'当 x = 2 时，直线 y = 2x + 1 上的点有多高？',
+    '第二组用的是抛物线 y = x²。当 x = −2 时，点的纵坐标是多少？',
+    compare?'在 x = 2 这条竖线上，空心圈和实心点分别有多高？':'找到 x = 2 处的实心点，它的纵坐标是多少？'
+  ];
+  const instructions=[
+    compare?'拖动橙点可填第一格。第二格用另一条规则计算。':'拖动橙点或输入高度，再提交定位。',
+    '把负数连同负号一起平方。拖动橙点或输入高度，再提交定位。',
+    compare?'沿水平网格线向左读纵轴。橙色滑块只改第二格。':'从实心点向左读纵轴。拖动橙色滑块或填写高度，再提交定位。'
+  ];
+  stage.textContent='第 '+(coordinateCase+1)+' / 3 组 · '+['比较两条规则','负数的平方','空心圈和实心点'][coordinateCase]+(heightAttempted?' · 已通过':'');
+  document.getElementById('height-question').textContent=prompts[coordinateCase];
+  document.getElementById('height-instructions').textContent=instructions[coordinateCase];
+  const concept=document.querySelector('.r9-concept');
+  if(concept)concept.textContent=[
+    '两个算式里的 x 是同一个数。图上画的是第一条规则对应的直线。',
+    '先看横坐标，再算纵坐标。纵坐标的正负决定点在横轴的哪一边。',
+    '空心圈表示这条线在这里留空。实心点表示输入恰好等于 2 时，函数实际取到的位置。'
+  ][coordinateCase];
+  document.getElementById('height-label').textContent=[
+    compare?'① 图中直线 y = 2x + 1 的纵坐标':'直线上的纵坐标 y',
+    '抛物线上的纵坐标 y',compare?'② 实心点的高度，也就是函数值 f(2)':'实心点的高度 f(2)'
+  ][coordinateCase];
+  for(const input of document.querySelectorAll('#height-task input')){
+    const visible=!input.closest('[hidden]');
+    input.disabled=heightAttempted||!visible;
+    input.required=visible&&!heightAttempted;
+  }
+  document.querySelector('#height-task button[type=submit]').hidden=heightAttempted;
   const next=document.getElementById('height-next-case');
   next.hidden=!(deeperCoordinateCore&&coordinateCore&&coordinateCase<2&&heightAttempted); next.textContent=coordinateCase===0?'继续第二组 · 抛物线':coordinateCase===1?'继续第三组 · 空心点与实心点':'三组都已完成';
   next.style.display=next.hidden?'none':'';
@@ -745,7 +786,7 @@ function drawGrid() {
   ctx.stroke();
 
   // Axis labels
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#b4c3d6';
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'center';
 
@@ -783,7 +824,7 @@ function drawFunctionCurve() {
   const fn = functions[state.functionType];
   const xMin = fn.xRange[0], xMax = fn.xRange[1];
 
-  ctx.strokeStyle = 'rgba(167, 139, 250, 0.25)';
+  ctx.strokeStyle = 'rgba(167, 153, 255, 0.88)';
   ctx.lineWidth = 3;
   ctx.setLineDash([8, 6]);
   ctx.beginPath();
@@ -806,13 +847,23 @@ function drawFunctionCurve() {
   if(state.functionType==='holeAssigned'){
     const hole=m2c(2,4), solid=m2c(2,1);
     ctx.beginPath();ctx.arc(hole.x,hole.y,7,0,Math.PI*2);ctx.fillStyle='#0f172a';ctx.fill();ctx.strokeStyle='#fbbf24';ctx.lineWidth=3;ctx.stroke();
-    ctx.beginPath();ctx.arc(solid.x,solid.y,5,0,Math.PI*2);ctx.fillStyle='#f97316';ctx.fill();
-    ctx.fillStyle='#fbbf24';ctx.font='12px sans-serif';ctx.fillText('空心点 (2, 4)',hole.x+9,hole.y-7);ctx.fillStyle='#f97316';ctx.fillText('实心点 (2, 1)',solid.x+9,solid.y+16);
+    ctx.beginPath();ctx.arc(solid.x,solid.y,7,0,Math.PI*2);ctx.fillStyle='#5eead4';ctx.fill();
+    ctx.save();
+    ctx.textAlign='right';ctx.font='bold 13px sans-serif';
+    ctx.fillStyle='#fbbf24';ctx.fillText('空心圈',hole.x-13,hole.y-8);
+    ctx.fillStyle='#5eead4';ctx.fillText('实心点',solid.x-13,solid.y-8);
+    ctx.restore();
   }
 }
 
 function drawTargetMarkers() {
   if (!state.running || state.ended) return;
+  if(coordinateCore){
+    const x=m2c(currentCoordinateCase().x,0).x;
+    ctx.save();ctx.setLineDash([3,5]);ctx.strokeStyle='#94a3b8';
+    ctx.beginPath();ctx.moveTo(x,12);ctx.lineTo(x,canvasH-15);ctx.stroke();ctx.restore();
+    return;
+  }
 
   state.dots.forEach((dot, i) => {
     if (dot.locked) return;
@@ -847,7 +898,7 @@ function drawTargetMarkers() {
 }
 
 function drawHintLines() {
-  if (!config.showHints || !state.running || state.ended) return;
+  if (coordinateCore || !config.showHints || !state.running || state.ended) return;
 
   state.dots.forEach(dot => {
     if (dot.locked) return;
@@ -883,8 +934,19 @@ function drawHintLines() {
   });
 }
 
-function drawDot(dot, index) {
+function markerPosition(dot) {
   const pos = m2c(dot.mx, dot.my);
+  if (coordinateCore && coordinateCase===2) pos.x+=Math.min(42,Math.max(22,canvasW-pos.x-20));
+  return pos;
+}
+function drawDot(dot, index) {
+  const pos = markerPosition(dot);
+  if(coordinateCore&&coordinateCase===2){
+    ctx.save();
+    ctx.strokeStyle='#fb923c';ctx.setLineDash([3,3]);ctx.beginPath();
+    ctx.moveTo(m2c(dot.mx,dot.my).x+10,pos.y);ctx.lineTo(pos.x-10,pos.y);ctx.stroke();
+    ctx.restore();
+  }
   const radius = 12;
 
   // Update canvas positions
@@ -921,10 +983,10 @@ function drawDot(dot, index) {
   if (dot.locked) {
     dotColor = '#34d399';
     borderColor = '#059669';
-  } else if (dist < 0.15) {
+  } else if (!coordinateCore && dist < 0.15) {
     dotColor = '#fbbf24';
     borderColor = '#d97706';
-  } else if (dist < 0.3) {
+  } else if (!coordinateCore && dist < 0.3) {
     dotColor = '#f59e0b';
   }
 
@@ -954,7 +1016,7 @@ function drawDot(dot, index) {
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText((index + 1).toString(), pos.x, pos.y);
+  ctx.fillText(coordinateCore?'↕':String(index+1), pos.x, pos.y);
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -1139,6 +1201,7 @@ function resetSimulation() {
 
 function setCoreMode(active) {
   coordinateCore = active;
+  document.body.toggleAttribute('data-core-positioning',active&&deeperCoordinateCore);
   document.body.toggleAttribute('data-coordinate-core',active);
   document.getElementById('height-task').hidden = !active;
   document.getElementById('back-to-height').hidden = active;
@@ -1168,6 +1231,12 @@ function finishCore(dot) {
   updateProgress();updateStateDisplay();draw();
 }
 document.getElementById('height-task').addEventListener('focusin',()=>CQCoursewareOptions.enter('height:'+coordinateCase));
+document.getElementById('height-answer').addEventListener('input',event=>{
+  if(!coordinateCore||state.ended||!state.dots.length||window.__cqRestoringProgress)return;
+  const y=event.target.valueAsNumber;
+  const [low,high]=functions[state.functionType].yRange;
+  if(Number.isFinite(y)&&y>=low&&y<=high){state.dots[0].my=y;draw();}
+});
 document.getElementById('height-task').addEventListener('submit',event=>{
   event.preventDefault();
   const input=document.getElementById('height-answer'),value=input.valueAsNumber;
@@ -1177,7 +1246,7 @@ document.getElementById('height-task').addEventListener('submit',event=>{
   if(CQCoursewareOptions.active){
     verification.verification='rule_point_v1';
     if(coordinateCase===0){
-      const outputs=['coordinate-rule-a','coordinate-rule-b'].map(id=>document.getElementById(id).valueAsNumber);
+      const outputs=[value, document.getElementById('coordinate-rule-b').valueAsNumber];
       if(!outputs.every(Number.isFinite)){updateHeightFeedback('先填写两条规则在 x=2 的输出。');return;}
       verification.rule_outputs=outputs;matched=matched&&outputs[0]===5&&outputs[1]===6;
     }
@@ -1190,22 +1259,21 @@ document.getElementById('height-task').addEventListener('submit',event=>{
   }
   reportHeight('number',value,matched,verification);
   if(matched) finishCore(dot);
-  else updateHeightFeedback(coordinateCase===2&&value===4?'同一横坐标上有两处标记。哪一处记录这个输入的实际输出？':value===dot.correctMy?'再独立核对一遍其他读数或规则输出。':NativeTaskObservation.describe('GH-01-K02',{case_index:coordinateCase,height:value})?.feedback||'核对输入所对应的高度。');
+  else updateHeightFeedback(NativeTaskObservation.describe('GH-01-K02',{case_index:coordinateCase,height:value,...verification})?.feedback||'再看一遍每个空旁边的说明。');
 });
 document.getElementById('height-next-case').addEventListener('click',()=>{
   if(!deeperCoordinateCore||coordinateCase>=2||!heightAttempted)return;
   coordinateCase+=1;openCore();
-  document.getElementById('height-answer').focus();
+  document.querySelector('#height-task input:enabled')?.focus();
 });
 function syncRulePointFields(){
   document.getElementById('coordinate-counterexample').hidden=!CQCoursewareOptions.active||coordinateCase!==0;
   document.getElementById('coordinate-nearby').hidden=!CQCoursewareOptions.active||coordinateCase!==2;
-  document.getElementById('height-answer').setAttribute('aria-label',coordinateCase===2?'该横坐标真正定义的函数值 f(2)（实心点）':'目标点的纵坐标');
   CQCoursewareOptions.enter('height:'+coordinateCase);
 }
 function openCore() {
   syncRulePointFields();
-  for(const id of ['coordinate-rule-a','coordinate-rule-b','coordinate-hole'])document.getElementById(id).value='';
+  for(const input of document.querySelectorAll('#height-task input'))input.value='';
   setCoreMode(true); state.functionType=currentCoordinateCase().rule;heightAttempted=false;
   document.getElementById('height-answer').disabled=false;
   document.getElementById('height-answer').value='';
@@ -1217,6 +1285,13 @@ function openCore() {
   updateHeightFeedback('');syncCoordinateChallenge();updateCoordinateSystem();startSimulation();
 }
 document.getElementById('back-to-height').addEventListener('click',openCore);
+window.CQNativeTaskFocus=({stageId,reset})=>{
+  if(reset){
+    coordinateCase={'height:0':0,'height:1':1,'height:2':2}[stageId]??coordinateCase;
+    openCore();
+  }
+  return document.querySelector('#height-task input:enabled');
+};
 
 function checkLock(dot) {
   const dist = Math.abs(dot.my - dot.correctMy);
@@ -1224,9 +1299,12 @@ function checkLock(dot) {
 
   if (coordinateCore) {
     const aligned=dist<=Math.min(threshold,0.5);
-    if(CQCoursewareOptions.active&&(coordinateCase===0||coordinateCase===2)){
-      document.getElementById('height-answer').value=String(Number(dot.my.toFixed(2)));
-      updateHeightFeedback('拖动读数已填入。核对所有读数后提交定位。');return;
+    if(deeperCoordinateCore){
+      dot.my=Math.round(dot.my);
+      const input=document.getElementById('height-answer');
+      input.value=String(dot.my);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      updateHeightFeedback(coordinateCase===2?'已把滑块的高度填入实心点一栏，请核对两格后提交。':'橙点的高度已填入。核对后点击「提交定位」。');return;
     }
     reportHeight('drag',Number(dot.my.toFixed(3)),aligned);
     if (aligned) finishCore(dot);
@@ -1295,7 +1373,7 @@ function findDotAt(pos) {
   let nearest=null, best=20*20;
   for(const dot of state.dots){
     if(dot.locked)continue;
-    const p=m2c(dot.mx,dot.my),d=(pos.x-p.x)**2+(pos.y-p.y)**2;
+    const p=markerPosition(dot),d=(pos.x-p.x)**2+(pos.y-p.y)**2;
     if(d<best){nearest=dot;best=d;}
   }
   return nearest;
@@ -1486,9 +1564,12 @@ animationLoop();
 
 
 CQSimulationState.install('GH-01-K02',{
- get:()=>({coordinateCore,coordinateCase,heightAttempted,heightDraft:document.getElementById('height-answer').value,heightFeedback:document.getElementById('height-feedback').textContent,functionType:state.functionType,numDots:config.numDots,tolerance:config.snapTolerance,hints:config.showHints,started:state.running||state.paused||state.ended,ended:state.ended,dots:state.dots.slice(0,12).map(d=>({x:d.mx,y:d.my,locked:d.locked}))}),
+ get:()=>({coordinateCore,coordinateCase,heightAttempted,ruleDraft:document.getElementById('coordinate-rule-b').value,holeDraft:document.getElementById('coordinate-hole').value,heightDraft:document.getElementById('height-answer').value,heightFeedback:document.getElementById('height-feedback').textContent,functionType:state.functionType,numDots:config.numDots,tolerance:config.snapTolerance,hints:config.showHints,started:state.running||state.paused||state.ended,ended:state.ended,dots:state.dots.slice(0,12).map(d=>({x:d.mx,y:d.my,locked:d.locked}))}),
  set:s=>{const num=CQSimulationState.number;if(!Object.hasOwn(functions,s.functionType))return;coordinateCase=deeperCoordinateCore&&[1,2].includes(s.coordinateCase)?s.coordinateCase:0;syncRulePointFields();heightAttempted=deeperCoordinateCore&&s.heightAttempted===true;setCoreMode(s.coordinateCore===true&&s.functionType===currentCoordinateCase().rule);document.getElementById('placement-options').open=!coordinateCore;state.functionType=s.functionType;config.numDots=Math.round(num(s.numDots,6,3,12));config.snapTolerance=num(s.tolerance,35,10,80);config.showHints=[0,1].includes(s.hints)?s.hints:1;const fn=functions[state.functionType];state.dots=(Array.isArray(s.dots)?s.dots:[]).slice(0,12).filter(d=>typeof d.x==='number'&&Number.isFinite(d.x)&&d.x>=fn.xRange[0]&&d.x<=fn.xRange[1]&&typeof d.y==='number'&&Number.isFinite(d.y)&&d.y>=fn.yRange[0]&&d.y<=fn.yRange[1]).map(d=>({mx:d.x,my:d.y,correctMy:fn.fn(d.x),locked:d.locked===true&&Math.abs(d.y-fn.fn(d.x))<1e-7,glowIntensity:0,color:'#f97316'}));state.lockedCount=state.dots.filter(d=>d.locked).length;state.ended=s.ended===true&&state.dots.length>0&&state.lockedCount===state.dots.length;state.running=s.started===true&&!state.ended;state.paused=state.running&&!coordinateCore;if(coordinateCore){if(state.dots.length!==1||state.dots[0].mx!==currentCoordinateCase().x){initDots();state.ended=false;}// The deployed single-case widget could save an ended draft without a v2 submission.
   heightAttempted=heightAttempted&&state.ended;
+  if(deeperCoordinateCore)config.showHints=0;
+  if(typeof s.ruleDraft==='string')document.getElementById('coordinate-rule-b').value=s.ruleDraft;
+  if(typeof s.holeDraft==='string')document.getElementById('coordinate-hole').value=s.holeDraft;
   const needsConfirmation=deeperCoordinateCore&&state.ended&&!heightAttempted;
   if(needsConfirmation){state.ended=false;state.dots[0].locked=false;state.lockedCount=0;}
   state.running=!state.ended;document.getElementById('height-answer').value=s.heightDraft||(needsConfirmation?String(state.dots[0].my):'');document.getElementById('height-answer').disabled=state.ended;document.querySelector('#height-task button[type=submit]').disabled=state.ended;updateHeightFeedback(needsConfirmation?'已恢复上次填写的纵坐标。请点击「提交定位」完成第一组。':String(s.heightFeedback||'').replace(/ (?:点击「继续第二组 · 抛物线」。|本节两组均已提交，可以进入检测。)$/u,'').slice(0,250));syncCoordinateChallenge();}state.dragging=null;state.particles=[];if(state.animationId)cancelAnimationFrame(state.animationId);document.getElementById('func-display').textContent=fn.label;document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',(b.getAttribute('onclick')||'').includes("'"+state.functionType+"'")));for(const [key,value] of [['num_dots',config.numDots],['snap_tolerance',config.snapTolerance],['show_hints',config.showHints]]){document.getElementById(key+'-slider').value=value;document.getElementById(key+'-display').textContent=key==='show_hints'?(value?'是':'否'):value;}document.getElementById('main-btn').textContent=state.ended?'重新开始':state.running?'继续':'启动';document.getElementById('main-btn').classList.toggle('ended',state.ended);document.getElementById('message-overlay').classList.remove('show');updateCoordinateSystem();updateStateDisplay();updateProgress();draw();}
@@ -1706,7 +1787,7 @@ CQSimulationState.install('GH-01-K02',{
  const points=['GH-01-K01','GH-01-K02','GH-01-K03','GH-02-K01','GH-02-K02','GH-02-K03'];
  const concepts=[
   '函数是一条固定的对应规则。x是输入，f(x)是按规则得到的输出。在允许的输入范围内，每个输入必须有、而且只能有一个输出；两个不同输入可以得到同一个输出。只看到几个样本，还不能确定所有输入的规则。',
-  '图像上的点写成(x,y)：先读横坐标x，再读纵坐标y。若规则是y=f(x)，就把x代入，核对算出的f(x)是否等于y。坐标可以为负；转动视角、改变刻度都不会改变这个等式。',
+  '读点时先看横坐标，再看纵坐标。要检查一个点是否在图像上，把横坐标代入规则，比较算出的输出和点的纵坐标。',
   '判断增减时，先固定一个区间，再按x从小到大比较。严格上升要求区间内任取x₁<x₂，都有f(x₁)<f(x₂)。输出为负也可以上升。一个不满足的输入对就能否定“全程上升”，几个满足的点却不能证明它。',
   '极限描述输入靠近某个位置时，输出趋近什么数。目标输入a、趋近值L和点值f(a)是三件事；考察附近时排除x=a。数表可以帮助发现趋势，但判断要有对所有足够近输入都适用的规则。输入不断增大时，也可以考察输出是否趋近固定的数。',
   '左极限看x<a的一侧，右极限看x>a的一侧。双侧有限极限存在，需要两侧分别趋近有限数，而且这两个数相等。点值f(a)不会改变附近趋势；两侧不相等、无界或没有共同趋近值，都不能得到双侧有限极限。',

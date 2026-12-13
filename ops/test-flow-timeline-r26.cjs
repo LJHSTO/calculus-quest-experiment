@@ -33,5 +33,5 @@ for (const stage of catalogue.timeline.filter(s => s.id !== 'pilot')) {
 assert(!sections['final-survey'].items.some(q => q.id.startsWith('scenario_')));
 assert(sections['final-survey'].items.some(q => q.id === 'mc_configuration_permission'));
 assert.equal(catalogue.counts.currentMathItems, 37);
-assert.equal(catalogue.counts.supportCheckItems, 96);
+assert.equal(catalogue.counts.supportCheckItems, 172);
 console.log(JSON.stringify({ passed: true, phases: catalogue.timeline.length, formalSurveyDefinitions: measures.surveys.length, finalByArm: catalogue.counts.finalSurveyByArm, pilotOnly: (sections['pilot-survey']?.items || []).length, noDuplicateSurveyDefinitions: true }));

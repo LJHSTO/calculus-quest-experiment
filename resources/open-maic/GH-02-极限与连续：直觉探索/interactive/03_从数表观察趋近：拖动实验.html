@@ -1167,7 +1167,7 @@ body[data-core-table-v2] #core-sample-status .sample-slot small{font-size:11px;f
 body[data-core-table-v2] #table-options [data-extra-function]{display:none!important}
 body[data-core-table-v2] #controls{scroll-padding-top:64px}
 body[data-core-table-v2] #table-auto-title{display:none!important}
-</style><script src="../../主动探索证据/native-task-observation.js"></script><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=batch3"></script>
+</style><script src="../../主动探索证据/native-task-observation.js"></script><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <body>
 <script type="application/json" id="widget-config">
@@ -1401,7 +1401,15 @@ window.addEventListener('DOMContentLoaded',()=>{
   syncSplitTable();
   CQCoursewareOptions.enter(trendSubmitted?'point_change':'trend');
 });
-window.CQNativeTaskFocus=()=>{
+window.CQNativeTaskFocus=({stageId,reset}={})=>{
+  if(reset){
+    state.predictionChecked=false;
+    pointChangeInput.value='';
+    trendSubmitted=stageId==='point_change'&&trendSubmitted;
+    if(!trendSubmitted)document.getElementById('prediction-input').value='';
+    showPrediction(false);
+    CQCoursewareOptions.enter(trendSubmitted?'point_change':'trend');
+  }
   if(!trendSubmitted)return document.getElementById('prediction-input');
   if(!state.predictionChecked)return pointOptions.querySelector('[aria-pressed=true]')||pointOptions.firstElementChild;
   const result=document.getElementById('pred-result');

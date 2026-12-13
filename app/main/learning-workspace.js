@@ -375,7 +375,7 @@
   const ongoingSupport = document.createElement('button');
   ongoingSupport.type = 'button';
   ongoingSupport.id = 'workspace-support-capsule';
-  ongoingSupport.textContent = '知点 · 本轮点拨进行中 · 点此继续';
+  ongoingSupport.textContent = '继续上次的帮助';
   ongoingSupport.hidden = true;
   ongoingSupport.onclick = () => global.TaskSupport?.reopen();
   const assistantTab = shell.querySelector('.workspace-mobile-nav [data-workspace-pane="assistant"]');
@@ -967,7 +967,7 @@
     const playback = $("#classroom-playback");
     const pager=$('.classroom-controlbar .openmaic-page-nav');
     if(pager){if(pager.dataset.lectureUnit!==unit?.id)pager.remove();else pager.hidden=canvasMode!=='slide';}
-    playback.hidden = !surface || unit?.type !== "knowledge";
+    playback.hidden = !surface || unit?.type !== "knowledge" || Boolean(surface?.querySelector('.has-advanced-challenge:not(.advanced-show-original)'));
     if (playback.hidden) return;
     const sources = Array.from(surface.querySelectorAll(".coach-line[data-playback-speech], .coach-line[data-audio-src]"));
     const lecturePage=surface.querySelector('[data-openmaic-page]');

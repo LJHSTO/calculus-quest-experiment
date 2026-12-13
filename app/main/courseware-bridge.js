@@ -43,7 +43,7 @@
   function saveProgress() {
     if (!progressChannel || pendingProgress || window.__cqRestoringProgress) return;
     const fields=progressFields().map((n,index)=>({id:n.id,index,tag:n.tagName,type:n.type,value:String(n.value||'').slice(0,2000),checked:Boolean(n.checked),open:Boolean(n.open)}));
-    post('cq:progress-save',{channel:progressChannel,saved:{version:1,fields,revealed:document.querySelectorAll('.step.on').length,custom:window.CQCoursewareProgress?.get?.()||null,native:window.CQNativeProgress?.get?.()||null,simulation:window.CQSimulationProgress?.get?.()||null}});
+    post('cq:progress-save',{channel:progressChannel,saved:{version:1,fields,stageId:window.CQCoursewareOptions?.stage,revealed:document.querySelectorAll('.step.on').length,custom:window.CQCoursewareProgress?.get?.()||null,native:window.CQNativeProgress?.get?.()||null,simulation:window.CQSimulationProgress?.get?.()||null}});
   }
   function restoreProgress(saved) {
     if (!saved || saved.version!==1 || !Array.isArray(saved.fields)) return;
@@ -72,7 +72,11 @@
       const reveal=document.getElementById('rv');
       if(reveal&&document.querySelector('#stage .steps'))for(let i=document.querySelectorAll('.step.on').length;i<Math.min(3,Number(saved.revealed)||0);i++)reveal.click();
       pendingProgress=null;
-    } finally {requestAnimationFrame(()=>{window.__cqRestoringProgress=false;post('cq:progress-restored',{channel:progressChannel});if(pendingTaskFocus){const request=pendingTaskFocus;pendingTaskFocus=null;focusNativeTask(request);}});}
+    } finally {requestAnimationFrame(()=>{
+      window.__cqRestoringProgress=false;
+      post('cq:progress-restored',{channel:progressChannel,stageId:saved.stageId||window.CQCoursewareOptions?.stage});
+      if(pendingTaskFocus){const request=pendingTaskFocus;pendingTaskFocus=null;focusNativeTask(request);}
+    });}
   }
   document.addEventListener('DOMContentLoaded',()=>restoreProgress(pendingProgress));
   window.addEventListener('cq:progress-ready',()=>restoreProgress(pendingProgress));
@@ -1405,11 +1409,19 @@
     const {extension=false,stageId='',target:destination=''}=request;
     const visible=n=>Boolean(n?.getClientRects().length&&!n.closest('[hidden]')&&getComputedStyle(n).visibility!=='hidden'&&!n.disabled);
     if(extension&&document.querySelector('#placement-options'))document.querySelector('#placement-options').open=true;
-    // Prioritize the live exercise phase, not an earlier hidden step. The
-    // native state remains untouched; this message is navigation only.
+    const reset=request.reset===true&&!extension;
+    if(reset){
+      document.querySelectorAll('.r7-continue').forEach(node=>node.remove());
+      const feedback=document.getElementById('cq-notice');
+      if(feedback)feedback.hidden=true;
+    }
     const preferred=extension?['#placement-options button','.func-btn:not(.active)','.preset-btn:not(.active)']
       :['#conclusion-section #options-container button','#input-section #out-a','#input-controls input','#explanation button','#repair-jump.active input','#repair-hole.active input','#height-task input','#prediction-panel input','#core-side-judgment','#mainBtn','#main-btn','.screen.active .r7-continue','.screen.active input','.screen.active button'];
-    const destinationControl=!extension&&window.CQNativeTaskFocus?.({stageId,target:destination});
+    const destinationControl=!extension&&window.CQNativeTaskFocus?.({stageId,target:destination,reset});
+    if(reset){
+      post('cq:core-stage-enter',{stageId:window.CQCoursewareOptions?.stage||stageId,reset:true});
+      saveProgress();
+    }
     const target=visible(destinationControl)?destinationControl:preferred.map(selector=>[...document.querySelectorAll(selector)].find(visible)).find(Boolean);
     if(target){target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true});}
   }
@@ -1422,7 +1434,7 @@
     if (event.source !== PARENT || !event.data || typeof event.data !== "object") return;
     const type = String(event.data.type || "");
     if(originalCore&&['cq:focus-core-task','cq:focus-core-extension'].includes(type)){
-      focusNativeTask({extension:type==='cq:focus-core-extension',stageId:event.data.stageId,target:event.data.target});
+      focusNativeTask({extension:type==='cq:focus-core-extension',stageId:event.data.stageId,target:event.data.target,reset:event.data.reset});
       return;
     }
     if(type==='cq:progress-config'){
@@ -1465,10 +1477,25 @@
   });
   document.addEventListener("click", reportClick, true);
   document.addEventListener("pointerdown", rememberPointerStart, true);
-  document.addEventListener('pointerdown',()=>post('cq:interaction-busy',{busy:true}),true);
-  document.addEventListener('pointerup',()=>post('cq:interaction-busy',{busy:false}),true);
-  document.addEventListener('pointercancel',()=>post('cq:interaction-busy',{busy:false}),true);
-  window.addEventListener('blur',()=>post('cq:interaction-busy',{busy:false}));
+  const activePointers=new Set();
+  let editTimer=null;
+  function reportBusy(){
+    post('cq:interaction-busy',{busy:activePointers.size>0||editTimer!==null});
+  }
+  // Keep the form still between a value change and the following submit.
+  function editing(event){
+    if(!event.isTrusted||!event.target.matches?.('input,textarea,select'))return;
+    clearTimeout(editTimer);
+    editTimer=setTimeout(()=>{editTimer=null;reportBusy();},350);
+    reportBusy();
+  }
+  document.addEventListener('input',editing,true);
+  document.addEventListener('change',editing,true);
+  document.addEventListener('pointerdown',event=>{activePointers.add(event.pointerId);reportBusy();},true);
+  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,event=>{
+    activePointers.delete(event.pointerId);reportBusy();
+  },true);
+  window.addEventListener('blur',()=>{activePointers.clear();clearTimeout(editTimer);editTimer=null;reportBusy();});
   document.addEventListener("pointerup", reportPointerEnd, true);
   document.addEventListener("pointercancel", clearPointerStart, true);
   document.addEventListener("keydown", rememberParameterStart, true);

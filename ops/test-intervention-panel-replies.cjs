@@ -37,7 +37,7 @@ async function learner(browser, placement, authority, unit='GH-01-K01',followup=
     const prior=(await (await fetch(url,{headers})).json()).data.record;
     const answers=structuredClone(prior?.answers||defaults);
     for(const [id,a] of Object.entries(answers)){a.value=({D1:'standard',D2:'boundary',D3:depth,D4:placement,D5:authority,D6:followup})[id];a.reason='try';}
-    const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,expectedRevision:prior?.revision||0})});
+    const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,priorities:['independent_space'],expectedRevision:prior?.revision||0})});
     if(!r.ok)throw Error('preference save '+r.status);
     await KnowledgeAssistant.reloadLearnerPolicy();return (await r.json()).data.record.profile;
   },{placement,authority,defaults:preferences.defaults(),followup,depth});
@@ -274,7 +274,7 @@ async function quizCase(browser,placement,authority,legacy=false,fromInvitation=
       const next=page.locator('#learning-action-dock [data-learning-primary-action]');
       await button(host,'先收起 ▾').click();
       await host.waitFor({state:'hidden'});
-      assert.equal(await next.innerText(),'先回应本题复盘');
+      assert.equal(await next.innerText(),'先选择怎样回顾这道题');
       await next.click();
       await host.waitFor();
       assert.equal(await page.evaluate(()=>getUnit().id),unit);
@@ -291,7 +291,7 @@ async function quizCase(browser,placement,authority,legacy=false,fromInvitation=
         const resolution=page.waitForResponse(r=>isPostpone(r.request()));
         await button(host,'加入待复盘').click();
         await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().busy);
-        assert.equal(await next.innerText(),'先回应本题复盘');
+        assert.equal(await next.innerText(),'先选择怎样回顾这道题');
         assert.equal(await page.evaluate(()=>getUnit().id),unit);
         release();
         const receipt=await resolution;
@@ -331,7 +331,7 @@ async function quizCase(browser,placement,authority,legacy=false,fromInvitation=
     assert.equal(await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().replyQuestionId),offer.questionId);
     if(placement==='inline'){
       const next=page.locator('#learning-action-dock [data-learning-primary-action]');
-      assert.equal(await next.innerText(),'先结束本题复盘');
+      assert.equal(await next.innerText(),'先结束这道题的回顾');
       await button(host,'结束本轮帮助').click();
       await page.waitForFunction(()=>!TaskSupport.quizReviewBlock());
       await next.click();
@@ -355,7 +355,9 @@ async function invitationControls(browser){
       assert.deepEqual(await page.evaluate(()=>{
         const c=KnowledgeAssistant.designSpaceSnapshot().supportCycle;return [c.id,c.status,c.blockedUntil];
       }),[active.id,active.status,active.blockedUntil]);
-      await button(page,'知点 · 本轮点拨进行中 · 点此继续').click();
+      await button(page,'继续上次的帮助').click();
+      await host.locator('.support-inquiry:visible').waitFor();
+      assert.equal(await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle.id),active.id);
       if(name==='本节免打扰')await host.getByText('为什么现在提醒？ · 换个问题问',{exact:true}).click();
       await button(host,name).click();
       await page.waitForFunction(reason=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.closeReason===reason,expected);
@@ -403,7 +405,7 @@ async function coreHelpByLesson(browser){
   // GH-01-K01 and GH-02-K02 are covered by coreRecoveryCase and sideCoachReturn.
   const cases=[
     ['GH-01-K02','height:0',async frame=>{
-      await frame.locator('#coordinate-rule-a').fill('5');
+
       await frame.locator('#coordinate-rule-b').fill('6');
       for(const value of ['4','6']){
         await frame.locator('#height-answer').fill(value);
@@ -451,6 +453,17 @@ async function coreHelpByLesson(browser){
       assert.equal(cycle.inquiry.stage?.stageId,stage);
       await button(invite,'请知点点拨一下').click();
       await page.locator('.support-goal-message:not(.support-inquiry):visible').waitFor();
+      await page.locator('[data-task-check-action]:visible').first().click();
+      await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status==='awaiting_check');
+      const check=await page.evaluate(()=>KnowledgeAssistant.designSpaceSnapshot().supportCycle.check);
+      assert.equal(check.selection?.stageId,stage,JSON.stringify({stage,checkId:check.id}));
+      assert.equal(check.selection.difficulty,'practice');
+      assert.equal(check.selection.priorCorrect,false);
+      assert.equal(Object.hasOwn(check,'answer'),false);
+      const checkOptions=page.locator('.knowledge-proactive-verification-options:visible button');
+      await checkOptions.first().click();
+      await button(page,'提交独立检查').click();
+      await page.waitForFunction(id=>KnowledgeAssistant.designSpaceSnapshot().supportCycle?.checkResult?.checkId===id,check.id);
       console.log('PASS verified difficulty and help',point,stage);
     }finally{await page.close();}
   }
@@ -521,7 +534,7 @@ async function sideCoachReturn(browser){
     await page.evaluate(()=>LearningWorkspace.openCore());
     const frame=page.frameLocator('[data-original-core-task] iframe');
     const details=frame.locator('#core-side-options');
-    await details.locator('summary').click();
+    if(!await details.evaluate(n=>n.open))await details.locator('summary').click();
     await frame.locator('#approach_speed-slider').fill('3');
     await frame.locator('#epsilon-slider').fill('0.05');
     await details.locator('summary').click();
@@ -534,7 +547,6 @@ async function sideCoachReturn(browser){
     await button(host,'请知点点拨一下').click();
     const reply=host.locator('.support-goal-message:not(.support-inquiry)');
     assert.match(await reply.innerText(),/调整观察参数.*靠近距离.*0\.10 和 0\.05.*启动/s);
-    await frame.locator('.preset-btn').filter({hasText:'情形 B'}).click();
     await button(host,'打开靠近距离').click();
     const range=frame.locator('#epsilon-slider');
     await range.waitFor();
@@ -554,9 +566,12 @@ async function sideCoachReturn(browser){
 
 async function quizCoursewareReturn(browser,point){
   const unit=point+'-formative',side=point==='GH-02-K02';
+  const lessonIndex=Object.keys(require('../app/shared/core-learning-task').originalScenes).indexOf(point);
+  assert(lessonIndex>=0);
   const page=await learner(browser,'inline','cue',point);
   try{
     await require('./test-three-arm-browser').nativeLesson(page,point,'A',{openQuiz:false});
+    const passed=await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit()).completedStages);
     const frame=page.frameLocator('[data-original-core-task] iframe');
     if(side)await frame.getByRole('button',{name:/^情形 A/}).click();
     // This rehearsal opens a lesson in isolation, so prepare its assessment
@@ -566,7 +581,7 @@ async function quizCoursewareReturn(browser,point){
       selectUnit(id);await syncLearningSnapshot('side_quiz_return_test');
     },unit);
     const bank=require('../lib/assessments/functions-limits-registry');
-    const [correctItem,reviewItem]=bank.formative(side?4:5,bank.version);
+    const [correctItem,reviewItem]=bank.formative(lessonIndex,bank.version);
     const wrong=reviewItem.options.find(o=>!reviewItem.answer.includes(o.value));
     const answer=(question,value)=>page.locator(`.question-card[data-question="${question.id}"] input[value="${value}"]`);
     await answer(correctItem,correctItem.answer[0]).check();
@@ -578,8 +593,34 @@ async function quizCoursewareReturn(browser,point){
     },reviewItem.id).then(handle=>handle.jsonValue());
     const host=page.locator(hosts);
     await button(host,'回课件练习').click();
-    if(side){
+    if(point==='GH-01-K01'){
+      await frame.locator('#input-grid button:focus').waitFor();
+      await frame.locator('#input-grid button').filter({hasText:/^2$/}).click();
+      for(const field of ['#out-a','#out-b']){
+        assert.equal(await frame.locator(field).inputValue(),'');
+        assert(await frame.locator(field).isEnabled());
+      }
+    }else if(point==='GH-01-K02'){
+      await frame.locator('#coordinate-hole:focus').waitFor();
+      for(const field of ['#coordinate-hole','#height-answer']){
+        assert.equal(await frame.locator(field).inputValue(),'');
+        assert(await frame.locator(field).isEnabled());
+      }
+    }else if(point==='GH-01-K03'){
+      await frame.locator('#construction-height-0:focus').waitFor();
+      assert.match(await frame.locator('#level-info').innerText(),/第 2 \/ 3 关/);
+      assert.deepEqual(await frame.locator('#input-controls input:enabled').evaluateAll(fields=>fields.map(field=>field.value)),['0','0','0']);
+      await frame.locator('#construction-height-0').fill('4');
+    }else if(point==='GH-02-K01'){
+      await frame.locator('#table-point-options button:focus').waitFor();
+      assert.equal(await frame.locator('#table-point-options button[aria-pressed=true]').count(),0);
+      assert.equal(await frame.locator('#table-point-options button:enabled').count(),3);
+      assert.equal(await frame.locator('#core-sample-status .sample-slot.recorded').count(),4);
+    }else if(side){
       await frame.locator('.preset-btn.active').filter({hasText:'情形 C'}).waitFor();
+      await frame.locator('#mainBtn:focus').waitFor();
+      assert.equal(await frame.locator('#core-side-judgment').inputValue(),'');
+      assert.equal(await frame.locator('#side-basis').inputValue(),'');
       await frame.getByRole('button',{name:/^情形 B/}).click();
       await frame.locator('#mainBtn').click();
       await frame.locator('#core-side-classification').waitFor();
@@ -587,11 +628,14 @@ async function quizCoursewareReturn(browser,point){
       assert.equal(await frame.locator('#side-basis').inputValue(),'each');
     }else{
       await frame.locator('#repair-jump.active input#jump-left:focus').waitFor();
-      assert.equal(await frame.locator('#jump-left').inputValue(),'-1');
-      assert.equal(await frame.locator('#jump-right').inputValue(),'4');
-      assert.equal(await frame.locator('#jump-choice').inputValue(),'cannot');
+      assert.equal(await frame.locator('#jump-left').inputValue(),'');
+      assert.equal(await frame.locator('#jump-left').isEnabled(),true);
+      assert.equal(await frame.locator('#jump-right').inputValue(),'');
+      assert.equal(await frame.locator('#jump-right').isEnabled(),true);
+      assert.equal(await frame.locator('#jump-choice').inputValue(),'');
+      assert.equal(await frame.locator('#jump-choice').isEnabled(),true);
     }
-    assert.equal(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit()).stageCount),side?3:2);
+    assert.deepEqual(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit()).completedStages),passed);
     await page.evaluate(()=>syncLearningSnapshot('quiz_courseware_return_test'));
     await page.reload();
     await page.waitForFunction(({point,unit})=>getUnit()?.id===point&&state.returnToQuiz?.unitId===unit,{point,unit});
@@ -599,6 +643,7 @@ async function quizCoursewareReturn(browser,point){
     await page.waitForFunction(({unit,decisionId})=>getUnit()?.id===unit&&KnowledgeAssistant.designSpaceSnapshot().offer?.decisionId===decisionId,{unit,decisionId:offer.decisionId});
     assert.equal(await answer(correctItem,correctItem.answer[0]).isChecked(),true);
     assert.equal(await answer(reviewItem,wrong.value).isChecked(),true);
+    console.log('PASS quiz return, interactive retry and original answers',point);
   }finally{await page.close();}
 }
 
@@ -728,6 +773,7 @@ async function cueActivityReceipt(browser, restoredActivity=false){
         for(const offer of data.data?.directOffers||[]){
           if(offer?.kind==='mastery_enrichment'&&offer.activity?.kind==='compare'){
             offer.kind='repeated_parameter';
+            delete offer.stageId;
             offer.title='看看另一组输入和输出';
             offer.body='选一个关于函数规则的问题，对照两组输入的结果。';
             offer.assistantPrompt=offer.body;
@@ -764,7 +810,10 @@ async function cueActivityReceipt(browser, restoredActivity=false){
       assert.equal(result,selection.expected);
     }
     await page.reload();
-    await page.waitForFunction(({decisionId,expected})=>{const offer=KnowledgeAssistant.designSpaceSnapshot().offer;return offer?.decisionId===decisionId&&offer.activityState?.selected===expected;},selection);
+    await page.waitForFunction(({decisionId,expected})=>{const offer=KnowledgeAssistant.designSpaceSnapshot().offer;return offer?.decisionId===decisionId&&offer.activityState?.selected===expected;},selection).catch(async error=>{
+      const state=await page.evaluate(()=>{const s=KnowledgeAssistant.designSpaceSnapshot();return {kind:s.offer?.kind,stage:s.stageId,offerStage:s.offer?.stageId,selected:s.offer?.activityState?.selected,current:s.unitId,help:s.supportCycle?.status};});
+      throw new Error(error.message+' '+JSON.stringify(state));
+    });
     console.log('Direct cue activity receipt restored after reload',restoredActivity?'from a visible option':'from the activity endpoint');
   }finally{await page.close();}
 }
@@ -782,6 +831,9 @@ if(require.main===module)(async()=>{
     cases.coreRecovery=()=>coreRecoveryCase(browser);
     cases.coreHelpByLesson=()=>coreHelpByLesson(browser);
     cases.sideCoachReturn=()=>sideCoachReturn(browser);
+    for(const point of ['GH-01-K01','GH-01-K02','GH-01-K03','GH-02-K01']){
+      cases['quizReturn-'+point]=()=>quizCoursewareReturn(browser,point);
+    }
     cases.sideQuizReturn=()=>quizCoursewareReturn(browser,'GH-02-K02');
     cases.continuityQuizReturn=()=>quizCoursewareReturn(browser,'GH-02-K03');
     cases.construction=()=>constructionStages(browser);

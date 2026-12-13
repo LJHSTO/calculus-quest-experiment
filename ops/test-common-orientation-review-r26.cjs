@@ -94,7 +94,7 @@ const output=path.join(root,'tmp/common-orientation-review-r26');fs.mkdirSync(ou
       assert(await page.locator('#learner-setup').isVisible(),'计时请求回包之前配置卡已经可见');
       const before=writes.length;
       if(arm==='A')await page.getByRole('button',{name:'我已了解，开始学习',exact:true}).click();
-      else{await page.getByRole('button',{name:'先使用全部默认设置',exact:true}).click();await page.getByRole('button',{name:/保存修改并返回学习|保存并开始学习/}).click();}
+      else{await page.getByRole('button',{name:'先使用全部默认设置',exact:true}).click();await page.locator('.learner-priorities input[value=try_default]').check();await page.getByRole('button',{name:/保存修改并返回学习|保存并开始学习/}).click();}
       await page.waitForTimeout(80);
       assert(!writes.slice(before).some(w=>w.path.endsWith('confirm-defaults')||w.path.endsWith('learner-preferences')),'确认/保存不得越过待回包的计时open');
       release();await page.locator('#learner-setup').waitFor({state:'hidden'});

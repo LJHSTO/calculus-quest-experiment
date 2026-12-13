@@ -373,8 +373,14 @@ function setupLearningCanvasLayoutSync() {
     if (!frame) return;
     if(event.data?.type==='cq:core-stage-enter'){
       const unit=getUnit(),stageId=event.data.stageId;
-      if(frame.dataset.coreScene==='true'&&frame.getClientRects().length&&window.CoreLearningActivity?.enterStage(unit,stageId)){
-        analyticsTrack('courseware_stage_enter',{unitId:unit.id,source:'courseware_semantic',data:{stageId,sceneType:frame.dataset.contextSceneType}});
+      const reset=event.data.reset===true;
+      if(!reset&&frame.dataset.coreScene==='true'&&
+        (frame.dataset.cqContextBridge!=='ready'||frame.hasAttribute('data-native-progress-restoring'))){
+        frame.dataset.initialStage=stageId;
+        return;
+      }
+      if(frame.dataset.coreScene==='true'&&frame.getClientRects().length&&window.CoreLearningActivity?.enterStage(unit,stageId,reset)){
+        analyticsTrack('courseware_stage_enter',{unitId:unit.id,source:'courseware_semantic',data:{stageId,sceneType:frame.dataset.contextSceneType,reset}});
       }
       return;
     }
@@ -661,7 +667,16 @@ function renderCoach(scene, chapterId, unitId) {
   `;
 }
 
+function classroomTrack(unit,sceneOrder){
+  const point=unit?.scene?.content?.knowledgePoint;
+  const order=Number(sceneOrder||point?.slide?.sceneOrder);
+  const scene=order===Number(point?.slide?.sceneOrder)?'slide':
+    point?.resourceCandidates?.find(item=>Number(item.sceneOrder)===order)?.type;
+  return window.ClassroomNarration?.actions(unit?.id,scene);
+}
+
 function knowledgeAudioRoot(unit,sceneOrder=null) {
+  if(sceneOrder&&classroomTrack(unit,sceneOrder))return window.ClassroomNarration.audioRoot;
   const candidate=sceneOrder&&(unit?.resourceCandidates||unit?.scene?.content?.knowledgePoint?.resourceCandidates||[]).find(r=>Number(r.sceneOrder)===Number(sceneOrder));
   if(candidate?.audioRoot)return candidate.audioRoot;
   const root = unit?.scene?.content?.module?.source?.resourceRoot
@@ -671,6 +686,8 @@ function knowledgeAudioRoot(unit,sceneOrder=null) {
 }
 
 function knowledgeAudioActions(unit, sceneOrder = null) {
+  const track=classroomTrack(unit,sceneOrder);
+  if(track)return track;
   const root = knowledgeAudioRoot(unit);
   const order = Number(sceneOrder || unit?.scene?.content?.knowledgePoint?.slide?.sceneOrder || 0);
   const resource = (unit?.resourceCandidates || unit?.scene?.content?.knowledgePoint?.resourceCandidates || [])
@@ -917,7 +934,7 @@ function renderKnowledgeUnit(unit) {
             ${resourceBody}
             <div class="proactive-inline-host" data-proactive-inline-host></div>
           </div>
-          ${selectedTypeId && !coreSelected ? renderKnowledgeAudioPack(unit, {
+          ${selectedTypeId && (!coreSelected||originalCore) ? renderKnowledgeAudioPack(unit, {
             slotKey: `scene-${selectedTypeId}`,
             sceneOrder: candidate?.sceneOrder,
             title: sceneAudioTitle

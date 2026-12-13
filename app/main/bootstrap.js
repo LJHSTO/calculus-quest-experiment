@@ -747,6 +747,8 @@ async function init() {
       await window.LearnerSetup?.refreshPreparation().catch(() => {});
     }
     if (reloadPosition) await restoreLearningPosition(reloadPosition);
+    // Restore the saved lesson before the teacher can choose a new destination.
+    window.Rehearsal?.install();
     renderAll();
     if (typeof setupLearningCanvasLayoutSync === "function") {
       setupLearningCanvasLayoutSync();

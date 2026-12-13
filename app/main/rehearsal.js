@@ -74,12 +74,13 @@
     const current=element('span');current.id='rehearsal-current-stage';current.setAttribute('aria-live','polite');
     const button=element('button','进入环节');button.id='rehearsal-enter';button.type='button';
     const status=element('span');status.setAttribute('role','status');
-    let activeStage,statusTimer;
+    let activeStage,statusTimer,pendingSelection=false;
+    stage.addEventListener('change',()=>{pendingSelection=stage.value!==activeStage;});
     setStage=(id)=>{
       if(id===activeStage)return;
       clearTimeout(statusTimer);
       activeStage=id;
-      if(stages.has(id))stage.value=id;
+      if(!pendingSelection&&stages.has(id))stage.value=id;
       current.textContent='当前 · '+(stages.get(id)||'首页');
       status.textContent='';
     };
@@ -92,6 +93,7 @@
     });
     button.onclick=async()=>{
       const destination=stage.value;
+      pendingSelection=false;
       const from=activeStage||'';
       const lesson=from.replace(/-formative$/,'');
       const quiz=lesson+'-formative';
@@ -126,5 +128,4 @@
     document.body.prepend(bar);document.body.classList.add('local-rehearsal');global.dispatchEvent(new Event('resize'));
   }
   global.Rehearsal=Object.freeze({enter,install,go,trackStage});
-  global.addEventListener('cq:three-arm-state',install);
 })(window);

@@ -78,7 +78,7 @@ async function main(){try{
   const checks=Object.fromEntries(measures.onboardingChecks.map(q=>[q.id,q.correctValue]));
   await api(c,'/api/study/orientation',{answers:{...checks,baseline_rule_boundary:2}});
   const ready=(await api(c,'/api/learning/learner-preferences')).data;c.runId=ready.study.id;
-  if(c.arm==='A')await api(c,'/api/study/confirm-defaults',{});else await api(c,'/api/learning/learner-preferences',{answers:ready.record.answers,expectedRevision:ready.record.revision||1});
+  if(c.arm==='A')await api(c,'/api/study/confirm-defaults',{});else await api(c,'/api/learning/learner-preferences',{answers:ready.record.answers,selectionSource:'defaults_button',priorities:['try_default'],expectedRevision:ready.record.revision||1});
   clients.push(c);
  }));save();console.log('已准备合成账号 '+clients.length+'/'+users);}
  assert.equal(new Set(clients.map(c=>c.runId)).size,users);console.log('完成 '+users+' 个独立合成账号的前测和配置');save();

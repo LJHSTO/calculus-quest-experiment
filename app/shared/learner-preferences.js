@@ -4,38 +4,46 @@
   else root.LearnerPreferences = api;
 })(typeof window === 'undefined' ? globalThis : window, function () {
   'use strict';
-  const version = 'learner-preferences-20261210-v15';
-  const adjustmentWindows = '先选一套；学完第 1 课和之后的回顾时还可以再调整';
+  const version = 'learner-preferences-20261213-v16';
+  const adjustmentWindows = '先选一套帮助方式。学完第 1 课和之后回顾时还可以调整。';
   const fixedTitle = '了解本次学习的知点帮助方式';
-  const fixedBody = '本次学习将按下面这套帮助方式运行。先看一遍各项安排即可开始；学习过程中每次提醒你都可以自主接受、暂缓或结束。';
-  const priorities = [['less_interrupt','少打断连贯思路'],['timely_rescue','卡住时及时拉一把'],['independent_space','多留自己推理空间'],['side_by_side','边看题边对照方便'],['try_default','先按这套试试看']];
-  function validatePriorities(values) {
-    if(!Array.isArray(values)||values.length>2||new Set(values).size!==values.length||values.some(value=>!priorities.some(([id])=>id===value)))throw new Error('最多选择两项整体设置重点');
+  const fixedBody = '本次学习将按下面这套帮助方式运行。请先读一遍。学习时，你可以接受知点的提醒，也可以稍后再看或结束帮助。';
+  const priorities = [
+    ['less_interrupt','我想先把当前这一步想完，少被打断'],
+    ['timely_rescue','我希望卡住时能尽快得到帮助'],
+    ['independent_space','我希望看完提示后能独立解出下一题'],
+    ['side_by_side','我想一边看讲解，一边核对自己的作答'],
+    ['try_default','我还不确定，想先试一课再判断'],
+    ['other','用自己的话说明']
+  ];
+  function validatePriorities(values, note, {draft=false}={}) {
+    if(!Array.isArray(values)||values.length<1||values.length>2||new Set(values).size!==values.length||values.some(value=>!priorities.some(([id])=>id===value)))throw new Error('请选择一到两项目标');
+    if(!draft&&values.includes('other')&&(!note?.trim()||note.length>500))throw new Error('请用自己的话写下目标，最多 500 字');
     return [...values];
   }
   const dimensions = [
     {id:'D1',title:'知点在什么情况下提醒你？',short:'提醒条件',options:[
-      ['standard','较早提醒','提交错误或在同一页停留较久后，知点会根据学习线索判断是否提醒。'],
-      ['selective','先留一次自查','核心互动里先留一次重试。本节检测只错一题时，留约 20 秒自查；错两题时可在提交后提醒。'],
-      ['cautious','多条线索后提醒','结合多条迹象再提醒。本节检测错两题，或错一题并在结果页停留约 45 秒，知点会检查是否需要帮助。']],default:'standard'},
+      ['standard','较早提醒','答错一次，或在同一页停留较久，知点就可能在你停下操作时提醒你。'],
+      ['selective','先留一次自查','核心互动答错后，先自己再试一次。本节检测只错一题时，留约 20 秒自查。两题都错时，提交后就可能收到提醒。'],
+      ['cautious','多条线索后提醒','同一步反复出错，或出错后停住时，知点再判断是否提醒。本节检测两题都错，或只错一题且在结果页停留约 45 秒，也可能收到提醒。']],default:'standard'},
     {id:'D2',title:'每次提醒后，知点要安静多久？',short:'提醒间隔',options:[
       ['boundary','较短等待','帮助结束后通常约 30 秒可再次主动提醒；拒绝或暂缓后会等得更久。'],
       ['quiet','较长等待','帮助结束后通常约 2 分钟可再次主动提醒；拒绝或暂缓后会等得更久。']],default:'boundary'},
     {id:'D3',title:'你希望知点先怎么帮你？',short:'讲解方式',options:[
-      ['hint','给一条关键线索','提示一个关键方向，接下来的推理由你完成。'],
-      ['guided','拆成小步骤引导','用小问题把当前难点拆开，逐步引导你完成。'],
-      ['example','看一个局部例子','用不同情境的例子演示关键一步，留一小步让你自己判断。']],default:'hint'},
+      ['hint','给一条关键线索','知点指出先看哪个条件，后面的计算和判断由你完成。'],
+      ['guided','拆成小步骤引导','知点把当前难点拆成几步，告诉你先看什么、再怎么核对。'],
+      ['example','看一个局部例子','知点换一组数演示当前这一步，再由你完成原题。']],default:'hint'},
     {id:'D4',title:'你希望帮助显示在哪里？',short:'显示位置',options:[
-      ['inline','课件或题目旁','帮助和当前课件或题目并排显示。'],['compact','旁边显示简短提示','完整帮助先收起；点开后在课件或题目旁阅读。'],
-      ['sidebar','右侧知点栏','帮助显示在右侧知点栏，可在栏内继续提问。'],['sidebar_compact','右侧显示简短提示','完整帮助先收起；点开后在右侧知点栏阅读。']],default:'inline'},
+      ['inline','课件或题目旁','讲解贴着当前课件或题目显示，方便你对照着看。'],['compact','旁边显示简短提示','点开简短提示，在课件或题目旁阅读完整帮助。'],
+      ['sidebar','右侧知点栏','讲解集中显示在右侧知点栏，你可以在栏内继续提问。'],['sidebar_compact','右侧显示简短提示','点开简短提示，在右侧知点栏阅读完整帮助。']],default:'inline'},
     {id:'D5',title:'知点出现时，你希望先看到什么？',short:'提醒方式',options:[
-      ['ask','先问我要不要帮助','知点先询问你；同意后再展开帮助。'],
+      ['ask','先问我要不要帮助','知点先问你是否需要帮助，等你同意后再展开讲解。'],
       ['cue','直接展示所选讲解','按你选的讲解方式，在选定位置直接展示帮助。你可以收起或继续提问。'],
       ['request','由我主动打开知点','你打开知点并提出问题；知点不会主动提醒。']],default:'ask'},
     {id:'D6',title:'看完第一轮讲解，希望有哪些快捷操作？',short:'继续帮助',options:[
       ['stop','先自己试','讲解后先回到题目。需要进一步帮助时，可以自己输入问题。'],
       ['adaptive','需要时再问','保留一个“还没懂”按钮，点一次请知点补讲一步。'],
-      ['followup','选择下一步','在适合的帮助轮次展示多个快捷入口，例如拆细、看同类例子或做独立小题。']],default:'followup'}
+      ['followup','选择下一步','看完提示，你可以请知点把步骤再拆细一点、举个同类例子，或自己做一道小题。可选操作会随题目变化。']],default:'followup'}
   ];
   const reasons = [['reviewed_choice','已核对选择'],['fit','适合我平时的学习方式'],['independence','想保留自己思考的空间'],['support','希望卡住时更容易得到支持'],['focus','希望减少打断或操作负担'],['try','不确定，先试用这个选择'],['default','先使用默认设置'],['other','其他原因'],['decline','暂不说明理由']];
   const dimensionReasons={
@@ -51,13 +59,18 @@
   // Goals concern the dimension, not a preferred setting. Keep all historic
   // reason codes readable, without changing the meaning of earlier responses.
   const currentReasons={
-    D1:[['evidence_quality','我在意判断依据是否可靠'],['noticed_difficulty','我在意真正的困难能否被发现'],['mistaken_need','我在意正常思考会不会被当成困难']],
-    D2:[['thinking_rhythm','我在意能否连贯地完成思考'],['wait_for_help','我在意遇到困难后要等多久'],['timing_fit','我想看看提醒能否出现在合适的时刻']],
-    D3:[['connect_knowledge','我想把新内容和已经懂的内容连起来'],['find_reason','我想弄清自己为什么会卡住或做错'],['explain_alone','我想在看过帮助后，能自己说明并完成新题']],
-    D4:[['compare_material','我在意能否方便地对照帮助和课件'],['visual_attention','我在意阅读时注意力怎样分配'],['continue_dialogue','我在意能否方便地找到并继续这段讨论']],
-    D5:[['choose_help','我在意能否自己决定接受这次帮助'],['effort_to_open','我在意看到帮助需要多少操作'],['expected_behavior','我想让知点的出现方式符合自己的预期']],
-    D6:[['sufficient_help','我在意一次帮助是否足够解决困难'],['practice_chance','我在意看过帮助后是否有机会自己尝试'],['end_control','我在意能否清楚地继续或结束帮助']]
+    D1:[['evidence_quality','我希望知点结合几次尝试再提醒'],['noticed_difficulty','我怕自己一直按错误的方法做下去'],['mistaken_need','我有时想得久，想先自己检查一次']],
+    D2:[['thinking_rhythm','我需要时间把上次的提示用到题里'],['wait_for_help','如果又遇到困难，我想尽快再得到提示'],['timing_fit','我想按自己做完一步的速度安排提醒']],
+    D3:[['connect_knowledge','我更容易从熟悉的例子看懂新做法'],['find_reason','我想找出自己从哪一步开始出错'],['explain_alone','我只想知道从哪里入手，后面自己推算']],
+    D4:[['compare_material','我想同时看到题目和知点的讲解'],['visual_attention','我想让题目留在原处，少来回找位置'],['continue_dialogue','我想在固定的地方翻看对话和追问']],
+    D5:[['choose_help','我想每次先判断需不需要帮助'],['effort_to_open','我想少点一次，马上看到讲解'],['expected_behavior','我想提前知道提醒会怎样出现，好安排自己的思路']],
+    D6:[['sufficient_help','我担心只听一遍还不懂，想接着问'],['practice_chance','我想看完就回题目，试试自己能否做出来'],['end_control','我想按当时的困难决定追问、看例子还是做小题']]
   };
+  function reasonComplete(answer,dimension){
+    if(!answer||!answer.reason||['decline','reviewed_choice'].includes(answer.reason))return false;
+    if(answer.reason==='default')return answer.value===dimension.default;
+    return answer.reason!=='other'||Boolean(answer.note?.trim());
+  }
   const allReasonsFor=id=>[...(currentReasons[id]||[]),...(dimensionReasons[id]||[]),...reasons];
   const reasonLabel=(id,value)=>allReasonsFor(id).find(r=>r[0]===value)?.[1]||'';
   const reasonsFor=(id,savedReason='')=>{
@@ -75,6 +88,7 @@
       const a=input[d.id];
       if(context.experimental&&d.id==='D5'&&a?.value==='request')throw new Error('请选择先询问或直接显示提示');
       if(!a || !d.options.some(o=>o[0]===a.value) || !allReasonsFor(d.id).some(r=>r[0]===a.reason))throw new Error('请选择'+d.short+'及选择理由');
+      if(context.studentChoice&&!reasonComplete(a,d))throw new Error('请说明选择「'+d.short+'」的理由');
       if(typeof a.note!=='string'||a.note.length>500)throw new Error('补充说明请控制在500字内');
       if(a.reason==='other'&&!a.note.trim())throw new Error('选择其他原因时，请补充说明');
       return [d.id,{value:a.value,reason:a.reason,note:a.note.trim()}];
@@ -151,5 +165,5 @@
   function planLabels(plan, choices=dimensions) {
     return Object.entries(plan||{}).map(([id,value])=>{const d=choices.find(d=>d.id===id);return [d?.short||d?.label||id,d?.options.find(o=>o[0]===value)?.[1]||'未记录'];});
   }
-  return {version,adjustmentWindows,fixedTitle,fixedBody,priorities,validatePriorities,onboardingSandbox,windowLabels,focusLabels,reasonLabels,planLabels,dimensions,reasons,defaults,validate,profile,surveys,instrument,scoreSurvey,optionsFor,reasonsFor,reasonLabel,previewFor,behaviorSummary,configurationPolicy,displayParts,displayValue};
+  return {version,adjustmentWindows,fixedTitle,fixedBody,priorities,validatePriorities,reasonComplete,onboardingSandbox,windowLabels,focusLabels,reasonLabels,planLabels,dimensions,reasons,defaults,validate,profile,surveys,instrument,scoreSurvey,optionsFor,reasonsFor,reasonLabel,previewFor,behaviorSummary,configurationPolicy,displayParts,displayValue};
 });

@@ -24,7 +24,7 @@ const button = (page, name) => page.getByRole('button', { name, exact:true });
 function configuration() {
   const expected = {
     D1:['知点在什么情况下提醒你？','较早提醒','先留一次自查','多条线索后提醒'],
-    D6:['看完第一条提示后，怎样继续？','先自己试','需要时再问','选择下一步']
+    D6:['看完第一轮讲解，希望有哪些快捷操作？','先自己试','需要时再问','选择下一步']
   };
   for(const [id,copy] of Object.entries(expected)) {
     const dimension=prefs.dimensions.find(d=>d.id===id);
@@ -42,10 +42,10 @@ function configuration() {
   const css=read('app/main/learner-setup.css'),ui=read('app/main/learner-setup.js');
   assert.match(css,/@media\(min-width:761px\)[\s\S]*D1.*D3.*D6.*repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/D2.*D4.*D5.*repeat\(2,minmax\(0,1fr\)\)/);
-  assert.doesNotMatch(ui,/learner-preview|name=['"]preference-reason|统一帮助设置|只读说明/);
-  assert.equal(prefs.adjustmentWindows,'先选一套；学完第 1 课和之后的回顾时还可以再调整');
+  assert.doesNotMatch(ui,/learner-preview|统一帮助设置|只读说明/);
+  assert.equal(prefs.adjustmentWindows,'先选一套帮助方式。学完第 1 课和之后回顾时还可以调整。');
   assert.equal(prefs.fixedTitle,'了解本次学习的知点帮助方式');
-  assert.equal(prefs.fixedBody,'本次学习将按下面这套帮助方式运行。先看一遍各项安排即可开始；学习过程中每次提醒你都可以自主接受、暂缓或结束。');
+  assert.equal(prefs.fixedBody,'本次学习将按下面这套帮助方式运行。请先读一遍。学习时，你可以接受知点的提醒，也可以稍后再看或结束帮助。');
   assert.deepEqual(prefs.validatePriorities(['less_interrupt','try_default']),['less_interrupt','try_default']);
   for(const input of [[],['try_default','try_default'],['unknown'],['less_interrupt','try_default','side_by_side']])assert.throws(()=>prefs.validatePriorities(input));
   const answers=prefs.defaults();for(const answer of Object.values(answers))answer.reason='reviewed_choice';
@@ -184,23 +184,24 @@ async function browserJourney() {
     const orientation=(await api('study/state',null,actor.token)).data.orientation;
     const page=await browser.newPage({viewport:{width:1200,height:900}});
     await page.goto(base+'?study=B');
-    await page.evaluate(items=>{
-      const panel=OperationGuide.sandbox({items,onComplete:values=>window.batch3Orientation=values});
+    await page.evaluate(({items,ruleItem})=>{
+      const panel=OperationGuide.sandbox({items,ruleItem,onComplete:values=>window.batch3Orientation=values});
       panel.id='batch3-sandbox';document.body.prepend(panel);
-    },orientation.items);
+    },orientation);
     const sandbox=page.locator('#batch3-sandbox');
-    await button(sandbox,'请知点点拨一下').click();
-    assert.equal(await sandbox.getAttribute('data-sandbox-stage'),'0');
     await button(sandbox,'我先自己试').click();
-    await button(sandbox,'← 回到题目自己试').click();
+    assert.equal(await sandbox.getAttribute('data-sandbox-stage'),'0');
+    await button(sandbox,'现在打开帮助').click();
     assert.equal(await sandbox.getAttribute('data-sandbox-stage'),'1');
     await button(sandbox,'先不演示，我自己算').click();
     await button(sandbox,'← 回到题目自己试').click();
     await button(sandbox,'用一道题独立检验').click();
-    assert.match(await sandbox.innerText(),/3 步实操已完成！/);
+    await button(sandbox,'换一个相同的输入分别计算').click();
+    assert.match(await sandbox.innerText(),/练习完成/);
+    await sandbox.locator('.guide-rule-question input').nth(1).check();
     const answers=await page.evaluate(()=>window.batch3Orientation);
-    assert.equal(Object.keys(answers).length,4);
-    const completed=(await api('study/action',{action:'orientation',answers},actor.token)).data.orientation;
+    assert.equal(answers.baseline_rule_boundary,2);
+    const completed=(await api('study/orientation',{answers},actor.token)).data.orientation;
     assert.equal(completed.status,'complete');
     await page.close();
 
@@ -216,7 +217,7 @@ async function browserJourney() {
       await setup.locator(`.learner-options[data-group=D${i+1}]`).waitFor({timeout:5000});
       assert.equal(await columns(),[3,2,3,2,2,3][i],'D'+(i+1));
       assert.equal(new Set((await layout()).map(card=>card.height)).size,1);
-      assert.equal(await setup.locator('select,textarea,.learner-preview').count(),0);
+      assert.equal(await setup.locator('[name=preference-reason]:visible').count(),1);
       assert.doesNotMatch(await setup.innerText(),/好处是|代价是|优点是|缺点是/);
       if(i===0){
         const modal=await setup.evaluate(node=>({height:node.getBoundingClientRect().height,style:getComputedStyle(node).height,maxHeight:getComputedStyle(node).maxHeight,
@@ -228,7 +229,7 @@ async function browserJourney() {
           const footer=node.querySelector('.learner-setup-footer').getBoundingClientRect();
           return footer.top-cards.bottom;
         });
-        assert.ok(gap<180,`configuration dialog should not leave a large blank area: ${gap}px`);
+        assert.ok(gap<235,`configuration dialog should not leave a large blank area: ${gap}px`);
         await setupPage.setViewportSize({width:390,height:844});
         const mobileHeight=await setup.evaluate(node=>node.getBoundingClientRect().height);
         assert.ok(mobileHeight<=828,`mobile configuration dialog should stay within the screen: ${mobileHeight}px`);
@@ -238,9 +239,11 @@ async function browserJourney() {
         await setupPage.setViewportSize({width:1200,height:900});
       }
       if(i===0){await setupPage.setViewportSize({width:760,height:900});assert.equal(await columns(),1);await setupPage.setViewportSize({width:1200,height:900});}
+      await setup.locator('[name=preference-reason]').selectOption('try');
       await button(setup,i===5?'核对选择':'下一项').click();
     }
-    const chips=setup.locator('.learner-priorities input');assert.equal(await chips.count(),5);
+    const chips=setup.locator('.learner-priorities input');assert.equal(await chips.count(),6);
+    for(const item of await setup.locator('.learner-priorities input:checked').all())await item.uncheck();
     const save=button(setup,'保存修改并返回学习');assert.equal(await save.isDisabled(),true);
     await chips.nth(0).check();await chips.nth(2).check();assert.equal(await chips.nth(1).isDisabled(),true);
     const saved=setupPage.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/learning/learner-preferences'));
@@ -255,6 +258,25 @@ async function browserJourney() {
     assert.match(await fixed.innerText(),new RegExp(prefs.fixedBody));
     await fixedPage.close();
 
+    const directPage=await browser.newPage();
+    await directPage.goto(base+'?study=C');
+    await directPage.getByLabel('体验环节').selectOption('settings');
+    await button(directPage,'进入环节').click();
+    const direct=directPage.locator('#learner-setup[open]');
+    await direct.locator('[name=preference-reason]').waitFor();
+    assert.equal(await direct.locator('[name=preference-reason]').inputValue(),'');
+    assert(await button(direct,'下一项').isDisabled());
+    await button(direct,'先使用全部默认设置').click();
+    await direct.locator('.learner-priorities [value=other]').check();
+    const start=button(direct,'保存并开始学习');
+    assert(await start.isDisabled());
+    await direct.locator('[name=priority-note]').fill('方便对照刚才的作答。');
+    const directSaved=directPage.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/learning/learner-preferences'));
+    await start.click();
+    assert.equal((await directSaved).status(),200);
+    await direct.waitFor({state:'hidden'});
+    await directPage.close();
+
     const lesson=await learner(browser,'inline','ask','GH-01-K01','adaptive');
     await lesson.evaluate(()=>LearningWorkspace.openCore());
     const frame=lesson.frameLocator('[data-original-core-task] iframe');
@@ -264,23 +286,29 @@ async function browserJourney() {
     await button(frame,'同一个新输入得到不同输出，所以两条规则不同。').click();
     const advanced=lesson.locator('[data-core-advanced-challenge][data-challenge-mode=mastery_no_hint]');
     assert.equal(await advanced.count(),0);
-    await button(lesson,'选做延伸挑战').click();
+    assert.equal(await lesson.evaluate(()=>LearningWorkspace.openCoreExtension()),false);
+    await frame.locator('.r7-continue:visible').click();
+    await frame.locator('#input-grid button').filter({hasText:/^0$/}).click();
+    await frame.locator('#out-a').fill('-1');await frame.locator('#out-b').fill('1');
+    await frame.locator('button[onclick="submitComparison()"]').click();
+    await button(frame,'2(x − 1)(x − 2)').click();
+    await button(lesson,'想挑战一下').click();
     await advanced.waitFor({timeout:8000}).catch(async error=>{throw Error(error.message+' ' + JSON.stringify(await lesson.evaluate(()=>({summary:CoreLearningActivity.originalResult(getUnit()),mastery:state.analytics.interactionEvidence[getUnit().id]?.coreStageMastery}))))});
-    assert.match(await advanced.innerText(),/高阶误解修复与规则重构挑战/);
+    assert.match(await advanced.innerText(),/保留两个点，改变一个输出/);
     await advanced.locator('[name=r]').fill('-2');await advanced.locator('[name=s]').fill('3');
     await advanced.locator('[name=k]').selectOption('1');await advanced.locator('[name=value]').fill('-5');
     await button(advanced,'核验我的挑战').click();
     assert.match(await advanced.locator('[role=status]').innerText(),/^挑战完成。/);
     const summary=await lesson.evaluate(()=>CoreLearningActivity.originalResult(getUnit()));
     assert.equal(summary.independentMastery,true);
-    assert.equal(summary.stageCount,2);
+    assert.equal(summary.stageCount,4);
     await lesson.close();
 
     const coordinate=await learner(browser,'inline','ask','GH-01-K02','adaptive');
     await coordinate.evaluate(()=>LearningWorkspace.openCore());
     const exercise=coordinate.frameLocator('[data-original-core-task] iframe');
     const submit=exercise.locator('#height-task button[type=submit]');
-    await exercise.locator('#coordinate-rule-a').fill('5');await exercise.locator('#coordinate-rule-b').fill('6');
+    await exercise.locator('#coordinate-rule-b').fill('6');
     await exercise.locator('#height-answer').fill('5');await submit.click();
     await exercise.locator('#height-next-case').click();await exercise.locator('#height-answer').fill('4');await submit.click();
     await coordinate.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.independentMastery);

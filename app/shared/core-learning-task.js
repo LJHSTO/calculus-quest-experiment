@@ -169,7 +169,16 @@
     'GH-02-K03':['repair_decision','repair_value']
   });
   const splitTableStages=['trend','point_change'];
-  const validStage=(point,stage)=>requiredOriginalStages[point]?.includes(stage)||point==='GH-02-K01'&&splitTableStages.includes(stage);
+  const validStage=(point,stage)=>requiredOriginalStages[point]?.includes(stage)
+    ||point==='GH-02-K01'&&splitTableStages.includes(stage)
+    ||point==='GH-01-K03'&&stage==='construction:3';
+  function helpMatchesStage(point,help,stage,passed=false){
+    if(!help||help.status==='awaiting_check'||!validStage(point,stage))return true;
+    if(help.kind==='mastery_enrichment'||help.inquiry?.purpose==='enrichment_opportunity'||help.need?.need==='enrichment')return true;
+    const source=help.inquiry?.stage?.stageId||help.inquiry?.observed?.stageId||help.stageId;
+    if(!validStage(point,source))return true;
+    return source===stage&&(!passed||help.inquiry?.purpose==='reflection_opportunity'||help.kind==='exploration_reflection');
+  }
   const ruleReasons=[['counterexample','same_rule','more_samples'],['double_product','single_product','wrong_root']];
   function reasonIndex(round,value){return Number.isInteger(value)?value:ruleReasons[round]?.indexOf(value);}
   function independentMastery(records){
@@ -297,6 +306,7 @@
         value.kind='attempt';value.correct=p.judgment===value.comparisonGroup;
         if(p.verification==='limit_point_v1'){
           if(!['each','average','point'].includes(basis))return null;
+          value.observed.verification=p.verification;
           value.correct=value.correct&&basis==='each';
           if(basis!=='each')value.misconceptionCode=basis==='point'?'point_equals_limit_trap':'average_equals_limit_trap';
         }
@@ -436,6 +446,7 @@
     return 'slip';
   }
   function perspectiveCollision(point, errorFocus, observed = {}) {
+    if(point==='GH-01-K02'&&observed.stageId?.startsWith('height:')&&observed.nextCue)return observed.nextCue;
     if(observed.misconceptionCode==='hollow_circle_as_value')return '沿 x=2 的竖线比较两个标记。哪个标记属于函数在这个输入处的定义？';
     if(observed.misconceptionCode==='point_equals_limit_trap')return '先遮住实心点。从两侧各选两个越来越近的位置，它们的读数各朝哪里走？';
     if(observed.misconceptionCode==='average_equals_limit_trap')return '分别追踪左右两列读数。如果每次平均都相同，能据此说明两列各自趋向同一个数吗？';
@@ -455,5 +466,5 @@
     return line?.replace('{input}', Number.isFinite(input) ? ' x = ' + input + ' ' : '同一个输入')
       || '把刚才的操作和提交结果并排看。你想先核对哪一步？';
   }
-  return Object.freeze({validStage,reasonIndex,independentMastery,firstPassMastery,perspectiveCollision,originalErrorFocus,version,observationScope,attemptScope,definitions,verifyObservation,verifyAttempt,originalVersion,legacyOriginalVersion,originalScenes,requiredOriginalStages,verifyOriginalEvent,summarizeOriginal,boundedOriginalDraft});
+  return Object.freeze({validStage,helpMatchesStage,reasonIndex,independentMastery,firstPassMastery,perspectiveCollision,originalErrorFocus,version,observationScope,attemptScope,definitions,verifyObservation,verifyAttempt,originalVersion,legacyOriginalVersion,originalScenes,requiredOriginalStages,verifyOriginalEvent,summarizeOriginal,boundedOriginalDraft});
 });

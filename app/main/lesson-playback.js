@@ -3,7 +3,11 @@
   let player = null, owner = "", scope = null, binding = "", rate = 1;
   function lecture(target) {
     const page = Number(target?.querySelector('[data-openmaic-page]')?.dataset.openmaicPage || 1);
-    return page > 1 ? getUnit()?.scene?.content?.knowledgePoint?.slide?.lecturePages?.[page - 2] : null;
+    const supplement=page>1&&getUnit()?.scene?.content?.knowledgePoint?.slide?.lecturePages?.[page-2];
+    if(!supplement)return null;
+    const narration=global.ClassroomNarration;
+    const actions=page===2&&narration?.actions(getUnit().id,'supplement');
+    return actions?{...supplement,audioRoot:narration.audioRoot,teachingActions:actions}:supplement;
   }
   const widgetTypes = { widget_highlight:"HIGHLIGHT_ELEMENT", widget_setState:"SET_WIDGET_STATE", widget_annotation:"ANNOTATE_ELEMENT", widget_reveal:"REVEAL_ELEMENT" };
   function post(type, payload = {}) {
@@ -38,7 +42,7 @@
     audio.addEventListener("ended", events.ended);
     audio.addEventListener("error", () => { if (!disposed) events.failed(); });
     const supplement = lecture(scope);
-    const audioRoot = supplement?.audioRoot === 'open-maic/pro-supplements-r11' ? supplement.audioRoot : knowledgeAudioRoot(getUnit(),scope?.querySelector('[data-knowledge-audio-order]')?.dataset.knowledgeAudioOrder);
+    const audioRoot = supplement?.audioRoot || knowledgeAudioRoot(getUnit(),scope?.querySelector('[data-knowledge-audio-order]')?.dataset.knowledgeAudioOrder);
     audio.src = resourceUrl(`resources/${audioRoot}/${a.audioRef}`);
     audio.load();
     return { play: start, pause() { options.paused = true; audio.pause(); },

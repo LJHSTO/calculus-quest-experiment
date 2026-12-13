@@ -25,6 +25,7 @@ async function main(){
       // Synthetic historical snapshot only. The real protocol remains untouched.
       const protocol=JSON.parse(database.exec("SELECT document FROM three_arm_protocols WHERE id='"+run.studyId+"'")[0].values[0][0]);
       protocol.reviewTimingPolicy=oldPolicy;
+      delete protocol.reviewResponsePolicy;
       if(oldPolicy==='structured-review-visible-r45')protocol.reviewMaximumSeconds=180;
       database.run('UPDATE three_arm_protocols SET document=? WHERE id=?',[JSON.stringify(protocol),run.studyId]);
     }
@@ -80,6 +81,20 @@ async function main(){
   assert.deepEqual(cardSaved.answers,{point:null,moment:null,response:null,later:null});
   assert.equal(cardSaved.answersComplete,true);assert.equal(cardSaved.minimumVisibleMet,true);
   assert.equal(cardSaved.cutoffBeforeMinimumVisible,false);assert.equal(cardSaved.helpRoundsAvailable,0);
+
+  const current=fixture('explicit-card');
+  assert.equal(study.review(current.id,[]).reflection.responseRequired,true);
+  pulse(current,true,{focusAnchor:'mostly_independent'});
+  advance(301);
+  pulse(current,false,{focusAnchor:'mostly_independent'});
+  const lateCard={stage:'S1',focusAnchor:'mostly_independent',decision:'keep',reason:'我想再试几次。'};
+  assert.throws(()=>study.completeReview(current.id,{...lateCard,reason:''},[]),/理由/);
+  study.completeReview(current.id,lateCard,[]);
+  const receipt=study.readRecord(current.id,'review','S1');
+  assert.equal(receipt.reason,lateCard.reason);
+  assert.equal(receipt.minimumVisibleMet,false);
+  assert.equal(receipt.complete,false);
+  assert.equal(study.readRecord(current.id,'review_attention','S1').cutoffDraft.reason,'');
 
   // A skipped check or a demonstration does not interrupt consecutive
   // requests for more help. Actual learner attempts do, including archived

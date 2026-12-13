@@ -22,7 +22,7 @@ async function main(base){
       const current=(await (await fetch(url,{headers})).json()).data.record;
       const answers=structuredClone(current.answers);
       answers.D1={value:'selective',reason:'false_alarm',note:''};
-      const response=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,expectedRevision:current.revision})});
+      const response=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,selectionSource:'defaults_button',priorities:['independent_space'],expectedRevision:current.revision})});
       const payload=await response.json();
       if(!response.ok)throw Error(payload.message);
       await KnowledgeAssistant.reloadLearnerPolicy();

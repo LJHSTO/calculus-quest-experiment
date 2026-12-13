@@ -87,12 +87,11 @@ async function main(){
       await page.evaluate(()=>TaskSupport.locate());await page.waitForTimeout(250);
       assert.equal(await frameLocator.count(),1,'help does not remount the native task');
       assert.equal((await geometry('game-help-located')).stage.height,before.stage.height,'locating help does not shrink the frame');
-      await invitation.locator('footer button').first().click();
-      await page.waitForFunction(()=>['offered','engaged'].includes(KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status),null,{timeout:60000});
-      await page.getByRole('button',{name:'← 回到课件继续练',exact:true}).click();
+      await invitation.getByRole('button',{name:'想挑战一下',exact:true}).click();
+      await page.locator('[data-core-advanced-challenge]:visible').waitFor();
+      assert.equal(await page.locator('.support-goal-message:visible').count(),0);
+      await page.getByRole('button',{name:'收起挑战',exact:true}).click();
       assert(await page.evaluate(()=>document.querySelector('[data-original-core-task] iframe[data-core-scene=true]')===window.__layoutOriginalFrame),'return must focus the same native frame');
-      await page.evaluate(()=>TaskSupport.locate());
-      await page.getByRole('button',{name:'结束本轮帮助',exact:true}).click();
       await page.waitForFunction(()=>!SupportCycleUI.active(KnowledgeAssistant.designSpaceSnapshot().supportCycle));
     }
     await enter('GH-02-K01');

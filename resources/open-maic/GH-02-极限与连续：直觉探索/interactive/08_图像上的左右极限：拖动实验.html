@@ -1055,7 +1055,7 @@ html body:has(#simCanvas) #cq-limit-simulation .controls-panel { width: 100% !im
 #messageBanner.info { background: #EEF2FF; color: #4338CA; }
 @media (min-width: 720px) { .plot-and-readings { grid-template-columns: minmax(0, 1fr) minmax(190px, 22%); } }
 @media (max-width: 500px) { .hud-overlay { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=batch3"></script>
+</style><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <body>
 
@@ -2020,10 +2020,16 @@ function setFunctionType(type) {
   CQCoursewareOptions.enter('class:'+caseGroup(type));
   syncSideCaseProgress();
 }
-window.CQNativeTaskFocus=({stageId,target})=>{
+window.CQNativeTaskFocus=({stageId,target,reset})=>{
   if(!deeperSideCore)return null;
   const mode={ 'class:same':0,'class:different':1,'class:unbounded':2 }[stageId];
   if(mode!==undefined&&caseGroup(state.functionType)!==caseGroup(mode))setFunctionType(mode);
+  if(reset){
+    sideDrafts.delete(state.functionType);
+    resetSimulation();
+    syncSideCaseProgress();
+    return document.getElementById('mainBtn');
+  }
   if(target==='side-distance'){
     document.getElementById('core-side-options').open=true;
     return document.getElementById('epsilon-slider');

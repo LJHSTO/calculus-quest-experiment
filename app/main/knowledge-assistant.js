@@ -235,6 +235,7 @@
       && !proactiveStudy.agentAssistanceBlocked && !activeProactiveOutcomeSession() && !global.ThreeArmStudyUI?.judgmentActive);
     const scope=proactiveScopeKey(meta);
     const cycleMatchesPage = cycle => {
+      if(!matchesActiveTask(cycle,meta))return false;
       const page = cycle.lecturePage ?? cycle.content?.lecturePage ?? cycle.inquiry?.observed?.slidePage;
       if (cycle.status === 'awaiting_check' || meta.chapterId !== 'V14-C1' || cycle.sceneType !== 'slide') return true;
       return page ? page === meta.lecturePage : !meta.lecturePage || cycle.status === 'queued';
@@ -262,7 +263,7 @@
       ?sceneBound.sceneType:'';
     return {
       scopeKey: proactiveScopeKey(meta), unitId: meta.unitId, unitLabel: meta.unitLabel,
-      unitType: meta.unitType, chapterId: meta.chapterId, sceneType: meta.sceneType, learningSurface: meta.learningSurface, lecturePage:meta.lecturePage,
+      unitType: meta.unitType, chapterId: meta.chapterId, sceneType: meta.sceneType, learningSurface: meta.learningSurface, lecturePage:meta.lecturePage,stageId:meta.stageId,
       taskReady: meta.taskReady, surfaceReady,
       quizSubmitted: meta.quizSubmitted,
       quizResourceUnitId: meta.quizResourceUnitId,
@@ -272,7 +273,7 @@
       taskMessages: messages.map(({id,role,content,error,streaming,streamingStatus,contextRef,guidance,quizReviewFollowUp,assistantIntent,createdAt,provider,fallback})=>({id,role,content,createdAt,provider,fallback:Boolean(fallback),streamingStatus,error:Boolean(error),streaming:Boolean(streaming),contextRef,guidance,quizReviewFollowUp,assistantIntent})),
       checkHistory: eligible ? checkFeedbackHistory(meta) : [],
       taskError: taskRequestError?.unitId===meta.unitId&&taskRequestError.sceneType===(meta.sceneType||'slide')?taskRequestError.message:'',
-      reply: messages.filter(message=>message.role==="assistant"&&!message.error).slice(-1).map(message=>({id:message.id,text:message.content||"",streaming:message.streaming===true}))[0]||null,
+      reply: messages.filter(message=>message.role==="assistant"&&!message.error&&(!meta.stageId||message.contextRef?.stageId===meta.stageId)).slice(-1).map(message=>({id:message.id,text:message.content||"",streaming:message.streaming===true}))[0]||null,
       replyQuestionId: messages.filter(message=>message.role==="assistant"&&!message.error).at(-1)?.contextRef?.questionId || activeContext?.questionId || "",
       signedIn: isSignedInNow(), active: learningViewActive(), locked, quizParticipationOnly,
       ownerKey: isSignedInNow() ? String(state?.participant?.participantId || "") : "",
@@ -740,6 +741,9 @@ const proactiveJustificationDrafts = new Map();
     const lecturePage = learningSurface === 'slide'
       ? Number(document.querySelector('.multi-scene-slide-panel [data-openmaic-page]')?.dataset.openmaicPage) || null
       : null;
+    const nativeTask=learningSurface==='interactive'&&document.querySelector('.multi-scene-scene-panel:not([hidden]) [data-original-core-task]');
+    const challengeOpen=Boolean(nativeTask?.classList?.contains('has-advanced-challenge'));
+    const task=nativeTask&&global.CoreLearningActivity?.currentStage?.(unit);
     const quizSubmitted = Boolean(
       unit?.type === "quiz"
       && (state?.submittedQuizzes || []).includes(unit.id)
@@ -764,6 +768,8 @@ const proactiveJustificationDrafts = new Map();
         || document.querySelector(".core-learning-workspace")?.dataset.classroomSurface !== "interactive"
         || Boolean(scene.candidate && document.querySelector('.multi-scene-scene-panel:not([hidden]) iframe[data-courseware-frame],.multi-scene-scene-panel:not([hidden]) .core-learning-activity[data-core-learning-task]')),
       learningSurface,
+      stageId:challengeOpen?'extension':task?.stageId||'',
+      stagePassed:task?.passed===true,
       lecturePage,
       quizSubmitted,
       isQuiz: unit?.type === "quiz",
@@ -1102,7 +1108,7 @@ const proactiveJustificationDrafts = new Map();
     const status=locked?'paused':snapshot.responsePending||snapshot.supportBusy?'thinking':offering?'offer':continuing?'active':'idle';
     const sidebarOpen=sidebarPanelVisible();
     const wording={
-      paused:'独立作答 · 知点暂停',
+      paused:'知点已暂停',
       thinking:'知点 · 正在回应',
       offer:snapshot.view.placement==='sidebar'&&sidebarOpen?'先收起 ▾':'知点 · 有新建议',
       active:snapshot.view.placement==='sidebar'&&sidebarOpen?'先收起 ▾':'查看知点的帮助',
@@ -1138,9 +1144,10 @@ const proactiveJustificationDrafts = new Map();
         },true);
       }
       control.dataset.companionState=status;
+      control.disabled=locked&&!snapshot.quizParticipationOnly;
       const label=control.querySelector('span');
       const controlWording=snapshot.quizParticipationOnly?'研究参与'
-        :status==='idle'&&control.getAttribute('aria-expanded')==='true'?'先收起 ▾':wording;
+        :!locked&&control.getAttribute('aria-expanded')==='true'&&sidebarOpen?'收起侧栏':wording;
       if(label&&label.textContent!==controlWording)label.textContent=controlWording;
       control.removeAttribute('title');
       if(control.getAttribute('aria-label')!==controlWording)control.setAttribute('aria-label',controlWording);
@@ -1388,7 +1395,7 @@ const proactiveJustificationDrafts = new Map();
 
   function supportResponseStillCurrent(start,current,responseCycleId='') {
     if(!current?.active||!current.signedIn||current.locked)return false;
-    for(const field of ['ownerKey','generation','learningGeneration','runId','scopeKey','unitId','sceneType','lecturePage']){
+    for(const field of ['ownerKey','generation','learningGeneration','runId','scopeKey','unitId','sceneType','lecturePage','stageId']){
       if(start[field]!==current[field])return false;
     }
     const before=start.supportCycle?.id||'',now=current.supportCycle?.id||'';
@@ -1397,7 +1404,16 @@ const proactiveJustificationDrafts = new Map();
     return now===before||Boolean(responseCycleId&&now===responseCycleId);
   }
 
+  function matchesActiveTask(help,meta) {
+    if(help?.status==='awaiting_check')return true;
+    if(meta.stageId==='extension')return help?.stageId==='extension'&&help.kind!=='mastery_enrichment';
+    if(help?.stageId==='extension')return false;
+    if(meta.unitType==='knowledge'&&help?.sceneType&&help.sceneType!==meta.sceneType&&meta.taskReady)return false;
+    return global.CoreLearningTask?.helpMatchesStage?.(meta.unitId,help,meta.stageId,meta.stagePassed)!==false;
+  }
+
   function offerMatchesLecturePage(offer, meta) {
+    if(!matchesActiveTask(offer,meta))return false;
     if (offer?.lecturePage) return offer.lecturePage === meta.lecturePage;
     return !(meta.lecturePage && meta.chapterId === 'V14-C1' && offer?.sceneType === 'slide');
   }
@@ -3732,6 +3748,7 @@ const proactiveJustificationDrafts = new Map();
         content: preparedCopy,
         action: suggestion.action,
         supportLevel: suggestion.supportLevel,
+        stageId:suggestion.stageId||meta.stageId,
         unitId: meta.unitId,
         sceneType: meta.sceneType,
         scopeKey: proactiveScopeKey(meta),
@@ -4877,6 +4894,7 @@ const proactiveJustificationDrafts = new Map();
       && String(prompt.content || "").trim()
       && String(prompt.interventionId || "").trim()
       && (!prompt.unitId || prompt.unitId === meta.unitId)
+      && matchesActiveTask(prompt,meta)
       && (meta.unitType==='knowledge' || (prompt.sceneType || 'slide') === (meta.sceneType || 'slide'))
     );
   }
@@ -4923,7 +4941,7 @@ const proactiveJustificationDrafts = new Map();
     if(sourceFamily&&sourceAt)signals.push({unitId:meta.unitId,sceneType:cycle.sceneType,signalFamily:sourceFamily,at:Date.parse(sourceAt)});
     if(offer?.predictionSignal)signals.push({unitId:meta.unitId,sceneType:offer.sceneType,...offer.predictionSignal});
     return Core.predictLearnerQuestions({...activeContext,unitId:meta.unitId,unitLabel:meta.unitLabel,
-      knowledgePointId:meta.knowledgePointId,sceneType:meta.sceneType,slidePage,
+      knowledgePointId:meta.knowledgePointId,sceneType:meta.sceneType,stageId:meta.stageId,slidePage,
       scope:meta.isQuiz?'quiz':activeContext?.scope,quizSubmitted:meta.quizSubmitted,slideTopic:slideTopic||meta.resourceTitle||meta.unitLabel},signals);
   }
   function openingQuestions(meta=courseMeta()) {
@@ -5195,6 +5213,30 @@ const proactiveJustificationDrafts = new Map();
       context:{surface:'task_offer',decisionId:suggestion.decisionId,unitId:suggestion.unitId||'',questionId:suggestion.questionContext?.questionId||suggestion.questionId||null,supportLevel:suggestion.supportLevel||null,kind:suggestion.kind||null,agentWhy:String(suggestion.why||'').slice(0,200)}});
   }
 
+  function appendExampleDiagram(container,text,stageId){
+    if(!stageId||!text||!global.StageExamples)return;
+    for(let index=0;index<12;index++){
+      const example=global.StageExamples.example(stageId,index);
+      if(!example)return;
+      if(!text.includes(example.text))continue;
+      const figure=document.createElement('div');
+      figure.className='zhidi-example-diagram';
+      figure.dataset.exampleKind=example.kind;
+      figure.setAttribute('role','group');
+      figure.setAttribute('aria-label','例子中的数据对照');
+      for(const [name,value] of example.rows){
+        const row=document.createElement('div');
+        const label=document.createElement('span'),result=document.createElement('strong');
+        label.textContent=name;
+        result.textContent=String(value);
+        row.append(label,result);
+        figure.append(row);
+      }
+      container.append(figure);
+      return;
+    }
+  }
+
   function proactiveInlineOfferNode(suggestion, { recordShown = true } = {}) {
     const meta=courseMeta();
     global.SupportCycleUI?.markCuePresented?.(suggestion);
@@ -5205,7 +5247,7 @@ const proactiveJustificationDrafts = new Map();
     const label = document.createElement("strong");
     const confirmFirst = proactiveOfferNeedsConfirmation(suggestion);
     const enrichmentCue=suggestion.kind==='mastery_enrichment'&&Boolean(global.LearningWorkspace?.openCoreExtension);
-    label.textContent = confirmFirst ? '要不要一起看看这一步？' : {
+    label.textContent = enrichmentCue?'延伸挑战 · 选做':confirmFirst ? '要不要一起看看这一步？' : {
       L1: "说说你的思路", L2: "关键线索", L3: "分步引导", L4: "下一步怎么做", L5: "看个例子"
     }[suggestion.supportLevel] || "试试这一步";
     heading.append(label);
@@ -5254,6 +5296,7 @@ const proactiveJustificationDrafts = new Map();
     }else if(format==="bubble") {
       detail.setAttribute("role","note");detail.setAttribute("aria-label","知点的学习线索");
     }
+    if(!confirmFirst&&!enrichmentCue&&format!=='steps')appendExampleDiagram(detail,suggestion.body,suggestion.stageId);
     if(activityHost.childNodes.length){
       const steps=document.createElement('details'),summary=document.createElement('summary'),reading=proactiveReading;
       steps.className='support-activity-details';steps.open=Boolean(reading.activityOpen);
@@ -5305,7 +5348,7 @@ const proactiveJustificationDrafts = new Map();
       && suggestion.action !== 'switch_representation';
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.textContent = isCue ? '结束本轮帮助' : meta.isQuiz ? '我自己看解析' : '我先自己试';
+    dismiss.textContent = enrichmentCue?'暂不挑战':isCue ? '结束本轮帮助' : meta.isQuiz ? '我自己看解析' : '我先自己试';
     dismiss.addEventListener("click", () => {
       dismissProactiveSuggestion(isCue ? "cue_closed" : "dismiss");
     });
@@ -5314,12 +5357,14 @@ const proactiveJustificationDrafts = new Map();
       const back=document.createElement('button');back.type='button';back.className='is-primary';
       back.textContent=enrichmentCue?'试试延伸挑战':meta.isQuiz||recordShown?'回课件练习':'← 回到题目自己试';
       accept.classList.remove('is-primary');
-      back.addEventListener('click',()=>{
+      back.addEventListener('click',async()=>{
         const currentSnapshot=designSpaceSnapshot();
         if(enrichmentCue){
           const origin={origin:'proactive_decision',decisionId:suggestion.decisionId,interventionId:suggestion.interventionId||'',purpose:'enrichment_opportunity',initiation:'agent_cue',profileRevision:currentSnapshot.researchControls?.revision??null};
-          track('proactive_extension_opened',{decisionId:suggestion.decisionId,scopeKey:proactiveScopeKey(courseMeta()),originContext:origin});
-          global.LearningWorkspace.openCoreExtension(origin);
+          if(proactiveDecision?.decisionId!==suggestion.decisionId||!await dismissProactiveSuggestion('cue_closed'))return;
+          if(global.LearningWorkspace.openCoreExtension(origin)){
+            track('proactive_extension_opened',{decisionId:suggestion.decisionId,scopeKey:proactiveScopeKey(courseMeta()),originContext:origin});
+          }else global.LearningWorkspace.announceSupportAction('挑战还没打开，请从本节的「延伸挑战」再试一次。');
           return;
         }
         track('proactive_return_to_task',{decisionId:suggestion.decisionId,scopeKey:proactiveScopeKey(courseMeta())});
@@ -5337,17 +5382,18 @@ const proactiveJustificationDrafts = new Map();
     if(challenge&&!confirmFirst){
       const premise=document.createElement('p');
       premise.className='proactive-challenge-premise';
-      premise.textContent=challenge.prompt;
+      premise.textContent=challenge.invitation;
       article.append(premise);
     }
-    article.append(content, justify, actions);
+    if(!enrichmentCue||confirmFirst)article.append(content,justify);
+    article.append(actions);
     const choiceStatus=designSpaceSnapshot().taskError;
     if(choiceStatus && !article.querySelector('.task-response-status')){
       const status=document.createElement('p');status.className='task-response-status';status.setAttribute('role','status');
       status.textContent=choiceStatus;article.append(status);
     }
-    const starters=isCue&&promptReplyOptions(suggestion);if(starters)article.append(starters);
-    const reasoning=proactiveOfferReasoning(suggestion);
+    const starters=isCue&&!enrichmentCue&&promptReplyOptions(suggestion);if(starters)article.append(starters);
+    const reasoning=!enrichmentCue&&proactiveOfferReasoning(suggestion);
     if(reasoning){
       if(confirmFirst){
         reasoning.classList.add('support-invitation-disclosure');
@@ -5854,6 +5900,7 @@ const proactiveJustificationDrafts = new Map();
     } else setQuestionMathContent(body, messageText);
     article.append(heading, body);
     if (message.role === "assistant" && !message.streaming && !message.error) {
+      appendExampleDiagram(body,messageText,message.contextRef?.stageId);
       const guidance = message.guidance || {};
       const provenance = guidance.provenance || {};
       if (provenance.show && message.contextRef) {
@@ -7096,7 +7143,7 @@ const proactiveJustificationDrafts = new Map();
     };
     request.previousConversationId=requestPayload.conversationId||'';
     pendingProactivePrompt = null;
-    const localContext=supportCycleId?{...requestPayload.contextRef,supportCycleId}:requestPayload.contextRef;
+    const localContext={...requestPayload.contextRef,...(supportCycleId?{supportCycleId}:{}),...(meta.stageId?{stageId:meta.stageId}:{})};
     const userMessage = {
       id: `local-user-${Date.now()}`,
       createdAt: new Date().toISOString(),
@@ -7673,6 +7720,19 @@ const proactiveJustificationDrafts = new Map();
   window.addEventListener("cq:learning-signal", consumeProactiveSignal);
   window.addEventListener('cq:learning-signal', event => {
     const recorded = event.detail?.event;
+    if(recorded?.eventType==='courseware_stage_enter'||global.CoreLearningTask?.verifyOriginalEvent?.(recorded?.unitId,recorded?.data,recorded?.eventType)?.correct){
+      const meta=courseMeta();
+      if(meta.unitId!==recorded.unitId||!meta.stageId)return;
+      if(proactiveDecision&&!matchesActiveTask(proactiveDecision,meta))clearProactivePresentation();
+      if(pendingProactivePrompt&&!matchesActiveTask(pendingProactivePrompt,meta))pendingProactivePrompt=null;
+      if(recorded.eventType==='courseware_stage_enter'&&!recorded.data?.reset){
+        cancelResponse('context_changed');
+        activeContext=null;
+        CoursewareContext.clearContext();
+      }
+      scheduleDesignSpaceSync();
+      return;
+    }
     if (recorded?.eventType !== 'slide_page_view') return;
     const meta = courseMeta();
     if (meta.sceneType !== 'slide' || meta.unitId !== recorded.unitId) return;
@@ -7716,7 +7776,7 @@ const proactiveJustificationDrafts = new Map();
     sync,
     cancelResponse,
     trackStudentAction: track,
-    designSpaceSnapshot,
+    designSpaceSnapshot,appendExampleDiagram,
     closeLessonOffer(decisionId) {
       if(!decisionId||proactiveDecision?.decisionId!==decisionId||courseMeta().isQuiz)return false;
       return dismissProactiveSuggestion(proactiveOfferNeedsConfirmation(proactiveDecision)?'dismiss':'cue_closed');

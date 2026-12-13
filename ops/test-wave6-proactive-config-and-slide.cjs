@@ -132,7 +132,8 @@ async function checkStudy() {
       // Advance through the actual review heartbeat and then submit the decision.
       const sessionId='test-wave6-visible-session';store.reviewPulse(id,{stage:'final',sessionId,visible:true});
       for(let seconds=0;seconds<review.reviewWindow.minimumSeconds+5;seconds+=4){clock+=4000;store.reviewPulse(id,{stage:'final',sessionId,visible:true});}
-      store.completeReview(id,{stage:'final',...(arm==='C'?{decision:'change'}:{})},cycles);
+      store.completeReview(id,{stage:'final',focusAnchor:'mostly_independent',
+        ...(arm==='A'?{}:{decision:arm==='C'?'change':'keep',reason:'按刚才的练习情况决定。'})},cycles);
       if(arm==='C'){const w=window();assert.equal(w.kind,'final_review_configuration');assert(w.allowed);prefs.save(id,{answers:answers('selective','adaptive'),expectedRevision:prefs.read(id).revision,configurationWindow:w});store.confirm(id,w,{});assert(!store.get(id).pendingConfiguration);}
       if(arm==='B')assert.equal(store.readRecord(id,'final_review','final').decision,'keep');
     }
@@ -189,7 +190,7 @@ async function checkHttp() {
   const server=spawn(process.execPath,['server.js',String(port)],{cwd:root,stdio:'ignore',env:{...process.env,HOST:'127.0.0.1',BASE_PATH:'',NODE_ENV:'development',LOCAL_REVIEW_MODE:'true',TEAM_TEST_CHANNEL:'',TEAM_TEST_PUBLIC_ORIGIN:'',DB_PATH:path.join(dir,'synthetic.db'),ADMIN_TOKEN:randomUUID(),MAIN_LEARNING_PROTOCOL_FILE:'',LLM_PROVIDER:'mock',ASSESSMENT_LLM_ENABLED:'false',GRADING_LLM_PROVIDER:'mock',COACH_NARRATION_LLM_ENABLED:'false',PROACTIVE_POLICY_MODE:'active',PROACTIVE_EXPERIMENT_ID:'wave6-test',PROACTIVE_EXPERIMENT_CHAPTER_ID:chapter,PROACTIVE_PARTICIPATION_MODE:'implicit-pilot',PROACTIVE_ASSIGNMENT_SALT:'wave6-test',PROACTIVE_EXPERIMENT_ARMS:'treatment_full',PROACTIVE_DISPLAY_ARMS:'treatment_full',PROACTIVE_ADAPTER_VERSION:'functions-limits-adapter-r37',RESEARCH_CONTROLS_ENABLED:'true',RESEARCH_CONTROLS_DEMO:'true',RATE_LIMIT_MAX:'10000'}});
   const base=`http://127.0.0.1:${port}/api/`;
   async function api(token,route,body){const r=await fetch(base+route,{method:body?'POST':'GET',headers:{'X-Study-Arm':'B','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});const value=await r.json();assert.equal(r.status,200,route+' '+(value.message||''));return value;}
-  async function student(d1,d5){const {token}=await api('', 'rehearsal/start',{arm:'B',round:randomUUID()});const p=(await api(token,'learning/learner-preferences')).data;await api(token,'learning/learner-preferences',{answers:answers(d1,'adaptive',d5),expectedRevision:p.record.revision});await api(token,'learning/proactive/state?chapterId='+chapter);return token;}
+  async function student(d1,d5){const {token}=await api('', 'rehearsal/start',{arm:'B',round:randomUUID()});const p=(await api(token,'learning/learner-preferences')).data;await api(token,'learning/learner-preferences',{answers:answers(d1,'adaptive',d5),priorities:['try_default'],expectedRevision:p.record.revision});await api(token,'learning/proactive/state?chapterId='+chapter);return token;}
   async function candidate(d1,d5,scene,events,seconds,stall=false){const token=await student(d1,d5),now=Date.now();
     await api(token,'learning/events',{events:events.map(([age,eventType,sceneType,data={}])=>({type:'interaction',payload:{eventType,unitId:point,chapterId:chapter,sceneType,data,timing:{clientAt:new Date(now-age).toISOString()}}}))});
     return api(token,'learning/assistant/intervention',{chapterId:chapter,unitId:point,sceneType:scene,signal:{kind:'quiet_dwell',dwellSeconds:seconds,unproductiveStageDwell:stall}});

@@ -70,9 +70,9 @@
     const actions=el('div',null,'core-advanced-actions');
     const original=el('button','查看核心互动','core-advanced-original');original.type='button';original.setAttribute('aria-expanded','false');
     const syncOriginal=()=>{const show=host.classList.contains('advanced-show-original');original.textContent=show?'收起核心互动':'查看核心互动';original.setAttribute('aria-expanded',String(show));};
-    original.onclick=()=>{const shown=host.classList.toggle('advanced-show-original');syncOriginal();trackChallenge(unit,draft,'core_reference_changed',{shown});};
+    original.onclick=()=>{const shown=host.classList.toggle('advanced-show-original');syncOriginal();root.LessonPlayback?.stop();root.LearningWorkspace?.syncPlayback?.();trackChallenge(unit,draft,'core_reference_changed',{shown});};
     section.addEventListener('cq:challenge-shown',syncOriginal);
-    const close=el('button','收起挑战','core-advanced-close');close.type='button';close.onclick=()=>{draft.open=false;persist(unit,draft);section.remove();host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');trackChallenge(unit,draft,'closed');};actions.append(original,close);title.append(actions);
+    const close=el('button','收起挑战','core-advanced-close');close.type='button';close.onclick=()=>{draft.open=false;persist(unit,draft);section.remove();host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');trackChallenge(unit,draft,'closed');root.LearningWorkspace?.syncPlayback?.();root.KnowledgeAssistant?.refreshSupportSurface?.();};actions.append(original,close);title.append(actions);
     section.append(title);
     section.append(el('p',task.prompt));
     if(task.table){const table=el('table');task.table.forEach((row,i)=>{const tr=el('tr');row.forEach(value=>tr.append(el(i?'td':'th',value)));table.append(tr);});section.append(table);}
@@ -125,6 +125,11 @@
     draft.open=true;if(origin&&typeof origin==='object')draft.originContext=origin;persist(unit,draft);
     const mounted=mount(unit,true);
     if(mounted)trackChallenge(unit,draft,'opened',{resumed});
+    if(mounted){
+      root.LessonPlayback?.stop();
+      root.LearningWorkspace?.syncPlayback?.();
+      root.KnowledgeAssistant?.refreshSupportSurface?.();
+    }
     return mounted;
   }
   function unlock(unit){

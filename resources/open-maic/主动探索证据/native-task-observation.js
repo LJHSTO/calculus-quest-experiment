@@ -27,11 +27,22 @@
       case 'GH-01-K02': {
         const i=p.case_index??0;
         const expected=[5,4,1][i];
+        if (i===0 && p.rule_outputs) {
+          const [line,curve]=p.rule_outputs;
+          if (line===6 && curve===5) return observation('rules_swapped','两个结果放反了。','第一格对应直线，第二格对应含平方的规则。把算式和格子逐一对照。');
+          if (line===5 && curve!==6) return observation('second_rule','第一格算对了。再检查第二格的平方和加法。','第二格按 y = x² + 2 计算。先把同一个 x 相乘，再加 2。');
+          if (line!==5 && curve===6) return observation('first_rule','第二格算对了。再检查第一格的乘法和加法。','第一格按 y = 2x + 1 计算。先把横坐标乘 2，再加 1。');
+        }
+        if (i===2 && Number.isFinite(p.nearby_height)) {
+          if (p.nearby_height===1 && p.height===4) return observation('markers_swapped','两个高度填反了。','第一格读空心圈，第二格读实心点。分别沿水平网格线读纵轴。');
+          if (p.nearby_height!==4 && p.height===1) return observation('hole_reading','实心点的高度读对了。第一格还要再看一次。','从空心圈的中心沿水平网格线向左，读出它在纵轴上对应的刻度。');
+          if (p.nearby_height===4 && p.height!==1) return observation('solid_reading','空心圈的高度读对了。再检查第二格。','第二格填实心点的高度。从实心点向左平移到纵轴，读出刻度。');
+        }
         if (p.height===expected || p.method==='drag'&&p.aligned===true&&Math.abs(p.height-expected)<=.5) return null;
         if (i===2 && p.height===4) return observation('hitHole','你对准了曲线上的空心圈。它标出了曲线在这里留空的位置。','沿同一条竖线找到实心点，从它水平移向纵轴读刻度。');
         if (i===2) return observation('offCurve','这个高度没有落在目标竖线上的实心点。','找到实心标记后，手指横着移到纵轴，看它和哪条刻度线齐平。');
         if (i===1 && p.height<0) return observation('square_sign','你填的高度在零线下方，横坐标带着负号参与了两次相乘。','把平方写成两个相同的带括号因子，先判断乘积的符号。');
-        return observation('offCurve','这个高度和目标竖线上的曲线位置还没对齐。',i===0?'在代入式里先做乘法，再看最后还要移动几格。':'把同一个输入写两次，相乘后沿纵轴找对应刻度。');
+        return observation('offCurve','你填的高度和图上这个点的高度不同。',i===0?'第一格把横坐标乘 2 再加 1。第二格先算平方再加 2。':'把同一个输入写两次，相乘后沿纵轴找对应刻度。');
       }
       case 'GH-01-K03': {
         if (p.task==='reason') return p.values[0]==='B'?null:p.values[0]==='A'?observation('sign_implies_direction','这句话只用端点在零线哪一侧来判断方向。','让两个端点留在零线同一侧，只移动右端，看能画出哪几种方向。'):observation('input_implies_direction','这句话比较的是横坐标的符号。回看折线两端的高度。','固定两个横坐标，交换两端的高度，再沿线从左往右走一次。');
@@ -48,7 +59,8 @@
         return p.point_change==='uncertain'?observation('point_change_unsure','你已经找到了附近的趋势，改点的判断还可以再核对。','只动中央那一个读数，逐个检查四个取样位置是否也被改动。'):null;
       }
       case 'GH-02-K02': {
-        if (!p.judgment || p.judgment===(p.mode===1?'different':p.mode===2?'unbounded':'same')) return null;
+        const validBasis=p.verification!=='limit_point_v1'||p.basis==='each';
+        if (!p.judgment || validBasis&&p.judgment===(p.mode===1?'different':p.mode===2?'unbounded':'same')) return null;
         if (p.basis==='average') return observation('averaged_sides','你选了用左右读数的平均数来判断。平均后只剩一个数。','先各留一列原始读数，再看取样点靠近时两列各自走向哪里。');
         if (p.basis==='point') return observation('point_confused_with_trend','你选的依据是正中间那一点。蚂蚁停下的位置分别在它两边。','分别读出两只蚂蚁经过的高度，再看距离缩小时发生了什么。');
         if (p.mode===2) return observation('finite_vs_growing','两只蚂蚁最后一次读数很接近。再比较每只蚂蚁先后读到的高度。','把停止距离调小，沿同一侧比较前后两次的高度。');

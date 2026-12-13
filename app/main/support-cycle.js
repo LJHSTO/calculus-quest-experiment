@@ -27,13 +27,13 @@
       try{const saved=JSON.parse(localStorage.getItem(draftStorageKey())||'[]');if(Array.isArray(saved))for(const [key,value] of saved.slice(-60))if(typeof key==='string'&&key.startsWith(owner+':')&&value&&typeof value==='object')drafts.set(key,value);}catch{}
     }
     const cycleReplaced=Boolean(snapshot?.supportCycle?.id&&next.supportCycle?.id&&snapshot.supportCycle.id!==next.supportCycle.id&&active(snapshot.supportCycle));
-    if(snapshot&&(snapshot.scopeKey!==next.scopeKey||snapshot.unitId!==next.unitId||snapshot.sceneType!==next.sceneType||cycleReplaced)){
+    if(snapshot&&(snapshot.scopeKey!==next.scopeKey||snapshot.unitId!==next.unitId||snapshot.sceneType!==next.sceneType||snapshot.stageId!==next.stageId||snapshot.lecturePage!==next.lecturePage||cycleReplaced)){
       // A late reply belongs to the old surface. Do not keep the new one in
       // its disabled/loading state or show the old action's error there.
       requestSequence++;busy=false;pendingAction="";error="";
     }
     if(next.supportCycle?.checkResult){drafts.delete(`${owner}:${next.supportCycle.id}:check:${next.supportCycle.checkResult.checkId}`);persistDrafts();}
-    if(snapshot?.scopeKey!==next.scopeKey||snapshot?.ownerKey!==next.ownerKey||next.locked||next.check)manualScope="";
+    if(snapshot?.scopeKey!==next.scopeKey||snapshot?.ownerKey!==next.ownerKey||snapshot?.stageId!==next.stageId||next.locked||next.check)manualScope="";
     snapshot=next;
   }
   async function request(command){
@@ -42,7 +42,7 @@
     if(command.id&&snapshot?.supportCycle?.id!==command.id)return false;
     if(busy&&!(command.action==='close'&&['report','advance','followup'].includes(pendingAction)))return false;
     if(snapshot?.busy&&command.action!=='close')return false;
-    const reportKey=`${owner}:${snapshot?.scopeKey}:report-request`;
+    const reportKey=`${owner}:${snapshot?.scopeKey}:${snapshot?.stageId||snapshot?.lecturePage||snapshot?.sceneType}:report-request`;
     if(command.action==='report'&&!command.requestId){
       const pending=draft(reportKey),signature=JSON.stringify([command.need,command.note||'',command.ratings||{}]);
       if(pending.signature!==signature||!pending.requestId){pending.signature=signature;pending.requestId=crypto.randomUUID();persistDrafts();}
@@ -263,7 +263,9 @@
     if(c.status==='offered'&&!await request({action:'accept',id:c.id}))return;
     if(snapshot?.scopeKey!==next.scopeKey||snapshot?.ownerKey!==next.ownerKey||snapshot?.runId!==next.runId)return;
     const origin={origin:'support_cycle',cycleId:c.id,round:c.rounds,initiation:c.initiation,purpose:c.inquiry?.purpose||'enrichment_opportunity',profileRevision:c.profileRevision??next.researchControls?.revision??null,decisionId:c.inquiry?.decisionId||''};
+    if(!await request({action:'close',id:c.id})||snapshot?.scopeKey!==next.scopeKey||snapshot?.ownerKey!==next.ownerKey)return;
     if(global.LearningWorkspace?.openCoreExtension(origin))logReasoning('support_enrichment_opened',{scope:next.scopeKey,cycleId:c.id,round:c.rounds,originContext:origin});
+    else global.LearningWorkspace?.announceSupportAction('挑战还没打开，请从本节的「延伸挑战」再试一次。');
   }
   function content(next,c){
     const section=el("section");section.className="support-goal-message";section.dataset.supportCycleId=c.id;
@@ -275,10 +277,9 @@
     if(c.content.audit?.fallback&&!enrichment){const badge=el('small','课程提示');badge.className='zhidi-fallback-badge';header.append(badge);}
     const cognitive=['cognitive','metacognitive'].includes(c.plan?.primaryGoal||'cognitive');
     const body=el("div");body.dataset.supportBody=c.id;body.setAttribute('role','note');
-    // Older rounds can still contain a model-written solution. Show the
-    // same courseware cue as new rounds when the challenge is reopened.
-    const challengeCue=enrichment&&cognitive&&global.CoreAdvancedChallengeContent?.guidance(next.scopeKey,c.plan?.knowledgeScaffoldLevel,c.rounds>1);
+    const challengeCue=enrichment&&global.CoreAdvancedChallengeContent?.tasks[next.scopeKey]?.invitation;
     body.append(el("p",challengeCue||c.content.message));
+    if(!enrichment)global.KnowledgeAssistant?.appendExampleDiagram?.(body,c.content.message,c.stageId||next.stageId);
     const hasDistinctNext=!challengeCue&&Boolean(normalizedInstruction(c.content.nextStep)&&!normalizedInstruction(c.content.message).includes(normalizedInstruction(c.content.nextStep)));
     const nextAction=el('p',c.content.nextStep);nextAction.className='support-concrete-next-step';if(hasDistinctNext)body.append(nextAction);
     const interactive=enrichment?null:activity(c,null,{hideHeading:true});let extra=null;
@@ -294,9 +295,11 @@
     const actions=el('div');actions.className='support-message-actions';
     if(enrichment&&global.LearningWorkspace?.openCoreExtension){
       const challenge=button('试试延伸挑战',()=>openChallenge(next,c));challenge.className='support-primary-action';actions.append(challenge);
+      actions.append(button('暂不挑战',()=>request({action:'close',id:c.id})));
     }
     if(cognitive&&!enrichment){const check=button('用一道题独立检验',()=>request({action:'start_check',id:c.id}));check.dataset.taskCheckAction='';actions.append(check);}
     section.append(actions);
+    if(enrichment)return section;
     if(assistance||alternate){
       const options=el('details');options.className='support-optional-tools';
       const optionsKey=`${owner}:${c.id}:${c.rounds}:optional-tools`;
@@ -352,20 +355,29 @@
     }
   };
   const coordinateSlipProbe = {
-    prompt: '换一条路线 y = x² + 2。把横坐标 −7 代入，点应该落在 51 还是 −47 的高度？',
+    prompt: '按 y = x² + 2 计算。横坐标是 −7 时，点的高度是多少？',
     options: ['51', '−47'], answer: 0,
     confirmation: '把 −7 整体放进括号，(−7)² + 2 = 51。'
+  };
+  const stageProbes={
+    'height:0':{prompt:'横坐标为 3，先按 2x + 1 算，再按 x² + 2 算。哪个顺序正确？',options:['7、11','11、7'],answer:0,confirmation:'第一条规则算得 2 × 3 + 1 = 7，第二条算得 3 × 3 + 2 = 11。'},
+    'height:1':coordinateSlipProbe,
+    'reason:1':{prompt:'给原规则加上 (x − 6)(x − 7)，输入 6 时输出改变吗？',options:['改变','保持原样'],answer:1,confirmation:'第一个因子为零，新增的一项等于零。'},
+    'construction:1':{prompt:'从左到右，线段的高度从 8 变到 3。这段线往哪里走？',options:['上升','下降'],answer:1,confirmation:'右端比左端低 5 格，两个点都在横轴上方。'},
+    'class:same':{prompt:'左边越来越接近 7，右边也越来越接近 7。即使中间的值是 9，双侧极限是多少？',options:['7','9'],answer:0,confirmation:'两侧共同靠近 7。中间的 9 是点值。'},
+    'class:unbounded':{prompt:'距离每减半一次，两侧读数都翻倍，从 8、16、32 一直增长。它们有共同的有限极限吗？',options:['有','没有'],answer:1,confirmation:'两边读数相等，但不断增大，没有上限。'},
+    repair_decision:{prompt:'左边趋近 6，右边趋近 8。只补一个点，能让图像连续吗？',options:['能','不能'],answer:1,confirmation:'一个点不能同时在两个高度上。'}
   };
   function counterexampleProbe(next, c, latest, body) {
     const unit=typeof getUnit==='function'?getUnit():null;
     const result=global.CoreLearningActivity?.originalResult?.(unit);
-    const probe=next.scopeKey==='GH-01-K02'&&c.errorFocus==='slip'?coordinateSlipProbe:counterexamples[next.scopeKey];
+    const probe=stageProbes[next.stageId]||counterexamples[next.scopeKey];
     if (!probe || !c.content || latest?.streaming || result?.completed && result.correct || typeof state!=='undefined' && state.completed?.includes(next.unitId)) return null;
     const key=`${owner}:${c.id}:${c.rounds}:counterexample`;
     const record=draft(key);
-    const context={unitId:next.unitId,sceneType:next.sceneType,cycleId:c.id,round:c.rounds,errorFocus:c.errorFocus,kind:'counterexample_probe'};
+    const context={unitId:next.unitId,sceneType:next.sceneType,stageId:next.stageId,cycleId:c.id,round:c.rounds,errorFocus:c.errorFocus,kind:'counterexample_probe'};
     const card=el('section');card.className='zhidi-counterexample';card.dataset.counterexampleProbe='';
-    card.hidden=!record.open;card.append(el('strong','反例自验'),el('p',probe.prompt));
+    card.hidden=!record.open;card.append(el('strong','换一组数试一试'),el('p',probe.prompt));
     const options=el('div');options.className='zhidi-probe-options';
     const feedback=el('p');feedback.setAttribute('role','status');feedback.className='zhidi-probe-feedback';
     function showResult(){

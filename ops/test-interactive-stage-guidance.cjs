@@ -59,7 +59,7 @@ async function main(){
   assert.equal(responseIssue('打开调整观察参数，把距离调到 0.01 后点启动。',sideTask),'unavailable_side_distance');
   assert.equal(responseIssue(sideMove,sideTask),'');
   const state=interactiveTaskState(scope,'simulation',events);
-  assert.equal(core.summarizeOriginal(scope,events).completed,true);
+  assert.equal(core.summarizeOriginal(scope,events).completed,false);
   assert.deepEqual(state.completedStages,['height:0','height:1']);
   assert.equal(state.stageNumber,3);assert.equal(state.isUnfinishedInteractiveTask,true);
   assert.equal(interactiveTaskState(scope,'simulation',[height(2,1)]).stageNumber,1);
@@ -225,7 +225,7 @@ async function main(){
   assert.equal(leaked.audit.fallback,true);assert.doesNotMatch(leaked.message,/乙填 7/);
   const guard=assistant.buildAssistantPrompt(context).responseGuard;
   const example='另取横坐标 8，在 y=2x+1 上算得高度是 17。你能沿这种读法核对自己的图吗？';
-  assert.equal(assistant.enforceInteractiveStageSafety(example,guard),example);
+  assert.equal(assistant.enforceInteractiveStageSafety(example,guard),guard.protectedReply);
   assert.equal(assistant.enforceInteractiveStageSafety(example+'回到本题，填 1。',guard),guard.protectedReply);
   const otherGraph='换一组数据对照：假设 x=5 的竖线上，空心圈在高度 7，实心点在高度 3。那么 x=5 处的实际函数值应取哪个高度？';
   assert.equal(assistant.enforceInteractiveStageSafety(otherGraph,guard),otherGraph);

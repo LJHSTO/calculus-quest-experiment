@@ -225,7 +225,7 @@ html,body{overflow-x:clip}</style><style>
 #game-container .repair-hint{padding:0 20px 12px}
 #game-container .repair-hint button{padding:7px 13px;font:inherit;border:1px solid #64748b;border-radius:8px;color:#343858;background:#fff;cursor:pointer}
 #game-container .repair-hint p:empty,#game-container [role=status]:empty{display:none}
-</style><script src="../主动探索证据/native-task-observation.js"></script><script src="../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../app/shared/courseware-option-order.js?v=batch3"></script>
+</style><script src="../主动探索证据/native-task-observation.js"></script><script src="../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <body>
 
@@ -442,7 +442,19 @@ document.addEventListener('DOMContentLoaded', function() {
     window.showHint=()=>{
       byId('hint-display').textContent='沿 x 的竖直虚线，比较两个空心圈的高度。再拖动实心点，看哪一些高度发生了变化。';
     };
-    window.CQNativeTaskFocus=({stageId,target})=>{
+    window.CQNativeTaskFocus=({stageId,target,reset})=>{
+      if(reset){
+        const hole=stageId==='repair_value'&&jumpPassed;
+        const prefix=hole?'hole':'jump';
+        preview[prefix]=hole?-2:0;
+        byId(prefix+'-form').reset();
+        byId(prefix+'-feedback').textContent='';
+        byId(prefix+'-feedback').classList.remove('success');
+        for(const field of byId(prefix+'-form').elements)field.removeAttribute('aria-invalid');
+        if(hole){holePassed=false;showHole();}
+        else {jumpPassed=false;showJump();}
+        return byId(prefix+'-left');
+      }
       if(stageId==='repair_decision'&&current!=='repair-jump')showJump();
       if(stageId==='repair_value'&&jumpPassed&&current!=='repair-hole')showHole();
       if(target==='repair-preview')return slider;

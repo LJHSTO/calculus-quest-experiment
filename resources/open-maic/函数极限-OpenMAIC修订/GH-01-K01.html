@@ -421,7 +421,7 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] .prediction-toggle{margin:0;}
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] :is(.prediction-btn,#submit-point-btn){min-height:40px;padding:7px;margin:0;}
 }
-html,body{overflow-x:clip}</style><script src="../主动探索证据/native-task-observation.js"></script><script src="../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../app/shared/courseware-option-order.js?v=batch3"></script>
+html,body{overflow-x:clip}</style><script src="../主动探索证据/native-task-observation.js"></script><script src="../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <body>
 
@@ -663,6 +663,25 @@ document.addEventListener('DOMContentLoaded', function() {
         const hintBox = document.getElementById('hint-box');
         hintBox.style.display = 'block';
         hintBox.textContent = "提示：观察两条规则的公式，尝试代入一个不在已知点里的数字，看看结果是否一样。";
+    };
+
+    window.CQNativeTaskFocus=({stageId,reset})=>{
+        if(!reset)return null;
+        const round=stageId.endsWith(':1')?1:0;
+        const priorInput=selectedInput;
+        const retryReason=stageId.startsWith('reason:')&&config.levels[round].inputs.includes(priorInput);
+        document.getElementById('result-screen').classList.remove('active');
+        document.getElementById('game-screen').classList.add('active');
+        document.getElementById('feedback').replaceChildren();
+        currentLevelIdx=round;
+        if(retryReason){
+            gameActive=true;
+            document.getElementById('feedback').style.display='none';
+            showConclusion();
+            return document.querySelector('#options-container button');
+        }
+        initLevel();
+        return document.querySelector('#input-grid button');
     };
 
     function initLevel() {

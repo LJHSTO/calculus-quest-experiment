@@ -60,11 +60,17 @@
     return bucket.coreStageMastery=saved?.key===key?saved:{key,stageId:'',assisted:{}};
   }
   function persistMastery(mastery){try{localStorage.setItem(mastery.key,JSON.stringify(mastery));}catch{}}
-  function enterStage(unit,stageId){
+  function enterStage(unit,stageId,reset=false){
     if(!contract.validStage(unit?.id,stageId)||root.OperationGuide?.active)return false;
     const mastery=masteryState(unit);
-    if(mastery.stageId===stageId)return false;
+    if(mastery.stageId===stageId&&!reset)return false;
+    mastery.passed=false;
     mastery.stageId=stageId;persistMastery(mastery);return true;
+  }
+  function currentStage(unit){
+    if(!contract.originalScenes[unit?.id])return {};
+    const {stageId,passed}=masteryState(unit);
+    return {stageId,passed};
   }
   function markStageHelp(unit){
     if(!contract.originalScenes?.[unit?.id]||unit.id!==currentUnitId||root.OperationGuide?.active)return;
@@ -104,7 +110,7 @@
       const level=Math.floor(passed.length/2);
       const output=summary?.records.find(r=>r.admitted&&r.value.correct&&r.value.completionStage==='outputs:'+level);
       const [selectedInput,a,b]=output?.value.observed.values||[null,'',''];
-      return {...saved,fields:[],custom:{...game,screen:'game-screen',pending:false,
+      return {...saved,stageId:(output?'reason:':'outputs:')+level,fields:[],custom:{...game,screen:'game-screen',pending:false,
         feedback:[{id:'feedback',text:'请从这一步继续核对。已经通过的步骤已保留。',visible:true}],
         state:{...s,currentLevelIdx:level,selectedInput,gameActive:true,conclusion:Boolean(output),
           outA:String(a),outB:String(b),excluded:[],outputErrors:0}}};
@@ -114,8 +120,8 @@
     if(unit.id==='GH-01-K02'&&s.coordinateCase+Number(s.heightAttempted)>passed.length){
       const sameCase=s.coordinateCase===passed.length;
       const state={...s,coordinateCase:passed.length,coordinateCore:true,functionType:['linear','quadratic','holeAssigned'][passed.length],
-        heightAttempted:false,heightDraft:sameCase?s.heightDraft:'',started:true,ended:false,dots:[],heightFeedback:'请核对这组的读数，再提交定位。'};
-      return {...saved,fields:sameCase?saved.fields:[],simulation:{...simulation,state}};
+        heightAttempted:false,heightDraft:sameCase?s.heightDraft:'',ruleDraft:sameCase?s.ruleDraft:'',holeDraft:sameCase?s.holeDraft:'',started:true,ended:false,dots:[],heightFeedback:'请核对这组的读数，再提交定位。'};
+      return {...saved,stageId:'height:'+passed.length,fields:sameCase?saved.fields:[],simulation:{...simulation,state}};
     }
     if(unit.id==='GH-02-K02'){
       const groups=['class:same','class:different','class:unbounded','class:same'];
@@ -161,7 +167,13 @@
     const before=originalResult(unit),o=originalProgress(unit);
     if(!o||o.version!==data.core_scene_version||o.events.some(e=>e.eventId===eventId))return false;
     const mastery=masteryState(unit),stage=attempt.completionStage;
-    const independent=attempt.kind==='attempt'&&mastery.stageId===stage&&!mastery.assisted[stage];
+    const enteredBeforeAttempt=mastery.stageId===stage;
+    if(!mastery.stageId&&contract.validStage(unit.id,stage))mastery.stageId=stage;
+    if(stage===mastery.stageId&&attempt.kind==='attempt'){
+      mastery.passed=attempt.correct===true;
+      persistMastery(mastery);
+    }
+    const independent=attempt.kind==='attempt'&&enteredBeforeAttempt&&!mastery.assisted[stage];
     o.events.push({eventId,eventType,data,independent,at:new Date().toISOString()});
     o.events=contract.boundedOriginalDraft(unit.id,o.events);
     try{localStorage.setItem(o.owner,JSON.stringify(o));}catch{}
@@ -354,10 +366,11 @@
   function openExtension(unit, origin = null){
     if(result(unit)?.correct!==true)return false;
     const original=document.querySelector('[data-original-core-task] iframe[data-courseware-frame]');
-    if(original){if(root.CoreAdvancedChallenge?.open?.(unit, origin))return true;original.contentWindow?.postMessage({type:'cq:focus-core-extension'},'*');original.scrollIntoView({block:'nearest'});original.focus({preventScroll:true});return true;}
+    if(original)return Boolean(root.CoreAdvancedChallenge?.open?.(unit,origin));
     const p=progress(unit);p.extensionOpen=true;if(origin&&typeof origin==='object')p.extensionOrigin=origin;persist(unit,p);
     const details=document.querySelector('[data-core-learning-task] .core-task-extension');
-    if(details){details.open=true;details.scrollIntoView({block:'nearest',behavior:'smooth'});}
+    if(!details)return false;
+    details.open=true;details.scrollIntoView({block:'nearest',behavior:'smooth'});
     return true;
   }
   function hasFormativeSkip(unitId){
@@ -746,12 +759,12 @@
     if(!comparisonComplete(task,p))return 'exploration';
     return 'verification';
   }
-  function focusCurrentStep(unit,{step='',stageId='',target:destination='',animate=true}={}){
+  function focusCurrentStep(unit,{step='',stageId='',target:destination='',animate=true,reset=false}={}){
     if(!unit||unit.id!==currentUnitId)return false;
     const original=document.querySelector('[data-original-core-task] iframe[data-courseware-frame]');
     if(original?.getClientRects().length){
       original.scrollIntoView({block:'nearest',behavior:'auto'});original.focus({preventScroll:true});
-      original.contentWindow?.postMessage({type:'cq:focus-core-task',stageId,target:destination},'*');
+      original.contentWindow?.postMessage({type:'cq:focus-core-task',stageId:stageId||currentStage(unit).stageId,target:destination,reset},'*');
       return true;
     }
     const host=document.querySelector('[data-core-learning-task]');
@@ -769,5 +782,5 @@
     }
     return true;
   }
-  root.CoreLearningActivity=Object.freeze({mount,enterStage,markStageHelp,progress,isComplete,result,requiresPracticeReview,confirmPracticeReview,canContinue,ensureReceipt,authorizeAlternate,alternateAllowed,wasAccelerated,accelerate,openExtension,currentStep,focusCurrentStep,usingLegacy,acceptOriginalEvent,originalResult,originalSceneVersion,resumeOriginalDraft,updateOriginalStatus,mayChooseNext,chooseNext,hasFormativeSkip});
+  root.CoreLearningActivity=Object.freeze({mount,enterStage,currentStage,markStageHelp,progress,isComplete,result,requiresPracticeReview,confirmPracticeReview,canContinue,ensureReceipt,authorizeAlternate,alternateAllowed,wasAccelerated,accelerate,openExtension,currentStep,focusCurrentStep,usingLegacy,acceptOriginalEvent,originalResult,originalSceneVersion,resumeOriginalDraft,updateOriginalStatus,mayChooseNext,chooseNext,hasFormativeSkip});
 })(window);

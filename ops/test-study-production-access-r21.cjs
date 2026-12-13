@@ -37,8 +37,8 @@ async function main(){
    ok(await api(actor,'/api/study/orientation',{answers:{...Object.fromEntries(onboarding.map(q=>[q.id,q.correctValue])),baseline_rule_boundary:2}}));
    const prefs=ok(await api(actor,'/api/learning/learner-preferences')).data;
    assert.equal(prefs.enabled,run.arm!=='A',`${entry}在生产环境中保留正确的学习配置权限`);
-   prefs.record.answers.D2.value='quiet';
-   const saved=await api(actor,'/api/learning/learner-preferences',{answers:prefs.record.answers,expectedRevision:prefs.record.revision});
+   prefs.record.answers.D2.value='quiet';prefs.record.answers.D2.reason='thinking_rhythm';
+   const saved=await api(actor,'/api/learning/learner-preferences',{answers:prefs.record.answers,selectionSource:'defaults_button',priorities:['try_default'],expectedRevision:prefs.record.revision});
    assert.equal(saved.status,run.arm==='A'?403:200);
    assert.equal((await api(actor,'/api/learning/research-controls',{profile:{},expectedRevision:0})).status,403,'学习配置不能解锁工程参数');
    ok(await api(actor,'/api/learning/support-cycle'));

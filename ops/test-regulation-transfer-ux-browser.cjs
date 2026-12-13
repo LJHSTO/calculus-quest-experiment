@@ -10,7 +10,7 @@ const { withStudyServer, button, openRehearsal } = require('./r47-browser-fixtur
 const { version, mathSummary, publicTask } = require('../lib/assessments/regulation-transfer-r55');
 const { behaviorSummary } = require('../app/shared/learner-preferences');
 
-async function journey(browser, { base, api }, viewport) {
+async function journey(browser, { base, api }, viewport, arm='B') {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   const pageErrors = [], consoleErrors = [], failedRequests = [];
@@ -28,11 +28,11 @@ async function journey(browser, { base, api }, viewport) {
     failedRequests.push([response.status(), route, action]);
   });
   try {
-    const actor = await openRehearsal(page, base);
+    const actor = await openRehearsal(page, base, arm);
     const runId = actor.participant.participantId;
     assert.equal(version, 'regulation-transfer-r55-20261211');
     assert.equal(actor.participant.study.regulationVersion, version);
-    const identity = { arm: 'B', token: actor.token };
+    const identity = { arm, token: actor.token };
     const state = () => api('study/regulation', identity);
     await page.getByLabel('体验环节').selectOption('regulation');
     await button(page, '进入环节').click();
@@ -207,7 +207,7 @@ async function journey(browser, { base, api }, viewport) {
         const requestId = randomUUID(), payload = { requestId, action:'draft', runId, revision:initial.revision,
           taskId:initial.taskId, phase:initial.phase, answers:{ initialAnswer:'A', initialReason:['left'] } };
         const send = (tab, body) => tab.request.post(`${base}/api/study/regulation`, {
-          headers: { authorization, 'X-Study-Arm':'B' }, data:body
+          headers: { authorization, 'X-Study-Arm':arm }, data:body
         });
         const simultaneous = await Promise.all([send(other,payload), send(page,{ ...payload, requestId:randomUUID() })]);
         assert.deepEqual(simultaneous.map(response => response.status()).sort(), [200,409]);
@@ -608,13 +608,14 @@ async function journey(browser, { base, api }, viewport) {
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(failedRequests, []);
     assert.deepEqual(consoleErrors, []);
-    console.log(`PASS r55 ${viewport.width}×${viewport.height}: quotas, plan revisions, reload, evidence judgments, live previews, scoring, and geometry`);
+    console.log(`PASS ${arm} r55 ${viewport.width}×${viewport.height}: quotas, plan revisions, reload, evidence judgments, live previews, scoring, and geometry`);
   } finally { await context.close(); }
 }
 
 withStudyServer('jump', async server => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) await journey(browser, server, viewport);
+    for (const arm of ['A','B','C']) await journey(browser, server, {width:1440,height:900}, arm);
+    await journey(browser,server,{width:390,height:844});
   } finally { await browser.close(); }
 }).catch(error => { console.error(error); process.exitCode = 1; });

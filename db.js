@@ -5512,7 +5512,7 @@ function coreLearningTaskSubmissionRows(userId, unitId, {includePractice=false}=
       AND COALESCE(json_extract(payload,'$.research.beforeFirstLessonCalibration'),0)=0
       AND ((json_extract(payload,'$.eventType')='courseware_challenge_result'
         AND json_extract(payload,'$.data.evidence_scope')='core_task_v1')
-        OR (?=1 AND (json_extract(payload,'$.eventType')='core_extension_submitted'
+        OR (?=1 AND (json_extract(payload,'$.eventType') IN ('core_extension_submitted','courseware_stage_enter')
           OR (json_extract(payload,'$.eventType')='courseware_exploration_observed' AND json_extract(payload,'$.data.evidence_scope')='core_comparison_v1')
           OR json_extract(payload,'$.eventType')='courseware_challenge_result'))
         OR (json_extract(payload,'$.data.core_scene_version') IN ('openmaic-core-v1','openmaic-core-v2')

@@ -3,10 +3,12 @@
   const C=global.LearnerPreferences;
   let dialog=null,pilot=null,record=null,answers=C.defaults(),step=0,busy=false,started=0,owner='',message='',mode='preferences',enabled=false,lastFocus=null,initialAnswersJson='';
   const drafts={};
-  let configurationWindow=null,selectionSource='reviewed_choices',lastStep='',priorities=[];
+  let configurationWindow=null,selectionSource='reviewed_choices',lastStep='',priorities=[],priorityNote='';
   let preparation=null,refreshing=null,routing=false,currentGeneration=null,posttestComplete=false;
   let continuing=null;
-  const hasSavedPreferences=()=>Boolean(record&&(configurationWindow?.kind!=='initial_configuration'||preparation?.rehearsal===true)&&(record.generation==null||record.generation===currentGeneration));
+  const hasSavedPreferences=()=>Boolean(record&&record.configurationWindow?.kind!=='common_baseline'
+    &&(configurationWindow?.kind!=='initial_configuration'||preparation?.rehearsal===true)
+    &&(record.generation==null||record.generation===currentGeneration));
   let study=null;
   let orientation=null,orientationAnswers={};
   let configurationClock=null,configurationTimeQueue=Promise.resolve();
@@ -19,7 +21,7 @@
   }
   function savePreferenceDraft(){
     if(mode!=='preferences'||!dialog?.open||!enabled||!preferenceDraftKey||preferenceDraftKey!==currentDraftKey())return;
-    try{localStorage.setItem(preferenceDraftKey,JSON.stringify({version:1,step,answers,priorities,selectionSource,elapsedMs:Math.max(0,Date.now()-started),updatedAt:new Date().toISOString()}));}catch{}
+    try{localStorage.setItem(preferenceDraftKey,JSON.stringify({version:1,step,answers,priorities,priorityNote,selectionSource,elapsedMs:Math.max(0,Date.now()-started),updatedAt:new Date().toISOString()}));}catch{}
   }
   function restorePreferenceDraft(){
     preferenceDraftKey=currentDraftKey();if(!preferenceDraftKey)return;
@@ -33,7 +35,8 @@
         if(value.reason&&!C.reasonsFor(d.id,value.reason).some(reason=>reason[0]===value.reason))return;
         restored[d.id]={value:value.value,reason:value.reason,note:value.note.slice(0,500)};
       }
-      if(saved.priorities?.length)priorities=C.validatePriorities(saved.priorities);
+      priorityNote=String(saved.priorityNote||'').slice(0,500);
+      if(saved.priorities?.length)priorities=C.validatePriorities(saved.priorities,priorityNote,{draft:true});
       answers=restored;step=saved.step;selectionSource=saved.selectionSource==='defaults_button'?'defaults_button':'reviewed_choices';
       started=Date.now()-Math.min(86400000,Math.max(0,Number(saved.elapsedMs)||0));
     }catch{}
@@ -68,7 +71,7 @@
     renderGuide();
     // Preparing is resumed by explicit journey buttons; result pages never auto-close.
   }
-  const hasUnsavedPreferenceEdits=()=>mode==='preferences'&&initialAnswersJson!==JSON.stringify([answers,priorities]);
+  const hasUnsavedPreferenceEdits=()=>mode==='preferences'&&initialAnswersJson!==JSON.stringify([answers,priorities,priorityNote]);
   function handleCancel(event){
     event.preventDefault();
     const required=study&&!preparation?.rehearsal&&(!study.configuredAt||study.pendingConfiguration);
@@ -101,7 +104,7 @@
     }
     if(preparation?.required&&preparation.stage==='pretest'){mode='pretest';show();return;}
     if(pilot?.enrollment?.studyDesign==='learner-configurable-20-v1'&&pilot.enrollment.status==='active'&&pilot.enrollment.stage==='baseline'){openPilot(pilot);return;}
-    mode='preferences';answers=hasSavedPreferences()?structuredClone(record.answers):C.defaults();if(experimental()&&answers.D5.value==='request'){answers.D5={value:'ask',reason:'',note:''};}step=0;priorities=[...(record?.priorities||[])];selectionSource='reviewed_choices';lastStep='';started=Date.now();restorePreferenceDraft();initialAnswersJson=JSON.stringify([answers,priorities]);if(!isCurrent())return;show();if(enabled)await startConfigurationTiming(isCurrent);}
+    mode='preferences';answers=hasSavedPreferences()?structuredClone(record.answers):C.defaults();if(experimental()&&answers.D5.value==='request'){answers.D5={value:'ask',reason:'',note:''};}step=0;priorities=[...(record?.priorities||[])];priorityNote=record?.priorityNote||'';selectionSource='reviewed_choices';lastStep='';started=Date.now();restorePreferenceDraft();initialAnswersJson=JSON.stringify([answers,priorities,priorityNote]);if(!isCurrent())return;show();if(enabled)await startConfigurationTiming(isCurrent);}
   async function openPilot(p,isCurrent=()=>true){if(!isCurrent())return;pilot=p;message='';const e=p.enrollment;
     if(e.stage==='baseline'){mode='baseline';show();return;}
     if(e.stage==='configuration'){await open(isCurrent);return;}
@@ -190,25 +193,39 @@
     guide.append(row);
   }
   function radioGroup(parent,name,choices,value,onChange){const f=el('fieldset');f.className='learner-options';f.dataset.group=name;f.setAttribute('aria-label',name==='D4-placement'?'显示位置':name==='D4-format'?'帮助正文':C.dimensions.find(d=>d.id===name)?.title||name);for(const [v,title,detail] of choices){const label=el('label'),i=el('input');i.type='radio';i.name=name;i.value=v;i.checked=value===v;i.onchange=()=>{onChange(v);for(const row of f.children)row.classList.toggle('selected',row.contains(i));};label.className=i.checked?'selected':'';const text=el('span');text.append(el('strong',title));if(detail)text.append(el('small',detail));label.append(i,text);f.append(label);}parent.append(f);return f;}
-  function drawPreferenceReason(parent, dimension, answer) {
-    const section=el('details');
-    section.className='learner-preference-reason';
-    const occurred=['reviewed_choice','default','decline'];
-    section.open=Boolean(answer.note || answer.reason && !occurred.includes(answer.reason));
-    section.append(el('summary','为什么选这一项？（选填）'));
-    const label=el('label','选择一个最接近的理由');
-    const select=el('select');select.name='preference-reason';
-    for(const [value,text] of [['','暂不选择'],...C.reasonsFor(dimension.id,answer.reason).filter(([id])=>!occurred.includes(id))]){
+  function firstMissingReason(){
+    return C.dimensions.findIndex(d=>!C.reasonComplete(answers[d.id],d));
+  }
+  function syncPreferenceStep(){
+    const next=dialog.querySelector('[data-preference-next]');
+    if(next)next.disabled=step<6?!C.reasonComplete(answers[C.dimensions[step].id],C.dimensions[step])
+      :firstMissingReason()>=0||!priorities.length||priorities.includes('other')&&!priorityNote.trim();
+    C.dimensions.forEach((d,index)=>{
+      const tab=dialog.querySelectorAll('.learner-steps button')[index];
+      if(tab)tab.dataset.complete=String(C.reasonComplete(answers[d.id],d));
+    });
+    savePreferenceDraft();
+  }
+  function drawPreferenceReason(parent,dimension,answer){
+    const section=el('div');section.className='learner-preference-reason';
+    const label=el('label','为什么这样选？请选一个最接近的理由');
+    const select=el('select');select.name='preference-reason';select.required=true;
+    const choices=C.reasonsFor(dimension.id,answer.reason).filter(([id])=>!['reviewed_choice','decline'].includes(id));
+    for(const [value,text] of [['','请选择理由'],...choices]){
       const option=el('option',text);option.value=value;select.append(option);
     }
-    select.value=occurred.includes(answer.reason)?'':answer.reason;
-    select.onchange=()=>{answer.reason=select.value;savePreferenceDraft();};
-    label.append(select);
-    const textLabel=el('label','用自己的话补充（选填）');
-    const note=el('textarea');
-    note.name='preference-note';note.maxLength=500;note.rows=2;note.value=answer.note;
-    note.oninput=()=>{answer.note=note.value;savePreferenceDraft();};
-    textLabel.append(note);section.append(label,textLabel);parent.append(section);
+    select.value=choices.some(([id])=>id===answer.reason)?answer.reason:'';
+    const textLabel=el('label','用自己的话说说为什么这样选');
+    const note=el('textarea');note.name='preference-note';note.maxLength=500;note.rows=2;note.value=answer.note;
+    textLabel.hidden=answer.reason!=='other';note.required=!textLabel.hidden;
+    select.onchange=()=>{
+      answer.reason=select.value;textLabel.hidden=answer.reason!=='other';note.required=!textLabel.hidden;
+      answer.note=note.required?note.value:'';
+      if(note.required)note.focus();
+      syncPreferenceStep();
+    };
+    note.oninput=()=>{answer.note=note.value;syncPreferenceStep();};
+    label.append(select);textLabel.append(note);section.append(label,textLabel);parent.append(section);
   }
   function survey(parent,kind){const data=drafts[kind]||{};drafts[kind]=data;const p=el('p',kind==='final'&&surveyContract().instrument?surveyContract().instrument.instructions:'1＝完全不同意，5＝完全同意；也可以选择不愿回答。');parent.append(p);
     for(const [key,title] of surveyContract().surveys[kind]){const f=el('fieldset');f.className='learner-survey-row';f.append(el('legend',title));radioGroup(f,kind+'-'+key,[...Array.from({length:5},(_,n)=>[String(n+1),String(n+1)]),['skip','不愿回答']],data[key]===null?'skip':String(data[key]||''),v=>data[key]=v==='skip'?null:Number(v));parent.append(f);}return data;}
@@ -313,46 +330,60 @@
           ? [option[0],option[1],`直接展示「${C.dimensions[2].options.find(o=>o[0]===answers.D3.value)[1]}」。`] : option);
         radioGroup(body,d.id,options,a.value,v=>{
           logJourney('configuration_choice_changed',{dimension:d.id,from:a.value,to:v});
-          a.value=v;selectionSource='reviewed_choices';savePreferenceDraft();
+          a.value=v;a.reason='';a.note='';
+          body.querySelector('.learner-preference-reason')?.remove();
+          drawPreferenceReason(body,d,a);syncPreferenceStep();
         });
         drawPreferenceReason(body,d,a);
       }else{
-        body.append(el('h3','核对你的选择'));
+        body.append(el('h3','核对设置，再选 1 至 2 项学习目标'));
         const effects=Object.fromEntries(C.behaviorSummary(answers));
         for(const d of C.dimensions){
           const row=el('div');row.className='learner-review-row';const a=answers[d.id];row.dataset.dimension=d.id;
           row.append(el('strong',d.short),el('span',d.options.find(o=>o[0]===a.value)?.[1]),button('修改'+d.short,()=>{step=C.dimensions.indexOf(d);draw();}));
           const effect=el('p',effects[d.id]);effect.className='learner-review-effect';row.append(effect);
-          if(a.note)row.append(el('small',a.note));
+          if(a.reason!=='default'){
+            const reason=el('small',C.reasonComplete(a,d)?a.note||C.reasonLabel(d.id,a.reason):'请补充选择理由');
+            reason.className='learner-review-reason';row.append(reason);
+          }
           body.append(row);
         }
         const group=el('fieldset');group.className='learner-priorities';
-        group.append(el('legend','整套设置最看重什么？（选填，最多两项）'));
+        group.append(el('legend','这套设置最想帮你做到什么？请选择 1 至 2 项'));
         for(const [id,label] of C.priorities){
           const chip=el('label'),input=el('input');input.type='checkbox';input.value=id;input.checked=priorities.includes(id);
           input.onchange=()=>{
             priorities=input.checked?[...priorities,id]:priorities.filter(value=>value!==id);
             for(const item of group.querySelectorAll('input'))item.disabled=priorities.length===2&&!item.checked;
-            savePreferenceDraft();
+            targetLabel.hidden=!priorities.includes('other');
+            if(!targetLabel.hidden&&id==='other')targetNote.focus();
+            syncPreferenceStep();
           };
           input.disabled=priorities.length===2&&!input.checked;
           chip.append(input,el('span',label));group.append(chip);
         }
-        body.append(group);
+        const targetLabel=el('label','我希望这套设置能帮我……');
+        targetLabel.className='learner-priority-note';targetLabel.hidden=!priorities.includes('other');
+        const targetNote=el('textarea');targetNote.name='priority-note';targetNote.rows=2;targetNote.maxLength=500;targetNote.value=priorityNote;
+        targetNote.oninput=()=>{priorityNote=targetNote.value;syncPreferenceStep();};
+        targetLabel.append(targetNote);body.append(group,targetLabel);
       }
       dialog.append(body);const footer=el('footer');footer.className='learner-setup-footer';
       if(step===6){const limits=el('p','输入、拖动和独立测验时，知点会保持安静。');limits.className='learner-review-limits';body.append(limits);}
-      footer.append(button('先使用全部默认设置',()=>{logJourney('configuration_defaults_chosen');answers=C.defaults();for(const a of Object.values(answers))a.reason='default';selectionSource='defaults_button';step=6;draw();}));
+      if(step<6)footer.append(button('先使用全部默认设置',()=>{logJourney('configuration_defaults_chosen');answers=C.defaults();for(const a of Object.values(answers))a.reason='default';selectionSource='defaults_button';priorities=[];priorityNote='';step=6;draw();}));
       if(step>0)footer.append(button('上一步',()=>{step--;draw();}));
-      const saveButton=button(step<5?'下一项':step===5?'核对选择':study?.pendingConfiguration?.stage==='final'?'保存并进入问卷':hasSavedPreferences()?'保存修改并返回学习':'保存并开始学习',async()=>{if(step<6){step++;draw();return;}
-        for(const [id,a] of Object.entries(answers)){
-          if(a.reason==='other'&&!a.note.trim())throw new Error(`请补充${C.dimensions.find(d=>d.id===id).short}的理由，或把理由改为“暂不选择”。`);
-          if(!a.reason||['reviewed_choice','decline','default'].includes(a.reason)&&a.note.trim())a.reason=a.note.trim()?'other':'decline';
+      const saveButton=button(step<5?'下一项':step===5?'核对选择':study?.pendingConfiguration?.stage==='final'?'保存并进入问卷':hasSavedPreferences()?'保存修改并返回学习':'保存并开始学习',async()=>{
+        if(step<6){
+          if(!C.reasonComplete(answers[C.dimensions[step].id],C.dimensions[step]))return;
+          step++;
+          if(step===6&&firstMissingReason()>=0){step=firstMissingReason();message='还有一项需要说明选择理由。';}
+          draw();return;
         }
-        C.validatePriorities(priorities);C.validate(answers,{experimental:experimental()});busy=true;try{const reviewStage=study?.pendingConfiguration?.stage,calibrating=configurationWindow?.kind==='first_lesson_calibration';const savedKey=preferenceDraftKey;const result=await saveConfiguration(()=>request({answers,priorities,expectedRevision:record?.revision||0,elapsedMs:Date.now()-started,selectionSource}));try{localStorage.removeItem(savedKey);}catch{}preferenceDraftKey='';applyData(result);dialog.close();await global.PilotStudyUI?.reload?.();await KnowledgeAssistant.reloadLearnerPolicy();KnowledgeAssistant.refreshSupportSurface();if(calibrating && currentUnitId==='GH-01-K01-formative')selectUnit('GH-01-K02');
+        C.validatePriorities(priorities,priorityNote);C.validate(answers,{experimental:experimental(),studentChoice:true});
+        busy=true;try{const reviewStage=study?.pendingConfiguration?.stage,calibrating=configurationWindow?.kind==='first_lesson_calibration';const savedKey=preferenceDraftKey;const result=await saveConfiguration(()=>request({answers,priorities,priorityNote:priorities.includes('other')?priorityNote:'',expectedRevision:record?.revision||0,elapsedMs:Date.now()-started,selectionSource}));try{localStorage.removeItem(savedKey);}catch{}preferenceDraftKey='';applyData(result);dialog.close();await global.PilotStudyUI?.reload?.();await KnowledgeAssistant.reloadLearnerPolicy();KnowledgeAssistant.refreshSupportSurface();if(calibrating && currentUnitId==='GH-01-K01-formative')selectUnit('GH-01-K02');
         else if(!reviewStage)await beginLearning();
         await global.ThreeArmStudyUI?.resumeAfterConfiguration(reviewStage);}finally{busy=false;}},true);
-      footer.append(saveButton);dialog.append(footer);
+      saveButton.dataset.preferenceNext='';footer.append(saveButton);dialog.append(footer);syncPreferenceStep();
     }
     if(mode==='study'&&['active','finished'].includes(pilot?.enrollment?.status)){
       const handling=el('details');handling.append(el('summary','联系研究人员处理参与或数据问题'),el('p','如需正式退出研究或处理已提交数据，请说明请求。'));

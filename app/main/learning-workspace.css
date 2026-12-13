@@ -275,7 +275,7 @@ body:has(#learn-view.active) .mobile-browser-notice { display: none; }
   box-shadow: 0 4px 18px #2026320c;
 }
 #learn-view .core-learning-workspace.lesson-collapsed { grid-template-columns: 72px minmax(0, 1fr) 336px; }
-#learn-view .core-learning-workspace #workspace-tools-toggle { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 74px; gap: 6px; padding-inline: 8px; }
+#learn-view .core-learning-workspace #workspace-tools-toggle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: max-content; min-width: 74px; gap: 6px; padding-inline: 8px; }
 .workspace-entry-guide { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: #f4f1ff; color: #40376f; font-size: 13px; line-height: 1.6; }
 .workspace-entry-guide[hidden] { display: none; }
 .workspace-entry-guide > span { flex: 1 1 230px; }
@@ -916,13 +916,16 @@ body[data-regulation-protected] #workspace-open-guide { display: none !important
 
 #learn-view .core-learning-workspace.has-learning-assistant .player-top{position:sticky;top:var(--learning-header-height,0px);z-index:8;background:white}
 #learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle {
-  flex:0 0 148px;width:148px;min-width:148px;justify-content:center;
+  flex:0 0 auto;width:max-content;min-width:120px;max-width:100%;justify-content:center;
   background:var(--cq-primary);border:1px solid var(--cq-primary);border-radius:var(--cq-radius-sm);
   color:var(--cq-surface);min-height:44px;padding:5px 8px;font-size:15px;font-weight:650;
   transform:none!important;transition:background-color .15s ease,border-color .15s ease;
 }
 #learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle:active{transform:none!important;}
-#learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle[data-companion-state="paused"]{font-size:13px;}
+#learn-view .core-learning-workspace #workspace-tools-toggle[data-companion-state="paused"]{font-size:14px;background:#f3f1fa;border:1px solid #d6d1e6;color:#544b71;opacity:1}
+#learn-view .core-learning-workspace #workspace-tools-toggle span{max-width:none;overflow:visible;white-space:nowrap}
+#learn-view .core-learning-workspace #workspace-tools-toggle:disabled img{display:none}
+#learn-view .core-learning-workspace[data-assistant-locked="true"] .player-top h1{max-width:none;white-space:normal}
 #learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle img{filter:brightness(0) invert(1)}
 #learn-view .core-learning-workspace.has-learning-assistant #workspace-tools-toggle:focus-visible{outline:3px solid #e5a72b;outline-offset:2px}
 #workspace-pause-entry { box-sizing:border-box; flex:1 0 100%; grid-column:1/-1; order:5; min-width:0; padding:6px 10px; border-inline-start:3px solid #7057b3; font-size:15px; }

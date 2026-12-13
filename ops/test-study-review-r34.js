@@ -7,9 +7,10 @@ const outcome=require('../lib/proactive-outcomes/functions-limits-r34');
 const regulation=require('../lib/assessments/regulation-transfer-r34');
 const checks=require('../lib/assessments/functions-limits-checks-r34');
 
+const historic=math.forVersion(require('../lib/assessments/functions-limits-r34').version);
 math.verifyFigureAssets(path.join(__dirname,'..'));
 for(const form of ['X','Y']){
-  const bank=math.forVersion().forms(form);
+  const bank=historic.forms(form);
   assert.equal(bank.length,8);
   assert.equal(bank.reduce((n,q)=>n+q.points,0),10);
   for(const item of bank.filter(q=>q.type==='single')){
@@ -17,7 +18,7 @@ for(const form of ['X','Y']){
     assert(item.options.some(o=>o.value===item.answer[0]));
   }
   for(const phase of ['pre','post']){
-    const items=math.forVersion().publicForm(phase,form).items;
+    const items=historic.publicForm(phase,form).items;
     assert(items.every(q=>q.allowBlankOnSubmit&&!Object.hasOwn(q,'answer')&&!Object.hasOwn(q,'rubric')));
     assert(items[3].figure.src.endsWith('04.svg'));
     assert(items[4].figure.src.endsWith('05.png'));

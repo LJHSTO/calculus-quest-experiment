@@ -14,11 +14,14 @@
     order(nodes,question,key).forEach(node=>group.append(node));
     if(group.tagName==='SELECT')group.value=selected;
   }
+  let stage='';
   function enter(stageId){
-    if(!params.has('cqCoreScene')||window.__cqRestoringProgress||window.__cqAuthoredPlayback)return;
+    if(!params.has('cqCoreScene')||window.__cqAuthoredPlayback)return;
+    stage=stageId;
+    if(window.__cqRestoringProgress)return;
     window.parent.postMessage({type:'cq:core-stage-enter',stageId},'*');
   }
-  window.CQCoursewareOptions=Object.freeze({order,shuffleNodes,enter,active:params.get('cqCoreScene')==='openmaic-core-v2'&&params.has('cqOptions')});
+  window.CQCoursewareOptions=Object.freeze({order,shuffleNodes,enter,get stage(){return stage;},active:params.get('cqCoreScene')==='openmaic-core-v2'&&params.has('cqOptions')});
   document.addEventListener('DOMContentLoaded',()=>{
     document.querySelectorAll('[data-seeded-options]').forEach(group=>{
       const selector=group.dataset.seededSelector;

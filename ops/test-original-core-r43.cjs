@@ -77,7 +77,7 @@ const extensionAnswers={
           const headers={Authorization:'Bearer '+state.authToken,'Content-Type':'application/json'};
           const url='api/learning/learner-preferences';
           const prior=await fetch(url,{headers}).then(r=>r.json());
-          const response=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,expectedRevision:prior.data.record?.revision||0})});
+          const response=await fetch(url,{method:'POST',headers,body:JSON.stringify({answers,priorities:['independent_space'],expectedRevision:prior.data.record?.revision||0})});
           return {status:response.status,...await response.json()};
         },{point,placement,authority,depth,followup,answers:Object.fromEntries(Object.entries(preferenceContract.defaults()).map(([id,a])=>[id,{...a,reason:'try'}]))});
         assert.equal(saved.status,200,saved.message);
@@ -237,13 +237,16 @@ const extensionAnswers={
             await accept.click();
           }
           await page.waitForFunction(()=>['offered','engaged'].includes(KnowledgeAssistant.designSpaceSnapshot().supportCycle?.status),null,{timeout:65000});
-          const back=page.getByRole('button',{name:'回到当前任务',exact:true}).first();
-          await page.locator('[data-workspace-canvas=slide]').click();
-          await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().sceneType==='slide');
+          const back=page.getByRole('button',{name:'← 回到课件继续练',exact:true}).first();
           await back.click();
           await page.waitForFunction(()=>KnowledgeAssistant.designSpaceSnapshot().sceneType==='game');
-          await frame.waitForFunction(()=>document.activeElement.id==='out-a');
-          assert.deepEqual(await active(),before,'real support return preserves exact incorrect level and draft');
+          await frame.waitForFunction(()=>document.activeElement.matches('#input-grid button'));
+          const retry=await active();
+          assert.equal(retry.currentLevelIdx,before.currentLevelIdx);
+          assert.equal(retry.selectedInput,null);
+          assert.equal(retry.outA,'');assert.equal(retry.outB,'');
+          assert.equal(await frame.locator('#feedback').isVisible(),false);
+          await click(frame.locator('#input-grid button').filter({hasText:/^3$/}));
           const end=page.getByRole('button',{name:'结束本轮帮助',exact:true}).first();
           if(!await end.isVisible())await page.locator('#zhidi-floating-companion:visible').click();
           await end.click();
@@ -292,7 +295,7 @@ const extensionAnswers={
           assert.equal(await frame.locator('#height-task button[type=submit]').isEnabled(),true);
           assert.equal(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit())?.stageCount||0),0);
         }
-        await fill('#coordinate-rule-a',5);await fill('#coordinate-rule-b',6);
+        await fill('#coordinate-rule-b',6);
         await fill('#height-answer',3);await click('#height-task button[type=submit]');
         assert.equal(await frame.locator('#height-next-case').isVisible(),false);
         assert.equal(await next.isDisabled(),true);
