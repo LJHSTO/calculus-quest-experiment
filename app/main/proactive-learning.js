@@ -489,6 +489,7 @@
         return enterUnit(event, at);
       }
       if (!currentUnit?.unitId || compactText(event.unitId, 160) !== currentUnit.unitId) return null;
+      if (eventType === 'knowledge_answer_received') formativeReview = null;
       if (['knowledge_scene_select','classroom_surface_enter'].includes(eventType)) return enterScene(event, at);
       if (["visibility", "view_change", "switch_view"].includes(eventType)) {
         return resetActivityBoundary(at);

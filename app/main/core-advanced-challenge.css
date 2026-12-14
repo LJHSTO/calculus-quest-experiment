@@ -17,6 +17,17 @@
 .core-advanced-preview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,1fr);align-items:center;gap:18px}
 .core-advanced-graph{width:100%;border-radius:8px;background:#f7f9fc}
 .core-advanced-graph svg{display:block;width:100%;height:auto;max-height:232px}
+figure.assessment-figure.practice-chart{max-width:390px;width:100%;margin:10px auto;padding:0;background:#f7f9fc;border-radius:8px}
+.core-advanced-preview[data-graph=transform]{grid-template-columns:minmax(0,1fr);gap:10px}
+.core-advanced-preview[data-graph=transform] .core-advanced-graph{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:none}
+.core-advanced-graph figure{display:grid;grid-template-rows:auto 1fr auto;gap:4px;align-items:center;min-width:0;margin:0;padding:10px 12px 8px;background:#f7f9fd;border:1px solid #dbe2ee;border-radius:9px}
+.core-advanced-graph figure+figure{background:#faf9ff;border-color:#ddd9f6}
+.core-advanced-graph figure strong{font-size:15px}
+.core-advanced-graph figure+figure strong{color:#5142ad}
+.core-advanced-graph figcaption{font-size:13px;line-height:1.55;color:#475b75}
+.core-advanced-preview[data-graph=transform] .core-advanced-conditions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.core-advanced-preview[data-graph=sides] .core-advanced-graph{max-width:420px;justify-self:center}
+.core-advanced-preview[data-graph=sides]:has(.core-advanced-conditions[hidden]){grid-template-columns:1fr}
 .core-advanced-conditions{grid-column:1/-1;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:6px;margin:0;padding:0}
 .core-advanced-preview .core-advanced-conditions{grid-column:auto;grid-template-columns:1fr}
 .core-advanced-conditions[hidden]{display:none}
@@ -40,6 +51,10 @@
   .core-advanced-challenge .core-advanced-actions{justify-content:start;font-size:14px}
   .core-advanced-conditions li{padding:5px 8px}
 }
+@container (max-width:540px){
+  .core-advanced-preview[data-graph=transform] :is(.core-advanced-graph,.core-advanced-conditions){grid-template-columns:minmax(0,1fr)}
+  .core-advanced-graph figure{padding:8px}
+}
 @media(max-width:600px){.core-advanced-challenge{padding:12px;gap:10px}}
 @media(max-width:760px){
   #learn-view .core-learning-workspace:has(.has-advanced-challenge) :is(.workspace-canvas-toolbar:has(>.workspace-canvas-tabs),.workspace-mobile-nav + #workspace-support-capsule){position:static}
@@ -49,3 +64,8 @@
 #learn-view:has(.has-advanced-challenge:not(.advanced-show-original)) .proactive-challenge-premise{display:none;}
 
 .original-core-activity.has-mastery-challenge{overflow:auto}
+
+.practice-samples { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.practice-samples :is(td, th) { padding: 7px 2px; border: 1px solid #d8e1ef; text-align: center; line-height: 1.5; color: #273b56; }
+.practice-samples th { background: #eef2fb; font-weight: 600; }
+.core-advanced-preview[data-graph=sides] strong { display: block; text-align: center; padding-top: 8px; font-size: 15px; }

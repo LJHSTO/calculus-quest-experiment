@@ -53,7 +53,7 @@
    .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
   const activity=round.errorFocus==='dwell'&&round.sceneType==='slide'?'你在同一页讲义上停留了一段时间':
    round.source==='formative'?'你提交了知识点检测':core?.completed?'你完成了核心互动':
-   core&&(core.attempted===true||typeof core.correct==='boolean')?'你提交了核心互动的一次尝试':
+   core&&(core.attempted===true||typeof core.correct==='boolean')?'你在核心互动里提交了一次答案':
    core?'你在核心互动中做了一次观察或比较':({slide:'你在阅读讲义',simulation:'你在动手实验',game:'你在尝试挑战',mindMap:'你在查看关系图',visualization3d:'你在探索空间视角'}[round.sceneType]||'你在进行这节课的学习');
   const signal=({slip:'细节核对线索',concept:'概念核对线索',dwell:'停留线索',review:'检测核对线索',enrichment:'进阶尝试线索'})[round.errorFocus];
   const start=`在「${pointName}」练习中，${activity}${round.initiator==='learner'?'，随后主动向知点提问':signal?'，随后知点识别到'+signal:''}。`;
@@ -71,7 +71,7 @@
   const later=nextFormative(round,data,firstAttempts);
   const outcome={correct:'随后你独立答对了检查小题',incorrect:'随后你做了独立检查，结果仍待核对',skipped:'随后你选择暂缓独立检查'}[round.check]||
    (later?.correct===true?'随后你答对了这节课的一道新检测题':later?.correct===false?'随后的一道新检测题仍需核对':'这次帮助之后暂无独立作答记录');
-  return [start,middle,`${outcome}。下次遇到类似情境，对照当时的设置、介入过程与后续独立表现，这套帮助方式需要保留还是微调？`];
+  return [start,middle,data.finalReview?`${outcome}。`:`${outcome}。接下来的三节课，你想保留还是调整这种帮助方式？`];
  }
  function pointResults(data,pointIds,questionsByPoint={}){
   const all=rounds(data);

@@ -112,7 +112,16 @@ async function nativeLesson(page,id,arm,{openQuiz=true}={}){
     await page.waitForFunction(()=>['lecture_next','enter_interaction','attempt_interaction'].includes(LearningWorkspace.knowledgePrimaryAction()?.kind));
     if(await page.evaluate(()=>LearningWorkspace.knowledgePrimaryAction()?.kind==='enter_interaction')){
       const example=page.frameLocator('[data-openmaic-page="2"] iframe[data-openmaic-slide]');
+      await page.evaluate(()=>{
+        window.lastLectureReveal=null;
+        window.addEventListener('cq:learning-signal',function record({detail}){
+          if(detail.event.eventType!=='lecture_reasoning_step')return;
+          window.lastLectureReveal=detail.event.unitId;
+          window.removeEventListener('cq:learning-signal',record);
+        });
+      });
       await example.locator('#rv').click();
+      await page.waitForFunction(point=>window.lastLectureReveal===point,id,{timeout:5000});
     }
     await next.click();
   }
@@ -157,35 +166,46 @@ async function effort(page){const d=page.locator('#three-arm-dialog[open]');awai
 async function review(page,arm,final){
   const d=page.locator('.study-review-dialog[open]');await d.locator('.study-card-review').waitFor();
   await checkCopy(page);assert.equal(await button(d,'查看示例回顾').count(),0);
-  if(arm==='B'){assert.ok(await d.locator('.study-review-hero').count());assert.ok(await d.locator('.study-review-insight').count());if(!final)assert.equal(await d.locator('.study-episode-step:visible').count(),4);}
-  else{assert.equal(await d.locator('.study-unlinked-grid > article').count(),3);assert.equal(await d.locator('.study-episode-step,.study-review-hero').count(),0);}
-  const options=d.locator('.study-decision-cards [role=radio]');assert.equal(await options.count(),arm!=='A'?2:0);
+  if(arm==='B'){assert.ok(await d.locator('.study-review-hero').count());assert.equal(await d.locator('.study-review-insight').count(),final?0:1);if(!final)assert.equal(await d.locator('.study-episode-step:visible').count(),4);}
+  else{assert.equal(await d.locator('.study-unlinked-grid > article').count(),arm==='C'?2:3);assert.equal(await d.locator('.study-episode-step,.study-review-hero').count(),0);}
+  const options=d.locator('.study-decision-cards [role=radio]');assert.equal(await options.count(),arm!=='A'&&!final?2:0);
   assert.equal(await d.locator('.study-decision-cards [aria-checked=true]').count(),0);
   if(final)assert.equal(await d.locator(arm==='B'?'tr[data-knowledge-point]':'.study-unlinked-grid .study-result-row').count(),6);
   const save=button(d,final?'完成回顾并进入问卷':'确认并继续下一阶段');assert.equal(await save.isEnabled(),false,'reading period is enforced');
   const anchors=d.locator('.study-focus-anchors [role=radio]');assert.equal(await anchors.count(),4);
-  await save.click({timeout:85000});
-  assert.match(await d.locator('.study-review-timer').innerText(),/请先点选一条/);
+  assert.equal(await d.locator('.study-setting-moments article').count(),arm==='A'?0:final?3:2);
+  if(final)assert.equal(await d.locator('#study-decision-reason').count(),0);
+  if(final&&process.env.ZHIDI_QA_OUTPUT){
+    for(const width of [1440,390]){
+      await page.setViewportSize({width,height:900});
+      await d.evaluate(n=>{n.scrollTop=0;});
+      assert(await d.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      await page.screenshot({path:path.join(process.env.ZHIDI_QA_OUTPUT,`review-${arm}-${width}.png`)});
+    }
+    await page.setViewportSize({width:1440,height:900});
+  }
+  await d.locator('.study-review-timer').filter({hasText:'请先点选一条'}).waitFor({timeout:85000});
+  assert.equal(await save.isEnabled(),false);
   const focusAnchor=arm==='B'?'matched_well':'mostly_independent';
   const chosen=d.locator(`.study-focus-anchors [data-value=${focusAnchor}]`);
   const draftReceipt=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/study/review-pulse')&&r.request().postDataJSON()?.draft?.focusAnchor===focusAnchor);
   await chosen.click();assert.equal(await chosen.getAttribute('aria-checked'),'true');assert.equal((await draftReceipt).status(),200);
-  if(arm!=='A'){
-    await save.click();assert.match(await d.locator('.study-review-timer').innerText(),/请选择保留或调整/);
+  if(arm!=='A'&&!final){
+    assert.equal(await save.isEnabled(),false);assert.match(await d.locator('.study-review-timer').innerText(),/请选择保留或调整/);
     const note=d.locator('#study-decision-reason');
     await options.nth(arm==='C'?0:1).click();
     await d.locator('.study-quick-tags button').first().click();
     assert((await note.inputValue()).length>0);
     await options.nth(arm==='C'?1:0).click();
     assert.equal(await note.inputValue(),'');
-    await save.click();assert.match(await d.locator('.study-review-timer').innerText(),/请选择一个理由/);
+    assert.equal(await save.isEnabled(),false);assert.match(await d.locator('.study-review-timer').innerText(),/请选择一个理由/);
     if(arm==='B')await d.locator('.study-quick-tags button').first().click();
     else await note.fill('我想多试一步再看提示。');
   }
   const receipt=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/api/study/review'),{timeout:90000});
   await save.click({timeout:85000});
   const submitted=await receipt;assert.equal(submitted.status(),200);assert.equal(submitted.request().postDataJSON().focusAnchor,focusAnchor);
-  if(arm==='C'){const settings=page.locator('#learner-setup[open]');await settings.waitFor();await button(settings,'先使用全部默认设置').click();await settings.locator('.learner-priorities input[value=less_interrupt]').check();await button(settings,final?'保存并进入问卷':'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});}
+  if(arm==='C'&&!final){const settings=page.locator('#learner-setup[open]');await settings.waitFor();await button(settings,'先使用全部默认设置').click();await settings.locator('.learner-priorities input[value=less_interrupt]').check();await button(settings,'保存修改并返回学习').click();await settings.waitFor({state:'hidden'});}
 }
 async function main(){
   const scratch=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cq-three-arm-sequence-')));
@@ -353,8 +373,15 @@ async function main(){
       const savedReviews=exported.records.filter(row=>row.run_id===result.run.id&&['review','final_review'].includes(row.kind));
       assert.deepEqual(savedReviews.map(row=>row.slot).sort(),['S1','final']);
       assert(savedReviews.every(row=>row.document.focusAnchor===(arm==='B'?'matched_well':'mostly_independent')));
-      assert(savedReviews.every(row=>arm==='A'?row.document.reason===null:
+      assert(savedReviews.every(row=>arm==='A'||row.slot==='final'?row.document.reason===null:
         row.document.reason===(arm==='B'?'提醒出现的时间适合我':'我想多试一步再看提示。')));
+      const lastReview=savedReviews.find(row=>row.slot==='final').document;
+      assert.equal(lastReview.decision,null);assert.equal(lastReview.decisionStatus,'not_applicable');
+      assert.equal(result.run.pendingConfiguration,null);
+      const waiting=page.locator('.study-followup[data-state=waiting]');await waiting.waitFor();
+      assert.match(await waiting.innerText(),/一天后.*回来/s);
+      assert.equal(await waiting.locator('time').getAttribute('datetime'),result.regulation.unlockAt);
+      if(process.env.ZHIDI_QA_OUTPUT)await page.screenshot({path:path.join(process.env.ZHIDI_QA_OUTPUT,`followup-${arm}.png`)});
       await Promise.all(gateReceipts);for(const m of consoleErrors){if(m.text.startsWith('Failed to load resource:')&&m.url&&expectedPaths.has(new URL(m.url).pathname))continue;errors.push(m.text);}
       assert.deepEqual(errors,[]);console.log('PASS '+arm+' 入组、前测、配置门禁、6课原版互动、6次形成测、S1/S2、两次回顾、后测和 '+final.items.length+' 项结束问卷');
     }catch(e){throw new Error(arm+' '+step+' '+e.message+' '+e.stack?.split('\n').find(line=>line.includes('armJourney'))+' 当前界面 '+JSON.stringify(await page.evaluate(()=>({unit:typeof currentUnitId==='string'?currentUnitId:'',controls:[...document.querySelectorAll('dialog[open] button,#learning-action-dock button,.quiz-nav-buttons button')].filter(n=>n.getClientRects().length).map(n=>n.innerText).slice(-16),heading:document.querySelector('dialog[open] h2')?.textContent,help:window.KnowledgeAssistant?.designSpaceSnapshot().supportCycle?.status,warning:document.querySelector('.task-navigation-warning')?.textContent})).catch(()=>null)));}finally{await context.close();}

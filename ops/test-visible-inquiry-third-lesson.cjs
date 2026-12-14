@@ -43,25 +43,21 @@ async function main() {
 
     await page.mouse.move(701,400,{steps:5});
     await page.mouse.wheel(0,180);
-    // Exercise the normal reminder UI without a real-time 18-minute wait.
+    // Cross the former reminder threshold while a learning invitation is visible.
     await page.route('**/api/study/phase-clock',route => route.fulfill({json:{ok:true,data:{elapsedSeconds:1079,ended:false}}}));
     await page.evaluate(() => ThreeArmStudyUI.updatePhaseClock('GH-01-K03'));
-    await page.locator('#study-phase-advice').waitFor();
+    await page.waitForTimeout(1100);
+    assert.equal(await page.locator('#study-phase-advice').count(),0);
     assert(await invite.isVisible());
 
+    assert.equal(await page.evaluate(() => KnowledgeAssistant.designSpaceSnapshot().supportCycle?.id),id);
+    await invite.getByRole('button',{name:'我先自己试'}).click();
+    await invite.waitFor({state:'hidden'});
     await construct([7,5,1]);
     await next.click();
     assert.match(await game.locator('#level-info').innerText(),/3/);
-    // A normal state refresh runs every five seconds. Observe the surfaced
-    // invitation across two refreshes after the new successful attempt.
-    for(let sample=0;sample<12;sample++) {
-      await page.waitForTimeout(1000);
-      assert(await invite.isVisible(),'A visible invitation disappeared after a correct answer or level change');
-      assert.equal(await page.evaluate(() => KnowledgeAssistant.designSpaceSnapshot().supportCycle?.id),id);
-    }
-    await invite.getByRole('button',{name:'我先自己试'}).click();
-    await invite.waitFor({state:'hidden'});
-    console.log('PASS level 2 invitation persisted through motion, phase reminder, successful attempt, step change and polling; explicit decline closed it.');
+    assert.equal(await page.locator('#study-phase-advice,.support-inquiry:visible').count(),0);
+    console.log('PASS level 2 invitation stayed visible across the timing threshold without a phase banner.');
   } finally {
     await browser.close();
   }

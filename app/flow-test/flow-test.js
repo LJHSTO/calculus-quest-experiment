@@ -32,7 +32,7 @@ function renderQuestionMath(root) {
   const mathematicalFields = '.question-text, .answer-box, .item-options, .regulation-review-record, .rubric, .overview-table';
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest('textarea, input, select, button, script, .question-math-fragment')) continue;
+    if (node.parentElement.closest('textarea, input, select, button, script, svg, .question-math-fragment')) continue;
     if (!node.parentElement.closest(mathematicalFields) && !/[$]|\\[([]/.test(node.data)) continue;
     if (QuestionMath.hasMath(node.data)) nodes.push(node);
   }
@@ -43,7 +43,16 @@ function renderQuestionMath(root) {
   }
 }
 function table(parent,headers,rows){const t=el('table',undefined,'overview-table'),head=el('tr');headers.forEach(h=>head.append(el('th',h)));t.append(head);rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.append(el('td',strings(v))));t.append(tr);});parent.append(t);}
-function figure(parent,q){const f=q.figure;if(f?.src){const img=el('img');img.src=base+'/'+f.src;img.alt=f.alt||'题目图示';img.loading='lazy';parent.append(img);}if(q.table)table(parent,q.table[0],q.table.slice(1));}
+function figure(parent,q){
+  const f=q.figure;
+  if(f?.practice){
+    const chart=window.PracticeGraphs.practice(f);
+    if(chart){chart.style.maxWidth='390px';parent.append(chart);}
+  }else if(f?.src){
+    const img=el('img');img.src=base+'/'+f.src;img.alt=f.alt||'题目图示';img.loading='lazy';parent.append(img);
+  }
+  if(q.table)table(parent,q.table[0],q.table.slice(1));
+}
 function rubric(parent,r){if(!r)return;const box=el('section',undefined,'rubric');box.append(el('strong','教师评分依据'));if(Array.isArray(r))table(box,['评分条件','分值'],r.map(({criterion,points})=>[criterion,points]));else if(r.criteria)for(const c of r.criteria){box.append(el('p',c.label));const list=el('ol');list.start=0;c.levels.forEach(v=>list.append(el('li',v)));box.append(list);}else box.append(el('p',strings(r)));if(r.guide)box.append(el('p',r.guide));if(r.mathKeys)for(const [key,v]of Object.entries(r.mathKeys))box.append(el('p',(key==='initial'?'初次尝试':'新题检查')+'：'+v.answer+'。'+v.analysis));if(r.missingPolicy)box.append(el('p',r.missingPolicy));if(r.automaticScoringRules){box.append(el('strong','客观计分规则'));for(const rule of r.automaticScoringRules)box.append(el('p',rule));}parent.append(box);}
 const phaseTitle={attempt:'先作判断',support:'选择核对方式',check:'独立完成新题',reflect:'根据新记录决定下一步'};
 function multiChoiceInstruction(q){const labels=(q.exclusiveOptions||[]).map(value=>q.options[value-1]);return labels.length?'可以多选。'+labels.map(label=>'“'+label+'”单独选择。').join(''):'可以多选。';}

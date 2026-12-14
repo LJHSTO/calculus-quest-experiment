@@ -36,7 +36,7 @@ const representationChoice = require("./lib/proactive-policy/representation-choi
 const proactivity = require("./lib/proactive-policy/proactivity");
 const outcomeRegistry = process.env.PROACTIVE_EXPERIMENT_CHAPTER_ID === "V14-C3"
   ? require("./lib/proactive-outcomes/v14-c3")
-  : require("./lib/proactive-outcomes/functions-limits-r52");
+  : require("./lib/proactive-outcomes/functions-limits-r65");
 const proactiveOutcomes = outcomeRegistry.forVersion(
   process.env.PROACTIVE_OUTCOME_INSTRUMENT_VERSION || outcomeRegistry.version
 );
@@ -78,11 +78,13 @@ const threeArmRaters=require('./lib/three-arm-rater-access').createStore({db,stu
 function regulationEligibility(user){
   if(rehearsal.is(threeArmStudy.get(user)))return {eligible:true,unlockAt:new Date(0).toISOString(),reason:'本地审核：调节任务已开放。'};
   const outcome=proactiveOutcomeState(user,proactiveStudyConfig.chapterId),unlockAt=outcome.retentionWindow?.unlockAt;
-  const complete=['retention','transfer'].every(id=>outcome.stages.find(s=>s.id===id)?.status==='submitted');
+  const nextOutcome=['retention','transfer'].map(id=>outcome.stages.find(stage=>stage.id===id)).find(stage=>stage?.status!=='submitted');
+  const complete=outcome.stages.filter(stage=>['retention','transfer'].includes(stage.id)&&stage.status==='submitted').length===2;
   const unlockedAt=Date.parse(unlockAt),now=Date.now();
   const waiting=Number.isFinite(unlockedAt)&&now<unlockedAt;
   const reason=waiting?`后测提交满 ${outcome.retentionDelayHours} 小时后开放回访。`:'完成延迟概念检测和近迁移后，即可进入调节任务。';
-  return {eligible:Number.isFinite(unlockedAt)&&!waiting&&complete,unlockAt,reason};
+  return {eligible:Number.isFinite(unlockedAt)&&!waiting&&complete,unlockAt,reason,delayHours:outcome.retentionDelayHours,
+    nextOutcome:nextOutcome?{id:nextOutcome.id,status:nextOutcome.status}:null};
 }
 function recordFirstSessionLimit(user){
   const run=threeArmStudy.get(user),budget=firstSession.project(run);
@@ -499,7 +501,7 @@ const proactiveStoppingRules = Object.freeze({
     verificationInstrumentVersion: proactivePolicy.adapterForChapter(proactiveStudyConfig.chapterId)?.verificationVersion || "",
     outcomeFigureDigests: Object.fromEntries(proactiveOutcomes.stageIds.flatMap((stageId) => (
       proactiveOutcomes.publicStage(stageId).items.flatMap((item) => (
-        item.figure ? [[item.figure.src, protocolSourceDigest(item.figure.src)]] : []
+        item.figure?.src ? [[item.figure.src, protocolSourceDigest(item.figure.src)]] : []
       ))
     ))),
     retentionDelayHours: proactiveRetentionDelayHours,
@@ -973,7 +975,25 @@ function streamStaticFile(req, res, filePath, type, url, stat, extraHeaders = {}
     "Content-Length": String(stat.size),
     ...extraHeaders
   });
-  res.writeHead(200, {
+  // Browsers seek within one recording when the learner drags the lesson timeline.
+  let range;
+  if (type.startsWith("audio/")) {
+    headers["Accept-Ranges"] = "bytes";
+    const match = req.method === "GET" && !req.headers["if-range"]
+      && /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range || "");
+    if (match && (match[1] || match[2])) {
+      const start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]));
+      const end = match[1] && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+      if (start > end || start >= stat.size) {
+        send(res, 416, "", type, {...headers, "Content-Length":"0", "Content-Range":`bytes */${stat.size}`});
+        return;
+      }
+      range = {start, end};
+      headers["Content-Length"] = String(end - start + 1);
+      headers["Content-Range"] = `bytes ${start}-${end}/${stat.size}`;
+    }
+  }
+  res.writeHead(range ? 206 : 200, {
     "Content-Type": type,
     ...headers
   });
@@ -981,7 +1001,8 @@ function streamStaticFile(req, res, filePath, type, url, stat, extraHeaders = {}
     res.end();
     return;
   }
-  const stream = fs.createReadStream(filePath);
+  const stream = fs.createReadStream(filePath, range);
+  res.once("close", () => stream.destroy());
   stream.on("error", (error) => {
     console.error("Static stream error:", error.message);
     if (!res.headersSent) send(res, 500, "服务器内部错误。");
@@ -2201,7 +2222,8 @@ function proactiveOutcomeReview(stageId, attempt, answersReleased) {
           ? {
               isCorrect: typeof result?.correct === 'boolean' ? result.correct : null,
               correctOption,
-              correctOptionLabel: correctOptionEntry?.label || ""
+              correctOptionLabel: correctOptionEntry?.label || "",
+              explanation: instrument.explanation?.(stageId,item.id) || ""
             }
           : {})
       };
@@ -3035,6 +3057,13 @@ function proactiveEvidenceForRequest({
           evidence.formativeAlreadyDelivered=prior.step();
           evidence.freshFormativeSubmission=!evidence.formativeAlreadyDelivered;
         } finally {prior.free();}
+        const discussion=db.getDbSync().prepare(`SELECT 1 FROM learning_assistant_messages
+          WHERE user_id=? AND learning_generation=? AND unit_id=? AND quiz_submitted=1
+            AND role='user' AND julianday(created_at)>=julianday(?) LIMIT 1`);
+        try {
+          discussion.bind([userId,evidenceGeneration,resolved.unit.id,new Date(submittedAt).toISOString()]);
+          evidence.formativeDiscussionStarted=discussion.step();
+        } finally {discussion.free();}
         evidence.naturalBoundary=true;
         evidence.boundaryEventType='formative_submission';
         if(signal.formativeReviewRecheck===true && now-submittedAt<=300000){
@@ -3684,6 +3713,22 @@ function learningMemoryFor(userId, chapterId) {
     .map(row=>({sourceId:row.source_id,scope:row.scope,at:row.created_at,outcome:row.payload.outcome,
       historyIsMasteryEvidence:false}));
   return history;
+}
+
+function finishSupersededQuizOffer(userId, unit, answeredAt) {
+  const offer = db.getOpenProactiveInterventionForScope(userId, proactiveStudyConfig.experimentId,
+    unit.knowledgePointId || unit.id, answeredAt);
+  if (offer?.unit_id !== unit.id) return;
+  const decision = db.getProactiveDecisionForUser(userId,offer.decision_id);
+  if (!['formative_outcome','quiz_review'].includes(decision?.candidate_kind)
+    || Number(decision.learning_generation) !== db.currentLearningGeneration(userId)
+    || parseStoredJson(offer.presentation || '{}',{}).followupConfirmationRequired) return;
+  // The learner started the discussion independently. Preserve any real exposure receipt.
+  db.resolveProactiveIntervention({
+    userId,decisionId:decision.id,resolution:'resolved',resolvedAt:answeredAt,
+    latencyMs:Date.parse(answeredAt)-Date.parse(offer.created_at),
+    followupOutcome:{...parseStoredJson(offer.followup_outcome_json || '{}',{}),outcome:'learner_started_quiz_review'}
+  });
 }
 
 function recoverDirectOffer(userId,currentUnit) {
@@ -10292,6 +10337,9 @@ async function handleApi(req, res, url, {teamResume=false}={}) {
         title: conversation.messageCount === 0 ? question : "",
         updatedAt: answeredAt
       });
+      if (!proactiveInterventionId && quizSubmitted && resolved.unit.phase === 'formative') {
+        finishSupersededQuizOffer(auth.participant.id,resolved.unit,answeredAt);
+      }
       if (
         proactiveIntervention
         && proactivePolicy.lifecycle.isLifecycleAction(
@@ -11612,7 +11660,7 @@ const server = http.createServer({ keepAliveTimeout: 130000 }, (req, res) => {
     }
     const bridgeCourseware = isCoursewareHtml(filePath);
     const bundledIndex = learningRuntimeHtml && filePath === path.join(root, "index.html");
-    if (!bridgeCourseware && !bundledIndex && (stat.size > maxBufferedStaticBytes || req.method === "HEAD")) {
+    if (!bridgeCourseware && !bundledIndex && (type.startsWith("audio/") || stat.size > maxBufferedStaticBytes || req.method === "HEAD")) {
       streamStaticFile(req, res, filePath, type, url, stat);
       return;
     }

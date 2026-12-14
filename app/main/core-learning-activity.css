@@ -11,7 +11,10 @@
 .original-core-activity.has-inline-help > .task-support-panel { flex:0 0 auto; margin:10px 0 4px; }
 body:has([data-independent-check="true"]) #learn-view .original-core-activity { display:none!important; }
 @media(min-width:1181px){
-  #learn-view .core-learning-workspace .multi-scene-scene-panel:has(.original-core-activity){overflow:hidden;display:flex;flex:1 1 0;min-height:0;}
+  #learn-view .core-learning-workspace .multi-scene-scene-panel:has(.original-core-activity, .core-alternate-controls){overflow:hidden;display:flex;flex:1 1 0;min-height:0;}
+  #learn-view .core-learning-workspace .core-alternate-controls { flex:0 0 auto; }
+  #learn-view .core-learning-workspace .core-alternate-controls + .multi-scene-selected-resource { flex:1 1 0; min-height:0; }
+  #learn-view .core-learning-workspace .core-alternate-controls + .multi-scene-selected-resource > .multi-scene-courseware-stage { flex:1 1 0; height:100%; min-height:0; }
   #learn-view .core-learning-workspace .multi-scene-selected-resource:has(.original-core-activity){display:flex;flex:1 1 0;min-height:0;overflow:hidden;}
   #learn-view .core-learning-workspace .multi-scene-selected-resource.has-inline-help:has(.original-core-activity){overflow:auto;overscroll-behavior:contain;}
   #learn-view .core-learning-workspace .original-core-activity{flex:1 1 0;min-height:0;overflow:hidden;}

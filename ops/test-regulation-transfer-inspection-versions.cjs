@@ -86,7 +86,7 @@ async function checkResume() {
     return store.action(id, input);
   }
   try {
-    assert.equal(sessions.version, current.version);
+    assert.equal(sessions.version, require('../lib/assessments/regulation-transfer-r65').version);
     for (const id of Object.keys(runs)) {
       send(id, 'start');
       send(id, 'begin');

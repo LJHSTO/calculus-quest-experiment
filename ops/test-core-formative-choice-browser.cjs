@@ -36,6 +36,7 @@ async function main(){
       {pretestMisses:1,reviseCore:true,eligible:false},
       {pretestMisses:1,reviseCore:false,eligible:false,leaveCoreError:true}
     ];
+    let reminderPage;
     for(const {pretestMisses,reviseCore,eligible,leaveCoreError=false} of scenarios){
       const page=await browser.newPage();
       const errors=[];
@@ -90,33 +91,35 @@ async function main(){
       await estimate.fill('4');
       await submitTrend.scrollIntoViewIfNeeded();
       await submitTrend.click();
-      await frame.locator(leaveCoreError?'#table-point-options button:not([value=unchanged])':'#table-point-options button[value=unchanged]').first().click();
-      await page.waitForFunction(correct=>CoreLearningActivity.originalResult(getUnit())?.correct===correct
-        && LearningWorkspace.knowledgePrimaryAction()?.kind==='complete',!leaveCoreError);
       const next=page.locator('[data-learning-primary-action]');
-      await next.click();
       if(leaveCoreError){
-        const review=page.getByRole('dialog',{name:'核对本节练习'});
-        await review.getByRole('button',{name:'返回练习核对'}).click();
+        await frame.locator('#table-point-options button:not([value=unchanged])').first().click();
+        await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.latestCorrect===false);
+        assert(await next.isDisabled());
         assert.equal(await page.evaluate(()=>currentUnitId),point);
-        await next.click();
-        await review.getByRole('button',{name:'我已核对，保留作答并进入检测'}).click();
       }
+      await frame.locator('#table-point-options button[value=unchanged]').click();
+      await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.correct===true
+        && LearningWorkspace.knowledgePrimaryAction()?.kind==='complete');
+      await next.click();
       if(eligible){
         const choice=page.getByRole('dialog',{name:'选择下一步'});
         await choice.getByRole('button',{name:'选做延伸挑战'}).click();
         const challenge=page.locator('[data-core-advanced-challenge]');
         await challenge.waitFor();
         const verify=challenge.getByRole('button',{name:'核验我的挑战'});
+        await challenge.locator('[name=scale]').fill('2');
+        await challenge.locator('[name=offset]').fill('-1');
         await challenge.locator('[name=limit]').fill('5');
         await challenge.locator('[name=point]').fill('-5');
         await verify.click();
         const failure=await challenge.locator('[data-correct=false]').innerText();
-        assert.match(failure,/核验我的挑战/);
+        assert.match(failure,/已满足 3 \/ 4 项.*校准后的附近趋势/);
+        assert(await verify.isEnabled());
         assert.doesNotMatch(failure,/8\.6|9\.4|−5|趋近 9/);
         await challenge.locator('[name=limit]').fill('9');
         await verify.click();
-        assert.match(await challenge.locator('[data-correct=true]').innerText(),/收起挑战/);
+        assert.match(await challenge.locator('[data-correct=true]').innerText(),/挑战完成/);
         await challenge.getByRole('button',{name:'收起挑战',exact:true}).click();
         await next.click();
         await choice.getByRole('button',{name:'跳过检测，进入下一节'}).click();
@@ -131,12 +134,9 @@ async function main(){
         assert.equal(await page.locator('.core-next-choice').count(),0);
       }
       assert.deepEqual(errors,[]);
-      await page.close();
+      if(leaveCoreError)reminderPage=page;
+      else await page.close();
     }
-    const reminderPage=await browser.newPage();
-    await reminderPage.goto(base);
-    await reminderPage.waitForFunction(()=>Boolean(window.FirstSessionBudget&&getUnit('GH-02-K01')?.type==='knowledge')
-      &&document.getElementById('app-loader')?.classList.contains('hidden'));
     await reminderPage.bringToFront();
     await reminderPage.waitForFunction(()=>!document.hidden);
     const shown=await reminderPage.evaluate(()=>{
@@ -157,19 +157,25 @@ async function main(){
       overlay.close();overlay.remove();
       FirstSessionBudget.update(formal);
       const inLesson=reminder();
-      document.querySelector('.first-session-budget-reminder button')?.click();
-      FirstSessionBudget.update(formal);
-      return {preview,inQuiz,duringDialog,inLesson,afterDismiss:reminder()};
+      FirstSessionBudget.update({...formal,firstSessionClock:{...clock,elapsedSeconds:5041}});
+      return {preview,inQuiz,duringDialog,inLesson,overBudget:reminder(),closed:FirstSessionBudget.closed};
     });
-    assert.deepEqual(shown,{preview:false,inQuiz:false,duringDialog:false,inLesson:true,afterDismiss:false});
+    assert.deepEqual(shown,{preview:false,inQuiz:false,duringDialog:false,inLesson:false,overBudget:false,closed:false});
     await reminderPage.reload();
-    await reminderPage.waitForFunction(()=>window.FirstSessionBudget&&getUnit('GH-02-K01')?.type==='knowledge');
+    await reminderPage.waitForFunction(()=>learningSnapshotReady&&isSignedIn()&&window.FirstSessionBudget&&getUnit('GH-02-K01')?.type==='knowledge');
     assert.equal(await reminderPage.evaluate(()=>{
       currentChapterId='V14-C1';currentUnitId='GH-02-K01';currentView='learn';
       document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
       FirstSessionBudget.update({id:'budget-formal',mode:'formal',firstSessionClock:{elapsedSeconds:3840,posttestReserveFromSeconds:3840,maximumSeconds:5040,enforce:false}});
       return Boolean(document.querySelector('.first-session-budget-reminder'));
     }),false);
+    await reminderPage.evaluate(()=>{
+      const enforced={id:'budget-enforced',mode:'formal',firstSessionClock:{elapsedSeconds:5400,maximumSeconds:5400,enforce:true}};
+      FirstSessionBudget.update(enforced);
+      FirstSessionBudget.update(enforced);
+    });
+    assert.equal(await reminderPage.locator('.first-session-budget-dialog[open]').count(),1);
+    assert.equal(await reminderPage.evaluate(()=>FirstSessionBudget.closed),true);
     await reminderPage.close();
     console.log('PASS graded pretest and first-pass core mastery, optional challenge, skip receipt, and regular formative route');
   }finally{

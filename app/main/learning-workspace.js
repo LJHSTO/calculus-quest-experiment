@@ -926,10 +926,8 @@
       if (interactive) { interactive.style.height = ""; interactive.style.maxWidth = ""; }
       return;
     }
-    if(interactive?.closest('[data-original-core-task]')){
-      // The native task claims the available stage through flex layout. An
-      // explicit height based on the whole pane can exceed the task's own
-      // scrollport, especially when the help card is present.
+    if(interactive?.closest('[data-original-core-task], .core-alternate-controls + .multi-scene-selected-resource')){
+      // Let the frame share the pane with its return controls and inline help.
       interactive.style.removeProperty('height');interactive.style.removeProperty('max-width');
     }else if (interactive?.clientHeight > 0) {
       const pane = interactive.closest(".multi-scene-scene-panel");
@@ -972,9 +970,12 @@
     const sources = Array.from(surface.querySelectorAll(".coach-line[data-playback-speech], .coach-line[data-audio-src]"));
     const lecturePage=surface.querySelector('[data-openmaic-page]');
     const supplementalActions=global.LessonPlayback?.lecture(surface)?.teachingActions||[];
-    const textOnly=Number(lecturePage?.dataset.openmaicPage||1)>1&&!supplementalActions.length;
-    playback.hidden = sources.length === 0 && !textOnly && !(pager?.isConnected&&!pager.hidden);
-    $(".classroom-lecture-label").textContent = textOnly ? "讲解 · 文字" : sources.length ? (sources.some(source => source.dataset.audioSrc) ? "讲解 · 合成语音" : "讲解 · 文字") : "互动操作";
+    const supplement=Number(lecturePage?.dataset.openmaicPage||1)>1;
+    const textOnly=supplement&&!supplementalActions.length;
+    const available=supplement ? supplementalActions.length>0 : sources.length>0;
+    const hasAudio=supplement ? supplementalActions.some(action=>action.audioRef) : sources.some(source=>source.dataset.audioSrc);
+    playback.hidden = !available && !textOnly && !(pager?.isConnected&&!pager.hidden);
+    $(".classroom-lecture-label").textContent = hasAudio ? "课件语音" : available || textOnly ? "文字讲解" : "互动操作";
     const authored = textOnly ? null : global.LessonPlayback?.snapshot(surface);
     const toolbar = surface.querySelector(".coach-toolbar[data-narration-unit]");
     const queue = !textOnly && !supplementalActions.length && typeof activeNarration !== "undefined" && activeNarration?.unitId === toolbar?.dataset.narrationUnit
@@ -982,14 +983,14 @@
     const playing = (authored || queue)?.status === "playing";
     const button = $('[data-classroom-action="play"]');
     const loading = surface.querySelector('[data-openmaic-state="loading"]');
-    button.disabled = textOnly || sources.length === 0 || Boolean(loading);
+    button.disabled = !available || Boolean(loading);
     button.title = textOnly ? "当前页为文字讲解" : playing ? "暂停讲解" : "播放讲解";
     button.setAttribute("aria-label", button.title);
     button.querySelector("img").src = `assets/classroom-icons/${playing ? "Pause" : "Play"}.svg`;
-    $('[data-classroom-action="replay"]').disabled = textOnly || sources.length === 0 || Boolean(loading);
-    $("#classroom-playback-rate").disabled = textOnly || sources.length === 0;
+    $('[data-classroom-action="replay"]').disabled = button.disabled;
+    $("#classroom-playback-rate").disabled = !available;
     const seek = $("#classroom-narration-seek");
-    seek.disabled = textOnly || sources.length === 0;
+    seek.disabled = !available;
     if (queue) queue.audio.playbackRate = playbackRate;
     if(!textOnly)global.LessonPlayback?.setRate(playbackRate);
     const durations = queue ? narrationTimelineDurations(queue) : [];

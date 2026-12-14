@@ -174,9 +174,9 @@ async function main(){
   assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'须先打开回顾');
   assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,409,'失败的确认不能伪造打开回顾记录');
   assert.equal((await api('/api/study/review',null,'B')).data.finalReview,true);
-  const finalReview={stage:'final',focusAnchor:'mostly_independent',decision:'keep',reason:'我用得少，还想多试几次'};
-  assert.equal((await api('/api/study/review',{...finalReview,decision:null},'B')).status,400);
-  assert.equal((await api('/api/study/review',{...finalReview,reason:''},'B')).status,400);
+  const finalReview={stage:'final',focusAnchor:'mostly_independent'};
+  assert.equal((await api('/api/study/review',{...finalReview,decision:'change'},'B')).status,400);
+  assert.equal((await api('/api/study/review',{stage:'final'},'B')).status,400);
   assert.equal((await api('/api/study/review',finalReview,'B')).status,200);
   assert.equal((await api('/api/study/review',finalReview,'B')).status,200,'确认回顾可安全重试');
   assert.equal((await api('/api/study/survey',{stage:'final',answers:{...finalAnswers,post_trust_goal:'unknown'}},'B')).status,400);
@@ -231,7 +231,7 @@ async function main(){
    const done=await api(outcomes+'/submit',{chapterId:course.id,stageId,sessionId:started.sessionId,responses:Object.fromEntries(stage.items.map(q=>[q.id,q.options?.[0]?.value||'A']))},'B');assert.equal(done.status,200,JSON.stringify(done));
   }
   assert.equal((await api('/api/study/final-feedback',null,'B')).status,409,'调节迁移结束前不能读取答案');
-  const instrument=require('../lib/assessments/regulation-transfer-r55');
+  const instrument=require('../lib/assessments/regulation-transfer-r65');
   let regulation=(await api('/api/study/regulation',null,'B')).data;assert.equal(regulation.status,'available');
   assert.equal(regulation.instrumentVersion,instrument.version);
   const regulate=async(action,answers)=>{const body={runId:ids.B,revision:regulation.revision||0,requestId:crypto.randomUUID(),action,...(action==='start'?{}:{taskId:regulation.taskId,phase:regulation.phase}),...(answers?{answers}:{})};const result=await api('/api/study/regulation',body,'B');assert.equal(result.status,200,JSON.stringify(result));regulation=result.data;return body;};
@@ -282,10 +282,13 @@ async function main(){
    else if(regulation.phase==='attempt'){
     assert(!('rubric' in regulation.task)&&!('mathKeys' in regulation.task));
     assert.deepEqual(regulation.task.question.options.map(o=>o.value).sort(),['A','B','C','D']);
-    await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:[regulation.task.evidence[0].value]});
+    await regulate('next',{initialAnswer:regulation.task.question.options[0].value,initialReason:[regulation.taskId==='sensor'?'left':'four']});
    }
    else if(regulation.phase==='support'){
-    if(regulation.taskId==='sensor')await regulate('skip_inspections');
+    if(regulation.taskId==='sensor'){
+     await regulate('inspect',{inspection:'left'});
+     await regulate('next',{inspectionConclusion:'insufficient'});
+    }
     else{
      await regulate('inspect',{inspection:'four'});
      await regulate('next',{inspectionConclusion:'two'});
@@ -314,10 +317,11 @@ async function main(){
   assert.equal(packet.data.rubric.filter(card=>card.kind==='behavior').flatMap(card=>card.scoringAnchors).length,18);
   const regulationRating=await api('/api/admin/three-arm/regulation-rating',{runId:ids.B,rater:'synthetic_rater',scores},'',admin);assert.equal(regulationRating.status,200,JSON.stringify(regulationRating));
   const actual=regulationRating.data.automaticEvidence;
-  assert.equal(actual.behavior.sensor.directContinue,true);
-  assert.equal(actual.behavior.sensor.scores[1],0);
-  assert.deepEqual(actual.behavior.sensor.planExecution,{planned:['left'],opened:[],overlap:[],relation:'skipped',changed:true,directContinue:true});
-  assert.equal(actual.behavior.sensor.inspectionJudgment,null);
+  assert.equal(actual.behavior.sensor.directContinue,false);
+  assert.equal(actual.behavior.sensor.scores[1],1);
+  assert.deepEqual(actual.behavior.sensor.planExecution,{planned:['left'],opened:['left'],overlap:['left'],relation:'as_planned',changed:false,directContinue:false});
+  assert.deepEqual(actual.behavior.sensor.inspectionJudgment,{choice:'insufficient',correct:true});
+  assert.equal(actual.behavior.sensor.inspectionSequence.revised,null);
   assert.deepEqual(actual.behavior.rule_evidence.inspectionJudgment,{choice:'two',correct:true});
   const expectedRating=instrument.summarizeRatings({...scores,...Object.fromEntries(Object.entries(actual.behavior).map(([id,e])=>[id,[...e.scores,scores[id][2]]]))});
   assert.equal(regulationRating.data.behaviorScore,expectedRating.behaviorScore);assert.equal(regulationRating.data.scenarioScore,10);assert.equal(actual.scenarioAutoScore,12);

@@ -3,11 +3,10 @@
   let player = null, owner = "", scope = null, binding = "", rate = 1;
   function lecture(target) {
     const page = Number(target?.querySelector('[data-openmaic-page]')?.dataset.openmaicPage || 1);
-    const supplement=page>1&&getUnit()?.scene?.content?.knowledgePoint?.slide?.lecturePages?.[page-2];
-    if(!supplement)return null;
-    const narration=global.ClassroomNarration;
-    const actions=page===2&&narration?.actions(getUnit().id,'supplement');
-    return actions?{...supplement,audioRoot:narration.audioRoot,teachingActions:actions}:supplement;
+    if (page <= 1) return null;
+    const unit = getUnit();
+    const supplement = unit?.scene?.content?.knowledgePoint?.slide?.lecturePages?.[page - 2];
+    return supplement ? global.ClassroomNarration.lecture(unit.id, supplement) : null;
   }
   const widgetTypes = { widget_highlight:"HIGHLIGHT_ELEMENT", widget_setState:"SET_WIDGET_STATE", widget_annotation:"ANNOTATE_ELEMENT", widget_reveal:"REVEAL_ELEMENT" };
   function post(type, payload = {}) {

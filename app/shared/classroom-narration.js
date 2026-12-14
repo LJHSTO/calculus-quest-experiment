@@ -1,65 +1,69 @@
 (function (root, factory) {
-  const api=factory();
-  if(typeof module==='object'&&module.exports)module.exports=api;
-  else root.ClassroomNarration=api;
-})(typeof globalThis==='undefined'?null:globalThis, function () {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClassroomNarration = api;
+})(globalThis, function () {
   'use strict';
-  const audioRoot='open-maic/classroom-r63';
-  const scripts={
-    'GH-01-K01':{
-      slide:['从左往右看。先选一个允许输入的数，再按中间的规则计算，右边就是输出。','图里的规则是先乘二，再加一。输入负五，乘二得到负十，再加一，得到负九。','所有允许输入的数合在一起，叫定义域。把能得到的输出放在一起，就得到值域。'],
-      supplement:['看上图。负二的平方是四，二的平方也是四。两个输入可以得到同一个结果。','再看下图。同一个输入二，同时指向三和五。这样就没法确定输入二到底该得到哪个数。','判断是不是函数，逐个看允许的输入。每个输入都要有一个确定的输出。'],
-      simulation:['先选一条规则，拖动输入滑块，观察输出怎样变化。再固定输入，换一条规则，比较两次的输出。'],
-      mindMap:['看左边允许输入的三个数。点击格子，把输入和输出连起来。逐行检查，有没有漏掉的输入，或者同一行里连了两个不同的输出。'],
-      game:['选一个表中还没有的输入，把同一个数分别代入两条规则。按规则的名称填好两栏，再提交。比较结果后，选择能解释这组记录的理由。'],
-      visualization3d:['转动画面，找到输入轴。选定一个输入，沿连线找到对应的输出。换一条规则，看看这条连线的终点怎样变化。']
+
+  // These activities have changed since the original package was recorded.
+  // Keep complete matching takes, excluding obsolete controls, worked solutions
+  // and automatic widget actions that would change a learner's own attempt.
+  const takes = {
+    'GH-01-K01': {
+      mindMap: ['action_HeWb2rZX']
     },
-    'GH-01-K02':{
-      slide:['读一个点的位置，先看横坐标，再看纵坐标。图中每格代表一个单位。','看标着字母 C 的点。从原点向左一格，再向上三格，所以它的横坐标是负一，纵坐标是三。','要判断一个点是否在某条函数图像上，先看横坐标能不能代入，再比较算出的结果和点的纵坐标。'],
-      supplement:['两个候选点的横坐标都是二。按图中的规则，二先乘二再加一，得到五。','沿横坐标为二的竖线向上看。高度为五的点在直线上，高度为四的点在直线下方。','要比较两条规则，可以找一个新的输入。只要有一次算出了不同的结果，就能说明两条规则不同。'],
-      simulation:['先看这一组每个输入框上方的说明。看到算式，就按对应的规则算高度。看到空心圈和实心点，就分别沿水平网格线向左读数。填完后提交定位。'],
-      mindMap:['先看原式在哪个输入处分母等于零。再看题目有没有给这个位置另外指定一个值。紫色的点代表你的草稿，请根据题目决定是否保留它。'],
-      game:['先看候选点的第一个数，把它代入当前规则。再把算出的结果和第二个数比较，判断这个点能否保留。'],
-      visualization3d:['选一条规则，各用一个负数和正数生成一根立柱。看柱顶在零平面的上方还是下方，再比较两次的输出。']
+    'GH-01-K02': {
+      simulation: ['action_ls_sQ4R0'],
+      mindMap: ['action_5hbAhtXQ']
     },
-    'GH-01-K03':{
-      slide:['从左往右看第一幅图，点的位置越来越高。再看第二幅，点的位置越来越低。第三幅里，点的高度一直相同。','高度从负四变成负一，虽然两个数都小于零，后一个数却更大。这一段在横轴下方，方向向上。','要说整段都严格上升，就得保证任意两个位置中，右边那个点都更高。'],
-      supplement:['直线和曲线都经过图里标出的三个点。只看这三个位置，高度依次是一、三、五。','沿着曲线往右看。在横坐标零点八到一点二之间，曲线往下走了。','只要找到这样一小段下降的地方，就能说明整条曲线并非一直上升。'],
-      simulation:['把横坐标从小往大调，观察高度怎样变化。先找一段向上走的图线，再找一段向下走的，分别比较两端的高度。'],
-      mindMap:['按从左到右的顺序移动两个标记。观察右边的点有没有比左边更高。找一对能推翻全程严格上升这个说法的点。'],
-      game:['先读这一关对位置和方向的要求。按从左到右的顺序填写端点高度，观察折线，再提交。到了选择理由这一步，对照前两次画出的线来判断。'],
-      visualization3d:['先看黄色截面中的曲线。找两个横坐标不同的点，比较它们的高度。想一想，这两个点能否说明整段并非严格上升。']
+    'GH-01-K03': {
+      game: ['action_Jn0Jw4wR', 'action_2bw1tQl-'],
+      visualization3d: ['action_ZrIgoIYQ', 'action_zsmMYK72']
     },
-    'GH-02-K01':{
-      slide:['先把输入等于一的那一格单独放在一旁。看左边，输入越来越接近一时，输出在接近几？','再从右边看。两侧的输出都越来越接近二，我们就说，输入趋近一时，函数的极限是二。','表里的几行数据能帮助我们猜测趋势。要确定这个趋势，还要看附近每个输入都遵循什么规则。'],
-      supplement:['从左边读，输出从一点九变到一点九九。从右边读，输出从二点一变到二点零一。两边的输出都在靠近二。','在一的附近，按输入加一计算。恰好取一时，原式的分母为零，这一格没有函数值。','如果只把正中央这一格填成五，其余各行的读数会变吗？请沿着左右两列再看一遍。'],
-      simulation:['在目标数左边取两个输入，一个离它远些，一个离它近些。右边也这样取两个。对照四行输出，填写估计的趋近值，再判断只改中间一个数会怎样。'],
-      mindMap:['把取样距离调小，让左、右两个输入都靠近八。先读两侧，再读中间。接着只改中央读数，比较这三处的变化。'],
-      game:['先读已经给出的记录，再选择一个新的观察位置。对照两条规则在同一个位置的输出，看看新记录能说明什么。'],
-      visualization3d:['在取样练习里，先让两边的输入靠近八。记下左边、正中央和右边的输出。只改变中央读数，再看看哪一栏发生了变化。']
+    'GH-02-K01': {
+      simulation: ['action_vWUWlG2-'],
+      mindMap: ['action_HqpPhKGr', 'action_I6ikxb0r', 'action_x0Nomm68', 'action_iO1XebsV'],
+      visualization3d: ['action_bRArVMW_', 'action_S9GOrj0s', 'action_DFFzvMUg'],
+      game: ['action_mspFSApg', 'action_nt2Q_gkC']
     },
-    'GH-02-K02':{
-      slide:['看图中间的竖线。先沿左边的曲线向它靠近，读出高度的变化，再从右边做一次。','从小于目标的输入靠近时，输出趋向的数叫左极限。从大于目标的输入靠近时，输出趋向的数叫右极限。','只有两边都接近同一个有限的数，才有双侧有限极限。'],
-      supplement:['横坐标接近一时，附近的输出都在接近二。空心圈标出曲线在这里留空的位置。','沿同一条竖线看实心点。它的高度是四，所以输入恰好等于一时，函数值是四。','附近的趋势和这个点本身的值可以不同。判断极限时，分别沿两边的曲线看。'],
-      simulation:['选一种情形，点击启动。分别读左边和右边的数。打开调整观察参数，把靠近距离改小，再启动一次。对照两次读数，选择你观察到的趋势和判断依据。'],
-      mindMap:['在左极限和右极限两个框里各填一个数，运行判定。再换一组不同的数试一次，比较两次亮起的路径。'],
-      game:['分别预测左边和右边的输出会靠近多少。提交预测后，按页面要求改变目标点的值。对照修改前后的记录，再作判断。'],
-      visualization3d:['先从上方观察两个点，保留这次观察。再换到侧面，比较它们的高度。想一想，只看俯视图，能不能看出高度的差别？']
+    'GH-02-K02': {
+      simulation: ['action_k6VU89Wo'],
+      game: ['action_jDFEx4nN', 'action_31_9_hNA', 'action_SCn-tRxC']
     },
-    'GH-02-K03':{
-      slide:['看左图。沿曲线从两边走到目标附近，两个方向都接近实心点的高度，所以这里是连续的。','右图的实心点换了位置。两边仍接近同一个高度，却和实心点没有接上。','判断中间这个位置是否连续，要核对三件事。点上有值，两侧有共同的有限极限，而且这个极限等于点上的值。'],
-      supplement:['看左图，输入一时的实际读数是四。两侧的曲线却都接近二，图像在这里断开。','右图把实心点移到高度二。两边的曲线和这个点接上了。','如果两边接近的高度不同，一个点就没法同时接上两边。只改点值能不能修好，要先看两边。'],
-      simulation:['拖动滑块，观察实心点上下移动。先看曲线两侧各自靠近的高度，再试着让实心点接上曲线。'],
-      mindMap:['依次检查目标点的值、两边靠近的高度和它们之间的关系。遇到断口时，指出哪一个条件还没有满足。'],
-      game:['先填左边和右边各自靠近的高度，再判断只移动中间的点能不能接上。第二组换了规则，先重新读两边，再填修复后的点值。'],
-      visualization3d:['在空间图里只改变中间一个点，再看平面图。比较修改前后，哪些高度变了，哪些高度保持原样？']
+    'GH-02-K03': {
+      game: ['action_chAbOoYe'],
+      visualization3d: ['action_Uhx0m7-C', 'action_swKcqgqU', 'action_0YQl_UGN']
     }
   };
-  function actions(point, scene) {
-    return scripts[point]?.[scene]?.map((text,index)=>{
-      const id=`${point}-${scene}-${index+1}`;
-      return {type:'speech',id,text,audioRef:`${id}.m4a`};
-    });
+
+  function actions(pointId, resource, imported = []) {
+    const own = resource?.teachingActions;
+    const selected = takes[pointId]?.[resource?.type];
+    if (!selected) return own || imported;
+    // Revised games have a separate audio directory. The two revised 3D
+    // activities have text-only notes in the route and audio in the MAIC index.
+    const source = own?.some(action => action.audioRef) ? own : imported;
+    return source.filter(action => selected.includes(action.id) && action.type === 'speech' && action.audioRef);
   }
-  return {audioRoot,actions,scripts};
+
+  function lecture(pointId, page) {
+    if (!page || page.audioRoot !== 'open-maic/pro-supplements-r11') return page;
+    // Original Pro transcripts. The last two recordings for page 4 covered
+    // error bounds, which have since been replaced by a point-value example.
+    if (pointId === 'GH-02-K01' && page.teachingActions?.[0]?.id === 'p4-s1') {
+      return { ...page, teachingActions: [{
+        id: 'p4-s1', type: 'speech', audioRef: 'audio/audio-10.mp3',
+        text: '先看数表。x 从左侧取零点九、零点九九、零点九九九，输出是一点九、一点九九、一点九九九；从右侧取一点一、一点零一，输出二点一、二点零一。两侧都靠近二，而 x 等于一这一处没有定义。'
+      }] };
+    }
+    if (pointId === 'GH-02-K03' && page.teachingActions) {
+      const teachingActions = page.teachingActions.map(action => action.audioRef === 'audio/audio-18.mp3'
+        ? { ...action, text: '两条边界：如果两侧趋向不同的数，极限不存在，改点值也补不上；另外，一张截图只显示这一处，不能据此说函数在其他位置也连续。' }
+        : action);
+      return { ...page, teachingActions };
+    }
+    return page;
+  }
+
+  return Object.freeze({actions, lecture});
 });

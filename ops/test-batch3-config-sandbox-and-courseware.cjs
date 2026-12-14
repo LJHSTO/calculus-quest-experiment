@@ -23,8 +23,8 @@ const button = (page, name) => page.getByRole('button', { name, exact:true });
 
 function configuration() {
   const expected = {
-    D1:['知点在什么情况下提醒你？','较早提醒','先留一次自查','多条线索后提醒'],
-    D6:['看完第一轮讲解，希望有哪些快捷操作？','先自己试','需要时再问','选择下一步']
+    D1:['遇到困难时，你希望知点什么时候提醒你？','较早提醒','先留一次自查','多条线索后提醒'],
+    D6:['看完讲解后，你想怎么继续？','先自己试','需要时再问','选择下一步']
   };
   for(const [id,copy] of Object.entries(expected)) {
     const dimension=prefs.dimensions.find(d=>d.id===id);
@@ -35,17 +35,23 @@ function configuration() {
       assert.doesNotMatch(option[2],/好处是|代价是|优点是|缺点是/);
     }
   }
-  const intervalTexts=Object.fromEntries(prefs.behaviorSummary({D2:{value:'boundary'},...prefs.defaults()}).filter(([id])=>id==='D2'));
-  assert.match(intervalTexts.D2,/约 30 秒/);
-  assert.match(prefs.dimensions.find(d=>d.id==='D2').options.find(o=>o[0]==='quiet')[2],/约 2 分钟/);
-  assert.doesNotMatch(JSON.stringify(prefs.dimensions.find(d=>d.id==='D2')),/约 1 分钟|约 3 分钟/);
+  for(const dimension of prefs.dimensions){
+    for(const [value,,detail] of prefs.optionsFor(dimension.id,true)){
+      const summary=Object.fromEntries(prefs.behaviorSummary({[dimension.id]:{value}}))[dimension.id];
+      assert.doesNotMatch(detail+summary,/秒|分钟|答错一次|只错一题|两题都错|两类线索/);
+      if(dimension.id!=='D5')assert.equal(summary,detail);
+    }
+  }
+  for(const [value,label] of prefs.optionsFor('D3',true)){
+    for(const mode of ['ask','cue'])assert(prefs.reminderPreview(mode,{D3:{value}}).includes(label));
+  }
   const css=read('app/main/learner-setup.css'),ui=read('app/main/learner-setup.js');
   assert.match(css,/@media\(min-width:761px\)[\s\S]*D1.*D3.*D6.*repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/D2.*D4.*D5.*repeat\(2,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(ui,/learner-preview|统一帮助设置|只读说明/);
-  assert.equal(prefs.adjustmentWindows,'先选一套帮助方式。学完第 1 课和之后回顾时还可以调整。');
-  assert.equal(prefs.fixedTitle,'了解本次学习的知点帮助方式');
-  assert.equal(prefs.fixedBody,'本次学习将按下面这套帮助方式运行。请先读一遍。学习时，你可以接受知点的提醒，也可以稍后再看或结束帮助。');
+  assert.match(prefs.adjustmentWindows,/第 1 课.*回顾.*调整/);
+  assert.match(prefs.fixedTitle,/知点会怎样帮你/);
+  assert.match(prefs.fixedBody,/接受帮助.*稍后再看.*自己试/);
   assert.deepEqual(prefs.validatePriorities(['less_interrupt','try_default']),['less_interrupt','try_default']);
   for(const input of [[],['try_default','try_default'],['unknown'],['less_interrupt','try_default','side_by_side']])assert.throws(()=>prefs.validatePriorities(input));
   const answers=prefs.defaults();for(const answer of Object.values(answers))answer.reason='reviewed_choice';
@@ -133,7 +139,7 @@ function nativeEvents() {
   assert.equal(graph([failedLine,above,justify]).stageCount,0);
   assert.equal(graph([failedLine,above,justify]).completed,false);
   assert.equal(graph([failedLine,below,above,justify]).completed,true);
-  const exampleAnswers=[{r:-2,s:3,k:'1',value:'-5'},{x:1,hole:3,point:-2,rule:'a'},{y0:-3,y1:-1,y2:2,y3:2},{limit:9,point:-5},{mean:3,exists:'no'},{offset:-2,point:3}];
+  const exampleAnswers=[{r:-2,s:3,k:'1',value:'-5'},{x:1,hole:3,point:-2,rule:'a'},{y0:-3,y1:-1,y2:2,y3:2},{scale:2,offset:-1,limit:9,point:-5},{mean:3,right:3,exists:'b',basis:'pair'},{offset:2,point:5,height:3}];
   stages.order.forEach((id,i)=>assert.equal(challenge.grade(id,exampleAnswers[i]).correct,true,id));
   const checkRoute=(y0,y1,y2,y3)=>challenge.grade('GH-01-K03',{y0,y1,y2,y3});
   let solutions=0;

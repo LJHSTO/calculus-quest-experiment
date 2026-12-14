@@ -10,6 +10,20 @@ if (new URLSearchParams(location.search).has('cqCoreScene')) {
 #counterexample-guide{display:none}
 html[data-core-counterexample] #counterexample-guide{display:block;margin:0 0 14px;padding:10px 14px;border-left:4px solid #487dcb;border-radius:6px;background:#eef5ff;color:#193755;line-height:1.5}
 #counterexample-guide p{margin:4px 0 0}
+#game-screen[data-construction] #reason-question { white-space:pre-line;line-height:1.6; }
+#game-screen[data-construction] .comparison-table { margin:6px 0 12px; }
+#game-screen[data-construction] .comparison-table :is(th,td) { padding:6px; }
+#game-screen[data-construction] .option-btn { min-height:42px;padding:9px 12px;font-size:16px; }
+#game-screen[data-construction] .option-btn[aria-pressed="true"] {
+    border-color:var(--cq-success);background:var(--cq-success-soft);color:#145c4c;font-weight:700;
+}
+#game-screen[data-construction] .option-btn[aria-pressed="true"]::before {content:"✓ "; }
+#game-screen[data-construction] #feedback { padding:10px 14px;margin:0;line-height:1.6; }
+@media(min-width:760px) {
+    #game-container #game-screen[data-construction] #counterexample-guide { grid-column:1;grid-row:4;margin:0; }
+    #game-container #game-screen[data-construction] #conclusion-section { grid-row:2/6; }
+    #game-container #game-screen[data-construction] #feedback { grid-column:1;grid-row:5; }
+}
 html[data-core-counterexample] #game-screen .controls,
 html[data-core-counterexample] #result-screen button[onclick="resetGame()"] {
     display: none !important;
@@ -516,7 +530,7 @@ html,body{overflow-x:clip}</style><script src="../主动探索证据/native-task
             </div>
         </div>
 
-        <div id="feedback" class="feedback"></div>
+        <div id="feedback" class="feedback" role="status"></div>
         
         <div class="controls">
 
@@ -686,6 +700,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function initLevel() {
         const level = config.levels[currentLevelIdx];
+        document.getElementById('game-screen').removeAttribute('data-construction');
         gameActive=true;
         selectedInput = null; CQ.start(currentLevelIdx===0?"第一轮":"第二轮：新规则");
         outputErrors=0;syncCalculationHelp();
@@ -802,6 +817,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const feedback = document.getElementById('feedback');
         feedback.textContent = msg;
         feedback.className = `feedback ${type}`; feedback.style.display="block";
+        if (feedback.closest('[data-construction]') && !window.__cqRestoringProgress) {
+            requestAnimationFrame(()=>feedback.scrollIntoView({block:'nearest',behavior:'instant'}));
+        }
     }
 
     function showConclusion() {
@@ -810,8 +828,11 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('conclusion-section').style.display = 'block';
         outputErrors=0;syncCalculationHelp();
         CQCoursewareOptions.enter('reason:'+currentLevelIdx);
-        document.getElementById('reason-question').textContent=deeperCore&&currentLevelIdx===1
-          ?'2. 给规则丙 3x − 1 加上一项。新规则在 x = 1 和 x = 2 的输出要保持不变，在 x = 0 的输出要与丙、丁都不同。你会加哪一项？'
+        const construction = deeperCore && currentLevelIdx === 1;
+        document.getElementById('game-screen').toggleAttribute('data-construction',construction);
+        if (construction) clearComparisonFeedback();
+        document.getElementById('reason-question').textContent=construction
+          ?'给规则丙 3x − 1 加上哪一项，能同时满足下面两个条件？\n① 在 x = 1 和 x = 2 时，保留原来的输出 2 和 5。\n② 新规则在 x = 0 的输出要与丙、丁都不同。'
           :'2. 比较表格最后一列。这两个输出能说明什么？';
         
         // Update comparison table
@@ -819,7 +840,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('counterexample-instruction').textContent=currentLevelIdx&&deeperCore
           ? '把 1、2、0 分别代入候选式，核对加上它会改变哪些输出。'
           : '横着读表，比较两条规则在同一个输入处算出的结果。';
-        document.getElementById('comparison-input').textContent='新输入 x = '+selectedInput;
+        document.getElementById('comparison-input').textContent=(construction?'上一步的计算 · x = ':'新输入 x = ')+selectedInput;
         document.getElementById('compare-rule-a').textContent=level.rules[0].name;
         document.getElementById('compare-rule-b').textContent=level.rules[1].name;
         document.getElementById('comp-pred-a').textContent = document.getElementById('out-a').value;
@@ -848,14 +869,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function selectOption(opt,button) {
         if(!gameActive || button.disabled) return;
-        const feedback = document.getElementById('feedback');
         CQ.attempt(opt.correct,"反例解释",{task:"reason",round:currentLevelIdx,values:[CQCoursewareOptions.active?opt.id:opt.historicValue]});
         if (opt.correct) {
             if(!gameActive) return; gameActive=false; CQ.complete();
             document.querySelectorAll('#options-container button').forEach(button => { button.disabled = true; });
-            showFeedback(deeperCore&&currentLevelIdx===1
-              ? '新规则在两个已知输入处保留了原来的输出。在 x = 0 时，新规则输出 3，丙输出 −1，丁输出 1。'
-              : '两条规则符合这两条已知记录，但在同一个新输入处给出不同输出。因此，只凭这两条记录还不能选定其中一条。', 'success');
+            if(!deeperCore || currentLevelIdx===0){
+                showFeedback('两条规则符合这两条已知记录，但在同一个新输入处给出不同输出。因此，只凭这两条记录还不能选定其中一条。', 'success');
+            }
             score += 20;
             nextLevel();
         } else {
@@ -879,14 +899,18 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function showResult() {
+        if (deeperCore) {
+            document.getElementById('result-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            document.querySelector('[data-reason="double_product"]').setAttribute('aria-pressed','true');
+            document.getElementById('counterexample-stage').textContent='已完成 4 / 4 步';
+            document.getElementById('counterexample-instruction').textContent='三条规则都符合两个已知点，但在 x = 0 时给出三个不同的输出。仅凭这两个点，无法唯一确定函数规则。';
+            showFeedback('答对了。x = 1 或 2 时，新增项都等于 0。x = 0 时，新增项为 2 × (−1) × (−2) = 4。新规则输出 −1 + 4 = 3，与丙的 −1、丁的 1 都不同。','success');
+            return;
+        }
         document.getElementById('game-screen').classList.remove('active');
         document.getElementById('result-screen').classList.add('active');
-        
-        const resultDesc = document.getElementById('result-desc');
-        if(deeperCore){document.getElementById('result-title').textContent='已完成两组挑战';resultDesc.textContent='两组计算和理由都已提交。你可以回看记录，或进入本节检测。';}
-        else resultDesc.innerHTML = `本轮完成。<br>${CQ.complete()}`;
-        
-        // Save progress
+        document.getElementById('result-desc').innerHTML = `本轮完成。<br>${CQ.complete()}`;
     }
 
     CQGameProgress.register('GH-01-K01',{
@@ -902,15 +926,19 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!gameActive) document.querySelectorAll('#options-container button').forEach(button => { button.disabled = true; });
         outputErrors=Number.isInteger(s.outputErrors)?s.outputErrors:0;
         syncCalculationHelp();
-        if(gameActive && s.conclusion && Array.isArray(s.excluded)){
+        if(s.conclusion && Array.isArray(s.excluded)){
           for(const button of document.querySelectorAll('#options-container button')){
-            const option=config.levels[currentLevelIdx]?.options.find(o=>o.id===button.dataset.reason);
+            const option=config.levels[Math.min(currentLevelIdx,config.levels.length-1)].options.find(o=>o.id===button.dataset.reason);
             if(option && !option.correct && s.excluded.includes(option.id)){
               button.disabled=true;button.setAttribute('aria-invalid','true');button.style.textDecoration='line-through';
             }
           }
         }
       },after:(s,saved)=>{
+        if(deeperCore && !gameActive && currentLevelIdx===config.levels.length && document.querySelector('[data-reason="double_product"]')){
+          showResult();
+          return;
+        }
         const feedback=document.getElementById('feedback');
         if(feedback.textContent.trim().startsWith('计算有误：')){
           feedback.textContent='请把当前横坐标代入两条规则，核对并填写对应的输出。';

@@ -208,7 +208,7 @@
   }
   function drawPreferenceReason(parent,dimension,answer){
     const section=el('div');section.className='learner-preference-reason';
-    const label=el('label','为什么这样选？请选一个最接近的理由');
+    const label=el('label','为什么这样选？可以选一个理由，也可以自己写。');
     const select=el('select');select.name='preference-reason';select.required=true;
     const choices=C.reasonsFor(dimension.id,answer.reason).filter(([id])=>!['reviewed_choice','decline'].includes(id));
     for(const [value,text] of [['','请选择理由'],...choices]){
@@ -295,7 +295,7 @@
     }else if(mode==='fixed'){
       header(C.fixedTitle,'学习准备');const body=el('div');body.className='learner-setup-body';
       body.append(el('p',C.fixedBody));
-      settingsOverview(body,record?.answers||C.defaults());body.append(el('p','需要帮助时仍可主动提问；每次帮助仍可拒绝或结束。'));dialog.append(body);
+      settingsOverview(body,record?.answers||C.defaults());body.append(el('p','有问题时，你也可以主动问知点。'));dialog.append(body);
       const footer=el('footer');footer.className='learner-setup-footer';footer.append(button('我已了解，开始学习',async()=>{await saveConfiguration(()=>global.ThreeArmStudyUI.request('confirm-defaults',{}));await refreshPreparation();await KnowledgeAssistant.reloadLearnerPolicy();await beginLearning();},true));dialog.append(footer);
     }else if(mode==='entry-error'){header('暂时无法读取学习步骤','学习准备');dialog.append(el('p','请检查网络后重试，已保存的作答不会丢失。'),button('重试',resumePreparation,true));
     }else if(mode==='baseline'){
@@ -326,8 +326,8 @@
         const d=C.dimensions[step],a=answers[d.id];
         if(lastStep!==d.id){lastStep=d.id;logJourney('configuration_step_viewed',{dimension:d.id,elapsedMs:Date.now()-started});}
         body.append(el('h3',d.title));
-        const options=C.optionsFor(d.id,experimental()).map(option=>d.id==='D5'&&option[0]==='cue'
-          ? [option[0],option[1],`直接展示「${C.dimensions[2].options.find(o=>o[0]===answers.D3.value)[1]}」。`] : option);
+        const options=C.optionsFor(d.id,experimental()).map(option=>d.id==='D5'
+          ? [option[0],option[1],C.reminderPreview(option[0],answers)] : option);
         radioGroup(body,d.id,options,a.value,v=>{
           logJourney('configuration_choice_changed',{dimension:d.id,from:a.value,to:v});
           a.value=v;a.reason='';a.note='';

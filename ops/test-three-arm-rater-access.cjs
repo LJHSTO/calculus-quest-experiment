@@ -23,7 +23,7 @@ async function main(){
     const r48=require('../lib/assessments/regulation-transfer-r48');
     const r50=require('../lib/assessments/regulation-transfer-r50');
     const r51=require('../lib/assessments/regulation-transfer-r51');
-    const instrument=require('../lib/assessments/regulation-transfer-r55');assert.equal(p.regulationVersion,instrument.version);
+    const instrument=require('../lib/assessments/regulation-transfer-r65');assert.equal(p.regulationVersion,instrument.version);
     const date=new Date().toISOString(),old={...p,id:'synthetic-historic-protocol',fingerprint:'f'.repeat(64),regulationVersion:historical.version};
     const oldR48={...p,id:'synthetic-r48-protocol',fingerprint:'e'.repeat(64),regulationVersion:r48.version};
     const oldR50={...p,id:'synthetic-r50-protocol',fingerprint:'d'.repeat(64),regulationVersion:r50.version};

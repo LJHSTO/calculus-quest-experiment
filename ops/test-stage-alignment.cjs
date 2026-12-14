@@ -8,12 +8,13 @@ const checks=require('../lib/proactive-policy/adapters/functions-limits-r52');
 const stages=require('../lib/courseware/interactive-stage-guidance');
 const classroom=require('../lib/proactive-policy/classroom-opportunities');
 const core=require('../app/shared/core-learning-task');
-const narration=require('../app/shared/classroom-narration');
+const {checkAudio}=require('./test-courseware-media');
 const scope='GH-01-K02';
 const observation=require('../resources/open-maic/主动探索证据/native-task-observation');
 
 function checkContent(){
   assert.equal(items.length,76);
+  assert.equal(items.filter(item=>item.figure?.practice).length,28);
   assert.equal(new Set(items.map(item=>item.id)).size,items.length);
   const keys=new Set();
   for(const item of items){
@@ -21,6 +22,7 @@ function checkContent(){
     assert(core.validStage(point,stageId));
     const published=checks.publicVerificationCheck(point,'L2',id);
     assert(published&&!published.answer&&!published.analysis);
+    if(item.figure)assert.deepEqual(published.figure,item.figure);
     assert.equal(new Set(options.map(option=>option.label)).size,4);
     const grades=options.map(option=>checks.gradeVerificationCheck({knowledgePointId:point,supportLevel:'L2',checkId:id,response:option.value}));
     assert.equal(grades.filter(grade=>grade.correct).length,1);
@@ -50,25 +52,6 @@ function checkContent(){
   assert.equal(core.helpMatchesStage(scope,{stageId:'height:2',status:'awaiting_check'},'height:1'),true);
   console.log('PASS',keys.size,'stages,',items.length,'independent practice items, wrong-field feedback and stale context protection');
 }
-async function audio(page){
-  const files=Object.entries(narration.scripts).flatMap(([point,map])=>Object.keys(map).flatMap(scene=>narration.actions(point,scene)));
-  const durations=await page.evaluate(async files=>{
-    const context=new AudioContext();
-    try{
-      const lengths=[];
-      for(const file of files){
-        const response=await fetch(`resources/${ClassroomNarration.audioRoot}/${file.audioRef}`);
-        if(!response.ok)throw Error(`${file.id} HTTP ${response.status}`);
-        const buffer=await context.decodeAudioData(await response.arrayBuffer());
-        if(!buffer.getChannelData(0).some(value=>Math.abs(value)>.01))throw Error('Silent track '+file.id);
-        lengths.push(buffer.duration);
-      }
-      return lengths;
-    }finally{await context.close();}
-  },files);
-  assert.equal(durations.length,60);assert(durations.every(duration=>duration>3));
-  console.log('PASS 60 narration files over HTTP, decoded with audible samples');
-}
 async function exercise(browser,placement){
   const {learner}=require('./test-intervention-panel-replies.cjs');
   const page=await learner(browser,placement,'cue',scope,'followup','example');
@@ -76,7 +59,7 @@ async function exercise(browser,placement){
   const capture=async name=>{if(process.env.ZHIDI_QA_OUTPUT)await page.screenshot({path:path.join(process.env.ZHIDI_QA_OUTPUT,`${placement}-${name}.png`)});};
   try{
     await page.setViewportSize({width:1470,height:835});
-    if(placement==='sidebar')await audio(page);
+    if(placement==='sidebar')await checkAudio(page);
     await page.evaluate(()=>LearningWorkspace.openCore());
     const frame=page.frameLocator('[data-original-core-task] iframe[data-interaction-ready=true]');
     const field=id=>frame.locator('#'+id);

@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const route = require('../data/multi-scene-learning-route.json');
 const preferences = require('../app/shared/learner-preferences');
-const regulation = require('../lib/assessments/regulation-transfer-r55');
+const regulation = require('../lib/assessments/regulation-transfer-r65');
 const historical = require('../lib/assessments/regulation-transfer-r51');
 const { build } = require('../lib/flow-test-materials');
-const outcome = require('../lib/proactive-outcomes/functions-limits-r52');
+const outcome = require('../lib/proactive-outcomes/functions-limits-r65');
 const verification = require('../lib/proactive-policy/adapters/functions-limits-r52');
 const checks = require('../lib/assessments/functions-limits-checks-r52');
 
@@ -136,4 +136,4 @@ assert.doesNotMatch(read('app/main/proactive-surface.js'), /inline:\s*["']任务
 assert.match(read('app/main/three-arm-study.js'), /input.type='checkbox'/);
 assert.match(read('app/main/regulation-transfer.js'), /multiple\?'checkbox':'radio'/);
 assert.match(read('lib/three-arm-study.js'), /v\.length>\(q\.maxSelect\?\?q\.options\.length\)/);
-console.log(`PASS ${audited} item groups, ${scoredGroups} keyed comparisons, 96 live verification paths, 9 delayed items, and r55 regulation selection/scoring contracts`);
+console.log(`PASS ${audited} item groups, ${scoredGroups} keyed comparisons, 96 live verification paths, 9 delayed items, and r65 regulation selection/scoring contracts`);

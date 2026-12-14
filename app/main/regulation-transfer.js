@@ -807,12 +807,15 @@
       const planned = Array.isArray(draft.initialReason) ? draft.initialReason : [];
       const limited = Number.isInteger(task.maxInspections);
       const handoff = model.instrument.inspectionPlanHandoff;
+      const staged = model.instrument.stagedInspection;
       if (handoff) {
         actionPane.parentElement.classList.add('reg-inspection-layout');
         const recap = el('section', undefined, 'reg-plan-recap');
         const planLabels = task.actions.filter(option => planned.includes(option.value)).map(option => option.label);
         recap.append(el('h3', '你的核查计划'), el('p', planLabels.join('、')));
-        if (!inspected.length) recap.append(el('p', '点下面的按钮打开记录。可以照计划查，也可以换。每打开一项用一次机会。'));
+        if (staged && !inspected.length) recap.append(el('p', '先打开计划中的一项。作出初步判断后，可以按新发现改查另一项。'));
+        else if (staged && inspected.length === 1) recap.append(el('p', '先在下方作初步判断。证据够了就继续做新题，想再核对就多查一项。'));
+        else if (!inspected.length) recap.append(el('p', '点下面的按钮打开记录。可以照计划查，也可以换。每打开一项用一次机会。'));
         else if (inspected.length < task.maxInspections) recap.append(el('p', '还可打开一项。也可以根据已有记录直接判断。'));
         else recap.append(el('p', '点「已打开」可以回看对应记录。'));
         actionPane.append(recap);
@@ -852,6 +855,8 @@
           const planLabel = inspected.length >= task.maxInspections ? '原计划 · 未打开' : '原计划';
           control.append(el('span', handoff ? planLabel : '已预选', 'reg-planned'));
         }
+        if (staged && !inspected.length && !planned.includes(value)) control.disabled = true;
+        if (staged && inspected.length === 1 && !opened) control.dataset.secondInspection = '';
         if (opened) control.append(el('span', handoff ? '✓ 已打开' : '✓ 已查看', 'reg-inspected'));
         else if (limited && inspected.length >= task.maxInspections) control.disabled = true;
         controls.append(control);
@@ -1181,7 +1186,7 @@
       if (!draft.initialAnswer) return '请先判断知点的建议';
       if (!draft.initialReason?.length) return '请选出打算核查的项目';
     } else if (model.phase === 'support') {
-      if (!draft.inspections?.length) return '请打开记录，或选择不查';
+      if (!draft.inspections?.length) return model.instrument.stagedInspection ? '请先打开计划中的一项' : '请打开记录，或选择不查';
       if (!draft.inspectionConclusion) return '请根据记录作出判断';
     } else if (model.phase === 'check') {
       if (!draft.checkAnswer) return '请选择你对新题的判断';
@@ -1314,6 +1319,9 @@
             hint.setAttribute('role', 'status');
             next.setAttribute('aria-describedby', hint.id);
             const sync = () => {
+              for (const control of body.querySelectorAll('[data-second-inspection]')) {
+                control.disabled = !draft.inspectionConclusion;
+              }
               const missing = missingSelection(t);
               if (hint.textContent !== missing) hint.textContent = missing;
               next.disabled = Boolean(missing);

@@ -712,9 +712,16 @@ async function constructionStages(browser){
       if(width!==820)await screenshot(page,`construction-reason-${width}`);
     }
     assert.match(await reason.locator('#below-heights').innerText(),/-3 → -1/);
-    await reason.locator('[data-reason=A]').click();
+    async function chooseReason(value){
+      const option=reason.locator(`[data-reason=${value}]`);
+      await option.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await option.click();
+      await reason.locator(`[data-reason=${value}][aria-pressed=true]`).waitFor();
+    }
+    await chooseReason('A');
     assert.equal(await page.evaluate(()=>CoreLearningActivity.isComplete(getUnit())),false);
-    await reason.locator('[data-reason=B]').click();
+    await chooseReason('B');
     await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.completed===true);
   }finally{await page.close();}
 }

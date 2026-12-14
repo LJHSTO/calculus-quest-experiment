@@ -31,8 +31,30 @@
       ...(draft.originContext?{origin_context:draft.originContext}:{}),...data
     }});
   }
+  function drawTransformation(host,task,answer){
+    const [x,hole,point]=task.fields.slice(0,3).map(field=>content.numericValue(field,answer[field.id]));
+    const draft={x,hole,point,rule:Object.hasOwn(task.rules,answer.rule)?task.rules[answer.rule]:null};
+    const step=[1,2,5,10,20].find(value=>Math.abs(x)<=7*value&&Math.max(Math.abs(hole),Math.abs(point))<=5*value);
+    function pane(title,coordinates,caption){
+      const panel=el('figure');
+      panel.append(el('strong',title),root.PracticeGraphs.coordinates(coordinates,step),el('figcaption',caption));
+      return panel;
+    }
+    const original=pane('原图',task.original,'空心圈表示挖去的点，实心点表示实际取值。');
+    let caption='填入横坐标和高度后，标记会出现在这里。';
+    if(x!==null&&(point!==null||hole!==null)){
+      caption=draft.rule?'图中显示你填写的标记和所选直线。':'选好规则后，这里也会画出对应的直线。';
+    }
+    const preview=pane('你的草图',draft,caption);
+    host.replaceChildren(original,preview);
+  }
   function drawGraph(host,task,answer){
     if(!task.graph)return;
+    if(task.graph==='transform')return drawTransformation(host,task,answer);
+    if(task.graph==='sides'){
+      host.replaceChildren(el('strong','甲的左右趋势示意图'),root.PracticeGraphs.practice(task.figure));
+      return;
+    }
     const values=task.fields.map(field=>content.numericValue(field,answer[field.id]));
     const text=value=>value===null?'待填写':String(value).replace('-','−');
     const route=task.graph==='route';
@@ -59,14 +81,19 @@
         if(text(value).length<=8)label(x(i),y(value)+(value<0?17:-10),text(value),'#42328f');
       });
     }else{
-      const [offset,point]=values;
-      const left=3,right=offset===null?null:Number((5+offset).toPrecision(15)),at=208;
-      chart.setAttribute('aria-label',`左侧趋近 ${left}，右侧趋近 ${text(right)}，点值 ${text(point)}`);
-      line(40,y(left-2),at,y(left),'#3278b0',3);
+      const [offset,input]=values,at=208;
+      const left=offset===null?null:1+offset;
+      const right=offset===null?null:7-2*offset;
+      const point=offset===null||input===null?null:input-offset;
+      chart.setAttribute('aria-label',`左侧趋近 ${text(left)}，右侧趋近 ${text(right)}，点值 ${text(point)}`);
+      if(left!==null)line(40,y(left-2),at,y(left),'#3278b0',3);
       if(right!==null)line(at,y(right),376,y(right+2),'#188b7e',3);
       for(const [v,color] of [[left,'#3278b0'],[right,'#188b7e']]){
         if(v!==null)chart.append(svg('circle',{cx:at,cy:y(v),r:5,fill:'white',stroke:color,'stroke-width':2}));
       }
+      label(78,15,'左侧','#3278b0');
+      label(325,15,'右侧','#188b7e');
+      label(at,193,'目标点显示值 p − t','#6552c7');
       if(point!==null)chart.append(svg('circle',{cx:at,cy:y(point),r:5,fill:'#6552c7'}));
     }
     host.replaceChildren(chart);
@@ -125,6 +152,7 @@
     if(task.graph){
       drawGraph(graph,task,draft.answer);
       const preview=el('div',null,'core-advanced-preview');
+      preview.dataset.graph=task.graph;
       preview.append(graph,requirements);
       section.append(preview);
     }

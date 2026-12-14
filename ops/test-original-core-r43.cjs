@@ -9,9 +9,9 @@ const extensionAnswers={
   'GH-01-K01':{r:-2,s:3,k:1,value:-5},
   'GH-01-K02':{x:1,hole:3,point:-2,rule:'a'},
   'GH-01-K03':{y0:-3,y1:-1,y2:2,y3:2},
-  'GH-02-K01':{limit:9,point:-5},
-  'GH-02-K02':{mean:3,exists:'no'},
-  'GH-02-K03':{offset:-2,point:3}
+  'GH-02-K01':{scale:2,offset:-1,limit:9,point:-5},
+  'GH-02-K02':{mean:3,right:3,exists:'b',basis:'pair'},
+  'GH-02-K03':{offset:2,point:5,height:3}
 };
 (async()=>{
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'cq-original-core-'));
@@ -380,6 +380,24 @@ const extensionAnswers={
         for(let mode=0;mode<3;mode++){
           if(mode)await frame.locator('.preset-btn').nth(mode).click();
           await click('#mainBtn');await frame.waitForFunction(()=>document.getElementById('statusBadge').textContent==='观察完成');
+          if(mode===0){
+            assert(await frame.evaluate(()=>{
+              const box=id=>document.getElementById(id).getBoundingClientRect();
+              return (innerWidth<740||box('canvasWrapper').right<=box('core-side-classification').left)
+                &&getComputedStyle(document.querySelector('.controls-panel')).overflowY==='visible';
+            }));
+            const originalSize=page.viewportSize();
+            await page.setViewportSize({width:1024,height:610});
+            await click('#core-side-options summary');
+            const box=await iframe.boundingBox();
+            await page.mouse.move(box.x+box.width*.78,box.y+box.height*.60);
+            await page.mouse.wheel(0,2200);
+            await frame.waitForFunction(()=>scrollY>0);
+            await page.mouse.wheel(0,-2200);
+            await frame.waitForFunction(()=>scrollY===0);
+            await page.setViewportSize(originalSize);
+            await click('#core-side-options summary');
+          }
           await frame.locator('#core-side-judgment').selectOption(['same','different','unbounded'][mode]);
           await frame.locator('#side-basis').selectOption('each');await click('#core-side-classification button[type=submit]');
           await page.waitForFunction(n=>CoreLearningActivity.originalResult(getUnit())?.stageCount===n,mode+1);
@@ -437,6 +455,13 @@ const extensionAnswers={
             else await input.fill(String(value));
           }
         };
+        if(point==='GH-01-K02'){
+          const charts=extension.locator('.core-advanced-graph figure');
+          assert.equal(await charts.count(),2);
+          assert.equal(await charts.first().locator('circle').count(),2);
+          assert.equal(await charts.last().locator('circle').count(),0);
+        }
+        if(point==='GH-02-K02')assert.match(await extension.locator('svg').getAttribute('aria-label'),/左侧趋近 2.*右侧趋近 4/);
         const correct=extensionAnswers[point];
         const [firstField,firstValue]=Object.entries(correct)[0];
         const route=point==='GH-01-K03';

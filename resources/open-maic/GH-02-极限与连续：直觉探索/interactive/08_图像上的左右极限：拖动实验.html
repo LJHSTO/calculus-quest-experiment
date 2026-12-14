@@ -1019,7 +1019,9 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] :is(.prediction-btn,#submit-point-btn){min-height:40px;padding:7px;margin:0;}
 }
 </style><style>.message-banner.observed{color:#edf5ff;background:#223952;border:1px solid #6083a8}</style><script src="../../主动探索证据/native-task-observation.js"></script><style>
-html body:has(#cq-limit-simulation):has(#simCanvas) { height: auto !important; max-height: none !important; overflow-y: auto !important; }
+/* One scroll owner for the entire lesson, including the controls and graph. */
+html:has(#cq-limit-simulation) { overflow-y:auto !important; }
+html body:has(#cq-limit-simulation):has(#simCanvas) { height:auto !important; max-height:none !important; overflow:visible !important; }
 html body:has(#simCanvas) #cq-limit-simulation {
   display: flex !important;
   flex-direction: column !important;
@@ -1043,7 +1045,11 @@ html body:has(#simCanvas) #cq-limit-simulation .r8-figure {
   max-height: none !important;
   margin: 0;
 }
-html body:has(#simCanvas) #cq-limit-simulation .controls-panel { width: 100% !important; max-height: none !important; padding-bottom: 14px !important; }
+html body:has(#simCanvas) #cq-limit-simulation .controls-panel {
+  width:100% !important; max-height:none !important; padding-bottom:14px !important;
+  overflow:visible !important; overscroll-behavior:auto !important;
+}
+#cq-limit-simulation #simCanvas { touch-action:pan-y pinch-zoom; }
 .hud-overlay { position: static; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .hud-panel, #readingPanel { min-width: 0; background: #FFFFFF; border: 1px solid #E2E8F0; font-variant-numeric: tabular-nums; }
 .plot-and-readings { display: grid; gap: 8px; align-items: start; min-width: 0; }
@@ -1055,6 +1061,93 @@ html body:has(#simCanvas) #cq-limit-simulation .controls-panel { width: 100% !im
 #messageBanner.info { background: #EEF2FF; color: #4338CA; }
 @media (min-width: 720px) { .plot-and-readings { grid-template-columns: minmax(0, 1fr) minmax(190px, 22%); } }
 @media (max-width: 500px) { .hud-overlay { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+<style id="side-observation-layout">
+html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;align-content:start;
+  gap:10px;padding:8px;
+}
+#side-observation {min-width:0;display:grid;gap:7px}
+#side-observation .hud-overlay {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#side-observation .hud-panel {padding:6px 8px;border-radius:7px}
+#side-observation .hud-panel .value {font-size:14px}
+#side-observation .status-badge {padding:2px 4px}
+#side-observation .plot-and-readings {grid-template-columns:minmax(0,1fr);gap:6px}
+html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation #canvasWrapper {
+  min-height:0 !important;height:clamp(205px,34dvh,270px) !important;
+}
+html body[data-core-side-v2] #side-observation .r8-figure,
+html body[data-core-side-v2] #side-observation .r8-guidance {
+  overflow:visible !important;max-height:none !important;
+}
+#side-observation .r8-guidance {padding:6px 8px 0;border:0}
+#side-observation .r7-guide {display:none}
+#side-observation .r9-concept {margin:0 !important}
+#side-observation #readingPanel {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 8px;gap:6px;
+}
+#side-observation #readingPanel :is(h4,hr),
+#side-observation #readingPanel .reading-row:has(#conclusionVal),
+#side-observation #readingPanel .reading-row:has(#leftLimitVal,#rightLimitVal) {display:none}
+#side-observation #readingPanel .reading-row {display:grid;margin:0;gap:3px;justify-items:center;min-width:0}
+#side-observation #readingPanel .r-value {font-size:14px}
+html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation .controls-panel {
+  display:flex;flex-direction:column;gap:8px;min-width:0;
+  padding:0 !important;border:0;background:transparent;
+}
+#cq-limit-simulation #side-cases {order:1}
+body[data-core-side-v2] #cq-limit-simulation .controls-grid {display:contents}
+body[data-core-side-v2] #cq-limit-simulation .control-group {min-width:0;background:#fff}
+#side-cases #core-side-progress {margin:0 0 7px;color:#334464;line-height:1.5}
+#side-cases #side-case-heading, #core-side-classification h3 {display:none}
+#side-cases .btn-row {flex-wrap:nowrap;gap:6px}
+#side-cases .preset-btn {flex:1 1 0;min-width:0;padding:5px;min-height:36px;font-size:14px}
+body[data-core-side-v2] #cq-limit-simulation .r8-actions {order:2;position:static;padding:0;gap:6px;margin:0}
+body[data-core-side-v2] #cq-limit-simulation .controls-grid>.control-group:has(#startValidation) {order:3}
+body[data-core-side-v2] #cq-limit-simulation .controls-grid>.control-group:has(#startValidation[hidden]):not(:has(button)) {display:none}
+#cq-limit-simulation #startValidation {color:#9f3515 !important;margin:0 !important}
+#side-recent-readings {order:4;font-size:14px}
+#side-recent-readings table caption {font-size:14px;color:#304567}
+#core-side-classification {order:5;font-size:14px;line-height:1.5}
+#core-side-classification label {font-weight:600;color:#334464}
+#core-side-classification select {max-width:100%;min-width:0}
+#core-side-classification button {min-height:40px;margin:0}
+#core-side-result:empty {display:none}
+#core-side-options {order:6}
+#core-side-options p {font-size:13px;line-height:1.55;color:#475569}
+#core-side-options summary {line-height:1.7}
+#core-side-options .slider-row {gap:5px}
+#core-side-options .slider-row label {flex:0 0 auto;min-width:0}
+#core-side-options input[type=range] {min-width:40px;touch-action:pan-y}
+#core-side-options .toggle-row:has(#direction_lock-toggle) {display:none}
+#core-side-options .toggle-switch {min-height:28px}
+@media(min-width:740px){
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation {grid-template-columns:minmax(0,1fr) clamp(324px,35%,430px);gap:14px}
+  #side-observation {position:sticky;top:8px}
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation #canvasWrapper {height:clamp(210px,calc(100dvh - 224px),525px) !important}
+}
+@media(max-width:739px){
+  #side-observation .hud-panel {padding:5px 3px;text-align:center}
+  #side-observation .hud-panel .label {font-size:11px}
+  #side-observation .hud-panel .value {font-size:13px}
+  #side-observation .r8-guidance {display:none}
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation {padding-bottom:72px}
+}
+@media(max-height:515px) and (min-width:740px){
+  #side-observation .r8-guidance {display:none}
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation #canvasWrapper {height:clamp(180px,calc(100dvh - 140px),375px) !important}
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation .control-group {padding:6px 8px !important}
+  #cq-limit-simulation #core-side-classification select {margin:3px 0 6px;min-height:36px;padding:5px}
+  #cq-limit-simulation #side-recent-readings :is(th,td){padding:3px}
+}
+@media(max-height:430px) and (min-width:740px){
+  html body[data-core-side-v2]:has(#simCanvas) #cq-limit-simulation .controls-panel {gap:4px}
+  #cq-limit-simulation #side-recent-readings caption {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  #cq-limit-simulation #side-cases #core-side-progress {margin-bottom:4px}
+}
+@media(max-height:325px){#side-observation {position:static}}
 </style><script src="../../../../app/shared/seeded-option-order.js?v=batch3"></script><script src="../../../../app/shared/courseware-option-order.js?v=4a7aba1b8a87"></script>
 </head>
 <body>
@@ -1315,7 +1408,7 @@ new ResizeObserver(resizeCanvas).observe(wrapper);
 // ====== Coordinate System ======
 const graphMargin = { top: 26, bottom: 30, left: 34, right: 36 };
 const xRange = [-6, 6];
-const yRange = [-6, 6];
+const yRange = [-7, 8];
 
 function toCanvasX(x) {
   const gw = W - graphMargin.left - graphMargin.right;
@@ -1364,20 +1457,28 @@ const nextSideCase=()=>[0,1,2].find(mode=>mode!==state.functionType&&!submittedS
 let recentReadings;
 if(deeperSideCore){
   document.body.dataset.coreSideV2='true';
+  const simulation=document.getElementById('cq-limit-simulation');
+  const observation=document.createElement('section');
+  observation.id='side-observation';
+  observation.setAttribute('aria-label','左右两侧的图像与读数');
+  observation.append(simulation.querySelector('.hud-overlay'),simulation.querySelector('.plot-and-readings'),document.getElementById('messageBanner'));
+  simulation.prepend(observation);
   state.speed=2;document.getElementById('approach_speed-slider').value='2';document.getElementById('approach_speed-slider-val').textContent='2.0';
   document.getElementById('side-case-heading').textContent='观察三种情形，分别提交判断';
   const cases=document.querySelector('.preset-btn').closest('.control-group');
+  cases.id='side-cases';
   const options=document.createElement('details');options.id='core-side-options';options.className='control-group full-width';
   const title=document.createElement('summary');title.textContent='调整观察参数（可选）';options.append(title);
   const instructions=document.createElement('p');
-  instructions.textContent='想比较距离改变后的读数，可调整「离目标点 a 的靠近距离」，再点击「启动」。';
+  instructions.textContent='把靠近距离调小，再点「启动」，比较两次读数。';
   options.append(instructions);
-  options.append(document.getElementById('side-breakpoint-options'),document.getElementById('side-motion-options'),document.getElementById('side-start-options'));
-  cases.after(options);
+  options.append(document.getElementById('epsilon-slider').closest('.slider-row'),document.getElementById('side-breakpoint-options'),document.getElementById('side-motion-options'),document.getElementById('side-start-options'));
+  sideForm.after(options);
   const progress=document.createElement('p');progress.id='core-side-progress';progress.dataset.taskProgress='';progress.setAttribute('role','status');cases.prepend(progress);
   recentReadings=document.createElement('div');
   recentReadings.id='side-recent-readings';recentReadings.className='control-group full-width';
-  options.after(recentReadings);
+  recentReadings.hidden=true;
+  sideForm.before(recentReadings);
   const styles=document.createElement('style');styles.textContent=`
     body[data-core-side-v2] .preset-btn[hidden],#core-side-next[hidden],#side-recent-readings[hidden]{display:none!important}
     body[data-core-side-v2] .preset-btn[data-submitted=true]{border-color:#458274}
@@ -1426,7 +1527,8 @@ function syncSideCaseProgress(){
     button.setAttribute('aria-label',caseLabel(i)+(submitted?'，已提交':'，尚未提交'));
   });
   const groups=new Set([...submittedSideCases].map(mode=>mode===3?0:mode));
-  document.getElementById('core-side-progress').textContent='当前第 '+([1,2,3,1][state.functionType])+' / 3 组 · '+(sideVerdict===true?'本组已核对 ✓':sideVerdict===false?'请修改后再判断':latestSideObservation?'选择一种趋势并提交':'点击启动，观察两边再判断')+' · 已核对 '+groups.size+'/3 组';
+  const instruction=sideVerdict===true?'本组已通过':sideVerdict===false?'请修改后再判断':latestSideObservation?'对照图和读数，提交判断':'点击启动，观察两侧的变化';
+  document.getElementById('core-side-progress').textContent=`已核对 ${groups.size}/3 组 · ${instruction}`;
   const next=nextSideCase();
   sideNext.hidden=sideVerdict!==true||next===undefined;
   if(!sideNext.hidden)sideNext.textContent='继续'+caseLabel(next);
@@ -1476,7 +1578,7 @@ sideForm.addEventListener('submit',event=>{
   if(sideVerdict)submittedSideCases.add(observation.mode);
   syncSideCaseProgress();
   sideResult.textContent=sideVerdict
-    ?`判断正确。${observation.mode===2?'两侧越接近目标，读数越大。':observation.mode===1?'两侧靠近不同的高度。':'两侧靠近同一高度。'}${nextSideCase()===undefined?'三组均已提交，可以进入本节检测。':''}`
+    ?`判断正确。${observation.mode===2?'两侧越接近目标，读数越大。':observation.mode===1?`左侧趋近 ${observation.a+2}，右侧趋近 ${observation.a-1}。`:`两侧都趋近 ${getLimitY(observation.a,'left',observation.mode)}。`}${nextSideCase()===undefined?'三组均已提交，可以进入本节检测。':''}`
     :parameters.misconception_code==='point_equals_limit_trap'?'沿左、右曲线分别读出高度。核对后修改「判断依据」。'
     :parameters.misconception_code==='average_equals_limit_trap'?'在取样表里分别读左右两列。核对后修改「判断依据」。'
     :(NativeTaskObservation.describe('GH-02-K02',parameters)?.feedback||'分别比较各侧读数的变化。')+' 核对后重新选择趋势。';
@@ -1594,14 +1696,16 @@ function draw() {
   ctx.font = '11px monospace';
   ctx.textAlign = 'center';
   for (let x = Math.ceil(xRange[0]); x <= Math.floor(xRange[1]); x++) {
-    if (x === 0) continue;
-    ctx.fillText(x, toCanvasX(x), toCanvasY(0) + 16);
+    ctx.fillText(x, toCanvasX(x), gy + gh + 16);
   }
   ctx.textAlign = 'right';
   for (let y = Math.ceil(yRange[0]); y <= Math.floor(yRange[1]); y++) {
-    if (y === 0) continue;
-    ctx.fillText(y, toCanvasX(0) - 8, toCanvasY(y) + 4);
+    if (gh < 215 && y % 2) continue;
+    ctx.fillText(y, gx - 8, toCanvasY(y) + 4);
   }
+
+  ctx.fillText('x', gx + gw + 18, toCanvasY(0) + 4);
+  ctx.fillText('y', gx - 8, gy - 12);
 
   // Breakpoint vertical dashed line
   ctx.strokeStyle = '#92400E66';
@@ -1624,6 +1728,10 @@ function draw() {
   const leftLimit = getLimitY(a, 'left', type);
   const rightLimit = getLimitY(a, 'right', type);
 
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(gx, gy, gw, gh);
+  ctx.clip();
   // Left curve (x < a)
   ctx.beginPath();
   ctx.strokeStyle = '#4F46E5';
@@ -1647,10 +1755,12 @@ function draw() {
     const y = f_eval(x, a, type);
     if (y === null || isNaN(y) || !isFinite(y)) { started = false; continue; }
     if (y < yRange[0] - 1 || y > yRange[1] + 1) { started = false; continue; }
-    if (!started) { ctx.lineTo(toCanvasX(x), toCanvasY(y)); started = true; }
+    if (!started) { ctx.moveTo(toCanvasX(x), toCanvasY(y)); started = true; }
     else ctx.lineTo(toCanvasX(x), toCanvasY(y));
   }
   ctx.stroke();
+
+  ctx.restore();
 
   // Limit approach lines (dashed)
   if (leftLimit !== null && isFinite(leftLimit) && leftLimit >= yRange[0] && leftLimit <= yRange[1]) {
@@ -1707,7 +1817,7 @@ function draw() {
     ctx.fillStyle = '#0F172A';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('f(a)=' + (Number.isFinite(Number(fa)) ? Number(fa) : 0).toFixed(2), toCanvasX(a) + 10, toCanvasY(fa) - 8);
+    ctx.fillText('f(a)', toCanvasX(a) + 10, toCanvasY(fa) - 6);
   } else if (type === 0 || type === 2) {
     // Show "undefined" marker
     ctx.fillStyle = '#0F172A';
@@ -1716,9 +1826,9 @@ function draw() {
     ctx.fillText('f(a) 无定义', toCanvasX(a), gy + gh - 10);
   }
 
-  // Draw ants
-  drawAnt(toCanvasX(state.leftAntX), toCanvasY(f_eval(state.leftAntX, a, type)), '#4F46E5', '左', -1);
-  drawAnt(toCanvasX(state.rightAntX), toCanvasY(f_eval(state.rightAntX, a, type)), '#EA580C', '右', 1);
+  // Show the two moving samples at their actual heights. Mark off-scale readings at the edge.
+  drawSample(state.leftAntX, '#4F46E5', -1);
+  drawSample(state.rightAntX, '#EA580C', 1);
 
   // Draw epsilon band
   ctx.fillStyle = 'rgba(139, 92, 246, 0.08)';
@@ -1731,76 +1841,33 @@ function draw() {
   ctx.strokeRect(gx, gy, gw, gh);
 }
 
-function drawAnt(cx, cy, color, label, dir) {
-  const y = Math.max(graphMargin.top + 20, Math.min(H - graphMargin.bottom - 20, cy));
-  
-  // Glow
-  ctx.beginPath();
-  ctx.arc(cx, y, 18, 0, Math.PI * 2);
-  ctx.fillStyle = color + '22';
-  ctx.fill();
-
-  // Ant body (ant emoji or simple shape)
+function drawSample(x, color, direction) {
+  const y = f_eval(x, state.breakpoint, state.functionType);
+  if (y === null || x < xRange[0] || x > xRange[1]) return;
+  const cx = toCanvasX(x);
+  const cy = toCanvasY(y);
   ctx.save();
-  ctx.translate(cx, y);
-  
-  // Body
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Head
-  ctx.beginPath();
-  ctx.arc(dir * 8, -3, 4, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.stroke();
-
-  // Eye
-  ctx.beginPath();
-  ctx.arc(dir * 10, -4, 1.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#fff';
-  ctx.fill();
-
-  // Antennae
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(dir * 10, -6);
-  ctx.lineTo(dir * 14, -14);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(dir * 10, -6);
-  ctx.lineTo(dir * 12, -15);
-  ctx.stroke();
-
-  // Legs
-  ctx.lineWidth = 1.5;
-  const legPhase = state.running ? Math.sin(state.time * 10) * 3 : 0;
-  for (let i = -1; i <= 1; i++) {
+  ctx.fillStyle = ctx.strokeStyle = color;
+  ctx.lineWidth = 1.7;
+  if (y > yRange[1] || y < yRange[0]) {
+    const edge = y > yRange[1] ? graphMargin.top : H - graphMargin.bottom;
+    const sign = y > yRange[1] ? 1 : -1;
+    const px = cx + direction * 7;
     ctx.beginPath();
-    ctx.moveTo(i * 4, 5);
-    ctx.lineTo(i * 4 + dir * 4, 10 + legPhase * (i % 2 === 0 ? 1 : -1));
+    ctx.moveTo(cx, edge);
+    ctx.lineTo(px, edge + sign * 16);
     ctx.stroke();
+    ctx.textAlign = direction < 0 ? 'right' : 'left';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(y > yRange[1] ? '超出上界' : '超出下界', px + direction * 4, edge + sign * 17);
+  } else {
+    // Opposite half-discs remain distinguishable at sub-pixel distances.
+    const start = direction < 0 ? Math.PI / 2 : -Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4.5, start, start + Math.PI);
+    ctx.fill();
   }
-
   ctx.restore();
-
-  // Label
-  ctx.fillStyle = color;
-  ctx.font = 'bold 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(label + '蚂蚁', cx, y - 22);
-
-  // Position label
-  const val = label === '左' ? state.leftAntX : state.rightAntX;
-  ctx.fillStyle = color + 'aa';
-  ctx.font = '10px monospace';
-  ctx.fillText('x=' + (Number.isFinite(Number(val)) ? Number(val) : 0).toFixed(3), cx, y - 32);
 }
 
 // ====== Animation Loop ======
@@ -1957,6 +2024,10 @@ function handleMainButton() {
     if (!validateStartConfiguration()) {
       showMessage(document.getElementById('startValidation').textContent,'fail');
       return;
+    }
+    if(deeperSideCore){
+      document.getElementById('core-side-options').open=false;
+      window.scrollTo(0,0);
     }
     if (state.ended) resetSimulation(true);
     if (state.paused) {

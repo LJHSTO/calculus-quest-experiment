@@ -70,33 +70,26 @@ body{background:#0d1117;color:#e6edf3;font-family:'PingFang SC','Microsoft YaHei
 #nav-controls button:hover:not(:disabled){background:#30363d;border-color:#58a6ff}
 #nav-controls button:disabled{opacity:.4;cursor:not-allowed}
 #nav-controls .step-info{font-size:12px;color:#8b949e;white-space:nowrap;padding:0 4px}
-#toggle-sidebar{display:none;position:absolute;top:8px;right:8px;z-index:15;background:#21262d;border:1px solid #30363d;color:#e6edf3;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px;font-family:inherit}
-.node-group{cursor:pointer}
-.node-rect{rx:10;ry:10;fill:#161b22;stroke:#30363d;stroke-width:2;transition:stroke .2s,fill .2s}
-.node-group.visible .node-rect{stroke:#484f58;fill:#21262d}
-.node-group.highlighted .node-rect{stroke:#58a6ff;stroke-width:2.5;fill:#1a2332}
-.node-group.selected .node-rect{stroke:#f0883e;stroke-width:2.5;fill:#1c2a1e}
-.node-icon{font-size:18px;pointer-events:none}
-.node-label{fill:#e6edf3;font-size:12px;font-weight:600;text-anchor:middle;pointer-events:none;font-family:'PingFang SC','Microsoft YaHei',sans-serif}
-.node-label-sub{fill:#8b949e;font-size:10px;text-anchor:middle;pointer-events:none;font-family:'PingFang SC','Microsoft YaHei',sans-serif}
-.edge-path{fill:none;stroke:#30363d;stroke-width:2;transition:stroke .3s,opacity .3s}
-.edge-path.visible{stroke:#484f58}
-.edge-path.highlighted{stroke:#58a6ff;stroke-width:2.5}
-.edge-label{fill:#8b949e;font-size:10px;text-anchor:middle;pointer-events:none;font-family:'PingFang SC','Microsoft YaHei',sans-serif;transition:fill .3s,opacity .3s}
-.edge-label.visible{fill:#c9d1d9}
-.edge-label-bg{fill:#0d1117;rx:3;ry:3;transition:opacity .3s}
-.trap-marker{fill:#f0883e;font-size:11px;pointer-events:none;font-weight:700;font-family:'PingFang SC','Microsoft YaHei',sans-serif}
-.trap-bg{fill:#3d1f00;rx:4;ry:4}
-@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
-.pulse-anim{animation:pulse 2s infinite}
-@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-.fade-in{animation:fadeIn .4s ease forwards}
-@media(max-width:768px){
-  #sidebar{position:absolute;right:0;top:0;bottom:0;width:320px;box-shadow:-4px 0 24px rgba(0,0,0,.5)}
-  #sidebar.collapsed{transform:translateX(100%)}
-  #toggle-sidebar{display:block}
-  .node-label{font-size:11px}
-  .node-icon{font-size:16px}
+#toggle-sidebar{margin-left:auto;background:#21262d;color:#e6edf3;border:1px solid #484f58;border-radius:6px;cursor:pointer;padding:4px 10px}
+#sidebar.collapsed{display:none!important}
+#sidebar-header,#nav-controls{padding:6px 12px}
+#node-detail{min-height:0;padding:12px}
+#node-detail .detail-icon,#node-detail .detail-title{display:none}
+#node-detail .detail-subtitle{margin-bottom:8px}
+.node-group{cursor:pointer;outline:none}
+.node-rect{fill:#18212d;stroke:#485463;stroke-width:1.5}
+.node-group:hover .node-rect,.node-group:focus-visible .node-rect{fill:#233e57;stroke:#acd8ff;stroke-width:2}
+.node-group.highlighted .node-rect{fill:#163350;stroke:#58a6ff;stroke-width:2}
+.node-group:focus-visible .node-rect{stroke:#ffcc78;stroke-width:3}
+.node-label,.node-label-sub{fill:#edf3fb;font:600 14px 'PingFang SC','Microsoft YaHei',sans-serif;text-anchor:middle;pointer-events:none}
+.node-label-sub{fill:#b1c4d8;font-size:12px;font-weight:400}
+.edge-path{fill:none;stroke:#526274;stroke-width:1.5;pointer-events:none}
+.edge-path.highlighted{stroke:#76bcff;stroke-width:2}
+@media(max-width:960px){#sidebar{width:clamp(260px,32vw,310px)}}
+@media(max-width:700px){
+  #header{padding:4px 8px;gap:6px}#header h1{font-size:13px}
+  #header .badge{display:none}
+  #sidebar{width:100%}#nav-controls{order:-1}#node-detail{max-height:230px}
 }
 </style>
 
@@ -213,23 +206,42 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] .prediction-toggle{margin:0;}
   body[data-activity-point="GH-02-K01"][data-activity-type="game"] :is(.prediction-btn,#submit-point-btn){min-height:40px;padding:7px;margin:0;}
 }
-#sidebar{overflow-y:auto}#sidebar.collapsed{display:block}</style></head>
+#sidebar{overflow-y:auto}
+body[data-activity-point="GH-02-K01"] .r9-native{max-height:50dvh;padding:8px 12px}
+body[data-activity-point="GH-02-K01"] .r9-native .r9-concept{margin:0!important;font-size:13px!important;color:#b9d5f1!important}
+body[data-activity-point="GH-02-K01"] .r9-native .r9-work{margin:2px 0 0;font-variant-numeric:tabular-nums}
+body[data-activity-point="GH-02-K01"] .r9-native .r9-actions{padding-top:5px}
+body[data-activity-point="GH-02-K01"] .r9-native .r9-actions button{padding:5px 8px!important}
+body[data-activity-point="GH-02-K01"] .r9-feedback{margin-top:3px;color:#a8d8ff!important}
+@media(min-width:701px) and (max-height:420px){
+  #header{padding:4px 12px}#header h1{font-size:14px}
+  #sidebar{width:clamp(260px,29vw,300px)}
+  body[data-activity-point="GH-02-K01"] .r9-native{max-height:52dvh;padding:5px 10px}
+  body[data-activity-point="GH-02-K01"] .r9-native .r9-actions{gap:4px}
+  body[data-activity-point="GH-02-K01"] .r9-native .r9-actions button{font-size:13px!important}
+}
+@media(min-width:701px) and (max-height:320px){
+  body[data-activity-point="GH-02-K01"] .r8-figure{overflow-y:auto}
+  html body[data-activity-point="GH-02-K01"] .r8-figure>#svg-container{flex:0 0 160px!important}
+  body[data-activity-point="GH-02-K01"] .r9-native{max-height:none}
+}
+</style></head>
 <body>
 
 <div id="header">
-  <h1>📊 从数表观察趋近：关系图</h1>
-  <span class="badge">交互式</span>
+  <h1>关系图 · 当 x 靠近 2</h1>
+  <span class="badge">点击节点查看说明</span>
+  <button id="toggle-sidebar" hidden onclick="openSidebar()">查看说明</button>
 </div>
 
 <div id="main">
   <div id="svg-container">
-    <svg id="diagram-svg" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet"></svg>
-    <button id="toggle-sidebar" onclick="toggleSidebar()">📋 详情面板</button>
+    <svg id="diagram-svg" role="group" aria-label="从数表观察趋近的八个概念"></svg>
   </div>
-  <div id="sidebar" class="collapsed">
+  <div id="sidebar">
     <div id="sidebar-header">
       <h2 id="sidebar-title">节点详情</h2>
-      <button id="close-sidebar" onclick="closeSidebar()">✕</button>
+      <button id="close-sidebar" aria-label="收起节点说明" onclick="closeSidebar()">✕</button>
     </div>
     <div id="node-detail"></div>
     <div id="nav-controls">
@@ -245,266 +257,124 @@ body[data-activity-revision] #game-container>.r8-guidance{margin:12px 0 0;color:
 <script>
 const CONFIG = document.getElementById('widget-config').textContent;
 const DATA = JSON.parse(CONFIG);
-const NODE_W = 170, NODE_H = 70, ARROW_OFF = 12;
 const svg = document.getElementById('diagram-svg');
-var currentStep = 0;
-let selectedNodeId = null;
-const ns = 'http://www.w3.org/2000/svg';
+const sidebar = document.getElementById('sidebar');
+const nodeGroups = new Map();
+const links = [];
+let currentStep = 0;
 
 function el(tag, attrs, parent) {
-  const e = document.createElementNS(ns, tag);
-  if (attrs) Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k, v));
-  if (parent) parent.appendChild(e);
-  return e;
+  const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key,value] of Object.entries(attrs)) element.setAttribute(key, value);
+  parent.append(element);
+  return element;
 }
 
-function getEdgePoints(fromNode, toNode) {
-  const fx = fromNode.x, fy = fromNode.y, tx = toNode.x, ty = toNode.y;
-  const dx = tx - fx, dy = ty - fy;
-  let sx, sy, ex, ey;
-  if (Math.abs(dy) > Math.abs(dx)) {
-    sx = fx;
-    sy = dy > 0 ? fy + NODE_H/2 : fy - NODE_H/2;
-    ex = tx;
-    ey = dy > 0 ? ty - NODE_H/2 - ARROW_OFF : ty + NODE_H/2 + ARROW_OFF;
-  } else {
-    sx = dx > 0 ? fx + NODE_W/2 : fx - NODE_W/2;
-    sy = fy;
-    ex = dx > 0 ? tx - NODE_W/2 - ARROW_OFF : tx + NODE_W/2 + ARROW_OFF;
-    ey = ty;
+// Keep the full map visible. The current step only selects which explanation to read.
+const positions = {
+  left_seq:[0,0], input:[1,0], right_seq:[2,0],
+  func_val:[0,1], compute:[1,1], trend:[2,1],
+  trap:[0,2], insight:[1.5,2]
+};
+const captions = {
+  input:'目标输入是 2', left_seq:'从小于 2 的一侧靠近', right_seq:'从大于 2 的一侧靠近',
+  compute:'附近按 x + 2 计算', trend:'两侧都靠近 4', func_val:'原式在 2 处无定义',
+  trap:'只看一个点', insight:'对照两侧的趋势和点上的值'
+};
+const defs = el('defs',{},svg);
+const arrow = el('marker',{id:'arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto'},defs);
+el('path',{d:'M0 0 L10 5 L0 10 Z',fill:'#899fba'},arrow);
+for (const edge of DATA.edges) {
+  if (edge.from === 'compute' && edge.to === 'trap') continue;
+  const path = el('path',{class:'edge-path','marker-end':'url(#arrow)'},svg);
+  links.push({...edge,path});
+}
+for (const node of DATA.nodes) {
+  const group = el('g',{id:'node-'+node.id,'data-id':node.id,class:'node-group visible',role:'button',
+    tabindex:0,'aria-label':node.label,'aria-controls':'node-detail',opacity:1},svg);
+  const rect = el('rect',{class:'node-rect',rx:8},group);
+  const label = el('text',{class:'node-label'},group);
+  label.textContent = node.label;
+  const caption = el('text',{class:'node-label-sub'},group);
+  caption.textContent = captions[node.id];
+  group.addEventListener('click',()=>selectNode(node.id));
+  group.addEventListener('keydown',event=>{
+    if (!['Enter',' '].includes(event.key)) return;
+    event.preventDefault();
+    selectNode(node.id);
+  });
+  nodeGroups.set(node.id,{group,rect,label,caption});
+}
+
+function layoutDiagram() {
+  const width = svg.clientWidth, height = svg.clientHeight;
+  if (!width || !height) return;
+  const column = width / 3, row = height / 3;
+  const wide = column >= 166 && row >= 66;
+  const boxHeight = Math.min(wide ? 60 : 44, row - 10);
+  const centers = new Map();
+  for (const [id,{group,rect,label,caption}] of nodeGroups) {
+    const [col,line] = positions[id];
+    const x = column * (col + .5), y = row * (line + .5);
+    const w = id === 'insight' ? Math.min(248,column*2-22) : Math.min(194,column-18);
+    centers.set(id,{x,y,w});
+    group.setAttribute('transform',`translate(${x} ${y})`);
+    rect.setAttribute('x',-w/2); rect.setAttribute('y',-boxHeight/2);
+    rect.setAttribute('width',w); rect.setAttribute('height',boxHeight);
+    label.setAttribute('y',wide ? -3 : 5);
+    label.style.fontSize=column<115?'12px':'14px';
+    caption.setAttribute('y',17);
+    caption.setAttribute('visibility',wide?'visible':'hidden');
   }
-  return { sx, sy, ex, ey };
-}
-
-function buildDiagram() {
-  // Defs: arrow marker
-  const defs = el('defs', {}, svg);
-  const marker = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
-  el('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: '#484f58' }, marker);
-  const markerH = el('marker', { id: 'arrow-h', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
-  el('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: '#58a6ff' }, markerH);
-  const markerT = el('marker', { id: 'arrow-t', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
-  el('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: '#f0883e' }, markerT);
-
-  // Edges layer
-  const edgesLayer = el('g', { id: 'edges-layer' }, svg);
-  // Nodes layer
-  const nodesLayer = el('g', { id: 'nodes-layer' }, svg);
-
-  // Build edges
-  const edgeEls = {};
-  DATA.edges.forEach((edge, i) => {
-    const fromN = DATA.nodes.find(n => n.id === edge.from);
-    const toN = DATA.nodes.find(n => n.id === edge.to);
-    if (!fromN || !toN) return;
-    const { sx, sy, ex, ey } = getEdgePoints(fromN, toN);
-    const g = el('g', { class: 'edge-group', id: 'edge-' + i, 'data-from': edge.from, 'data-to': edge.to, opacity: '0' }, edgesLayer);
-    
-    // Invisible wider path for hit area
-    el('path', { d: `M ${sx} ${sy} L ${ex} ${ey}`, stroke: 'transparent', 'stroke-width': '16', fill: 'none' }, g);
-    
-    // Visible edge
-    const path = el('path', {
-      d: `M ${sx} ${sy} L ${ex} ${ey}`,
-      class: 'edge-path',
-      'marker-end': 'url(#arrow)'
-    }, g);
-    
-    // Edge label
-    const mx = (sx + ex) / 2, my = (sy + ey) / 2;
-    if (edge.label) {
-      const bg = el('rect', { class: 'edge-label-bg', opacity: '0', x: mx - 45, y: my - 10, width: '90', height: '20' }, g);
-      const text = el('text', { class: 'edge-label', x: mx, y: my + 4, opacity: '0' }, g);
-      text.textContent = edge.label;
-    }
-    
-    // Trap marker for specific edges
-    if (edge.side === 'right' && edge.to === 'trap') {
-      const tx = ex - (ex > sx ? -15 : 15), ty = ey;
-      const trapBg = el('rect', { class: 'trap-bg', opacity: '0', x: tx - 18, y: ty - 16, width: '36', height: '20' }, g);
-      const trapT = el('text', { class: 'trap-marker', opacity: '0', x: tx, y: ty - 3, 'text-anchor': 'middle' }, g);
-      trapT.textContent = '⚠️';
-    }
-    
-    edgeEls[i] = { g, path, sx, sy, ex, ey };
-  });
-
-  // Build nodes
-  const nodeEls = {};
-  DATA.nodes.forEach(node => {
-    const g = el('g', { class: 'node-group', id: 'node-' + node.id, 'data-id': node.id, transform: `translate(${node.x - NODE_W/2}, ${node.y - NODE_H/2})`, opacity: '0' }, nodesLayer);
-    
-    el('rect', { class: 'node-rect', width: NODE_W, height: NODE_H, rx: '10', ry: '10' }, g);
-    
-    // Icon
-    const icon = el('text', { class: 'node-icon', x: 22, y: NODE_H/2 + 6, 'text-anchor': 'middle' }, g);
-    icon.textContent = node.icon;
-    
-    // Label
-    const label = el('text', { class: 'node-label', x: NODE_W/2 + 10, y: NODE_H/2 - 4, 'text-anchor': 'start' }, g);
-    label.textContent = node.label;
-    
-    // Sub-label
-    if (node.labelSub) {
-      const sub = el('text', { class: 'node-label-sub', x: NODE_W/2 + 10, y: NODE_H/2 + 14, 'text-anchor': 'start' }, g);
-      sub.textContent = node.labelSub;
-    }
-    
-    g.addEventListener('click', () => selectNode(node.id));
-    nodeEls[node.id] = { g, node };
-  });
-
-  // Store references
-  svg._edgeEls = edgeEls;
-  svg._nodeEls = nodeEls;
-  svg._edgeCount = DATA.edges.length;
+  for (const {from,to,path} of links) {
+    const a=centers.get(from), b=centers.get(to);
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const inset = w => .5 / Math.max(Math.abs(dx)/w, Math.abs(dy)/boxHeight);
+    const start=inset(a.w), end=1-inset(b.w);
+    path.setAttribute('d',`M ${a.x+dx*start} ${a.y+dy*start} L ${a.x+dx*end} ${a.y+dy*end}`);
+  }
 }
 
 function showNodeStep(step) {
-  const revealed = DATA.revealOrder.slice(0, step + 1);
-  const revealedSet = new Set(revealed);
-  const nodeEls = svg._nodeEls;
-  const edgeEls = svg._edgeEls;
-
-  // Show nodes up to current step
-  DATA.nodes.forEach((node, i) => {
-    const ne = nodeEls[node.id];
-    if (!ne) return;
-    if (revealedSet.has(node.id)) {
-      ne.g.setAttribute('opacity', '1');
-      ne.g.classList.add('visible');
-      if (i === step) {
-        ne.g.classList.add('highlighted');
-        ne.g.classList.remove('selected');
-      } else {
-        ne.g.classList.remove('highlighted');
-      }
-    } else {
-      ne.g.setAttribute('opacity', '0');
-      ne.g.classList.remove('visible', 'highlighted', 'selected');
-    }
-  });
-
-  // Show edges between revealed nodes
-  DATA.edges.forEach((edge, i) => {
-    const ee = edgeEls[i];
-    if (!ee) return;
-    const fromRevealed = revealedSet.has(edge.from);
-    const toRevealed = revealedSet.has(edge.to);
-    
-    if (fromRevealed && toRevealed) {
-      ee.g.setAttribute('opacity', '1');
-      ee.path.classList.add('visible');
-      // Show label
-      const labels = ee.g.querySelectorAll('.edge-label');
-      const bgs = ee.g.querySelectorAll('.edge-label-bg');
-      labels.forEach(l => { l.setAttribute('opacity', '1'); l.classList.add('visible'); });
-      bgs.forEach(b => b.setAttribute('opacity', '1'));
-      // Show trap markers
-      const traps = ee.g.querySelectorAll('.trap-marker, .trap-bg');
-      traps.forEach(t => t.setAttribute('opacity', '1'));
-    } else {
-      ee.g.setAttribute('opacity', '0');
-      ee.path.classList.remove('visible');
-      const labels = ee.g.querySelectorAll('.edge-label');
-      const bgs = ee.g.querySelectorAll('.edge-label-bg');
-      labels.forEach(l => { l.setAttribute('opacity', '0'); });
-      bgs.forEach(b => b.setAttribute('opacity', '0'));
-      const traps = ee.g.querySelectorAll('.trap-marker, .trap-bg');
-      traps.forEach(t => t.setAttribute('opacity', '0'));
-    }
-  });
-
-  // Auto-show detail for current step node
-  const currentNode = DATA.revealOrder[step];
-  if (currentNode) {
-    showNodeDetail(currentNode);
-  }
-
-  updateNav(step);
-}
-
-function selectNode(nodeId) {
-  const nodeEls = svg._nodeEls;
-  
-  // Remove previous selection
-  Object.values(nodeEls).forEach(ne => ne.g.classList.remove('selected'));
-  
-  // If clicking the current highlighted node, just show detail
-  if (nodeId === DATA.revealOrder[currentStep]) {
-    showNodeDetail(nodeId);
-    openSidebar();
-    return;
-  }
-
-  // If clicking a revealed but not current node
-  if (DATA.revealOrder.slice(0, currentStep + 1).includes(nodeId)) {
-    selectedNodeId = nodeId;
-    nodeEls[nodeId].g.classList.add('selected');
-    showNodeDetail(nodeId);
-    openSidebar();
-  }
-}
-
-function showNodeDetail(nodeId) {
-  const node = DATA.nodes.find(n => n.id === nodeId);
+  const id=DATA.revealOrder[step], node=DATA.nodes.find(item=>item.id===id);
   if (!node) return;
-  
-  document.getElementById('sidebar-title').textContent = node.label;
-  document.getElementById('node-detail').innerHTML = node.details;
+  currentStep=step;
+  for (const [key,{group}] of nodeGroups) {
+    group.classList.toggle('highlighted',key===id);
+    group.setAttribute('aria-pressed',String(key===id));
+  }
+  for(const link of links) link.path.classList.toggle('highlighted',link.from===id || link.to===id);
+  document.getElementById('sidebar-title').textContent=node.label;
+  const detail=document.getElementById('node-detail');
+  detail.innerHTML=node.details;
+  detail.scrollTop=0;
+  document.getElementById('step-info').textContent=`${step+1} / ${DATA.revealOrder.length}`;
+  document.getElementById('btn-prev').disabled=step===0;
+  document.getElementById('btn-next').disabled=step===DATA.revealOrder.length-1;
+  openSidebar();
 }
-
+function selectNode(nodeId) { showNodeStep(DATA.revealOrder.indexOf(nodeId)); }
+function nextStep() { showNodeStep(currentStep+1); }
+function prevStep() { showNodeStep(currentStep-1); }
 function openSidebar() {
-  document.getElementById('sidebar').classList.remove('collapsed');
-  document.getElementById('toggle-sidebar').style.display = 'none';
+  sidebar.classList.remove('collapsed');
+  document.getElementById('toggle-sidebar').hidden=true;
 }
-
 function closeSidebar() {
-  document.getElementById('sidebar').classList.add('collapsed');
-  if (window.innerWidth <= 768) {
-    document.getElementById('toggle-sidebar').style.display = 'block';
+  sidebar.classList.add('collapsed');
+  document.getElementById('toggle-sidebar').hidden=false;
+}
+// Native sliders and buttons keep their own arrow and space key behaviour.
+svg.addEventListener('keydown',event=>{
+  if (event.key==='ArrowLeft' || event.key==='ArrowRight') {
+    event.preventDefault();
+    document.getElementById(event.key==='ArrowLeft'?'btn-prev':'btn-next').click();
+    nodeGroups.get(DATA.revealOrder[currentStep]).group.focus({preventScroll:true});
   }
-}
-
-function toggleSidebar() {
-  const sb = document.getElementById('sidebar');
-  if (sb.classList.contains('collapsed')) {
-    openSidebar();
-  } else {
-    closeSidebar();
-  }
-}
-
-function nextStep() {
-  if (currentStep < DATA.revealOrder.length - 1) {
-    currentStep++;
-    showNodeStep(currentStep);
-    if (currentStep > 0) openSidebar();
-  }
-}
-
-function prevStep() {
-  if (currentStep > 0) {
-    currentStep--;
-    showNodeStep(currentStep);
-  }
-}
-
-function updateNav(step) {
-  document.getElementById('step-info').textContent = `${step + 1} / ${DATA.revealOrder.length}`;
-  document.getElementById('btn-prev').disabled = step === 0;
-  document.getElementById('btn-next').disabled = step === DATA.revealOrder.length - 1;
-}
-
-// Keyboard navigation
-document.addEventListener('keydown', e => {
-  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextStep(); }
-  if (e.key === 'ArrowLeft') { e.preventDefault(); prevStep(); }
-  if (e.key === 'Escape') closeSidebar();
+  if (event.key==='Escape') closeSidebar();
 });
-
-// Initialize
-buildDiagram();
+new ResizeObserver(layoutDiagram).observe(svg);
+layoutDiagram();
 showNodeStep(0);
 </script>
 <script id="openmaic-audit-repair-shim-v5">
@@ -853,13 +723,16 @@ showNodeStep(0);
   }else if(task.kind==='counterexample'){
    let a=-2,b=1;const draw=plot(v=>v*v-4,()=>({x:a,y:a*a-4}),()=>({x:b,y:b*b-4}),-5,6);getDraft=()=>({a,b});restoreDraft=s=>{if(Number.isFinite(s.a)&&Math.abs(s.a)<=3)a=s.a;if(Number.isFinite(s.b)&&Math.abs(s.b)<=3)b=s.b;draw();};slider('左标记x₁',-3,3,.5,a,v=>{a=v;draw();});slider('右标记x₂',-3,3,.5,b,v=>{b=v;draw();});button('保留这个反例',()=>{if(a>=b)return say('先把x₁放在x₂左边，按输入从小到大的顺序比较。');commit({a,b});});draw();
   }else if(task.kind==='nearby_readings'){
+   concept.textContent='换一组数，观察 x 靠近 8 时的输出。附近的规则是 x + 10。';
+   title.remove();
+   guide.querySelector('.r7-guide').textContent='先调小取样距离，再只改中央的数。哪些读数变了？';
    let distance=.5,pointValue=10,switched=false;
    const read=line(''),update=()=>{read.textContent=`左侧 x=${(8-distance).toFixed(2)}，输出 ${(18-distance).toFixed(2)}。右侧 x=${(8+distance).toFixed(2)}，输出 ${(18+distance).toFixed(2)}。正好在 8 时，输出 ${pointValue}。`;};
    const input=slider('取样离 8 的距离',.01,1,.01,distance,v=>{distance=v;update();});
-   getDraft=()=>({activity:model.nearbyVersion,distance,pointValue,switched});
-   restoreDraft=s=>{if(s.activity!==model.nearbyVersion)return;if(Number.isFinite(s.distance)&&s.distance>=.01&&s.distance<=1)input.value=distance=s.distance;if([10,12].includes(s.pointValue))pointValue=s.pointValue;switched=s.switched===true;update();};
+   getDraft=()=>({activity:model.nearbyVersion,distance,pointValue,switched,node:DATA.revealOrder[currentStep]});
+   restoreDraft=s=>{if(s.activity!==model.nearbyVersion)return;if(Number.isFinite(s.distance)&&s.distance>=.01&&s.distance<=1)input.value=distance=s.distance;if([10,12].includes(s.pointValue))pointValue=s.pointValue;switched=s.switched===true;if(DATA.revealOrder.includes(s.node))selectNode(s.node);update();};
    button('只改中央的读数',()=>{pointValue=pointValue===10?12:10;switched=true;update();say('和刚才比较，哪一部分变了？');});
-   for(const [value,label] of [['nearby','左右两侧的读数变了'],['center','中央的读数变了']])button(label,()=>{if(!switched)return say('先改变中央的数，再对照两侧。');commit({...getDraft(),changed:value});});
+   for(const [value,label] of [['nearby','左右两侧的读数变了'],['center','中央的读数变了']])button(label,()=>{if(!switched)return say('先改变中央的数，再对照两侧。');commit({activity:model.nearbyVersion,distance,pointValue,switched,changed:value});});
    update();
   }else if(task.kind==='sides'){
    const read=line('运行原判定器后，这里会保留对照。');getDraft=()=>({read:read.textContent.slice(0,300)});restoreDraft=s=>{if(typeof s.read==='string')read.textContent=s.read.slice(0,300);};const run=document.querySelector('.sim-btn');run?.addEventListener('click',()=>{const values=['sim-left','sim-right'].map(k=>document.getElementById(k).value.trim());if(values.some(v=>!v))return;const [left,right]=values.map(Number);if(![left,right].every(v=>Number.isFinite(v)&&Math.abs(v)<=1000))return;read.textContent='左：'+left+' → '+(left===right?'同一个有限数 → 双侧极限为'+left:'不同的有限数 → 无双侧有限极限')+' ← 右：'+right;observe({left,right},left===right?'这个结论来自两侧有限且相等；没有用到点值。':'这不是操作失败，而是一个对照情形。两侧均值不能替代共同极限。');});

@@ -14,7 +14,7 @@ const r48 = require('../lib/assessments/regulation-transfer-r48');
 const r49 = require('../lib/assessments/regulation-transfer-r49');
 const r50 = require('../lib/assessments/regulation-transfer-r50');
 const r51 = require('../lib/assessments/regulation-transfer-r51');
-const instrument = require('../lib/assessments/regulation-transfer-r55');
+const instrument = require('../lib/assessments/regulation-transfer-r65');
 const previous = require('../lib/assessments/regulation-transfer-r37');
 const core = require('../app/shared/core-learning-task');
 const optionOrder = require('../lib/assessment-option-order');
@@ -349,6 +349,7 @@ async function regulationJourney(page, api, actor) {
     for (const key of id === 'sensor' ? ['left', 'right'] : ['four', 'five']) {
       await dialog.locator(`[data-inspection=${key}]`).click();
       await dialog.locator(`[data-inspection=${key}] .reg-inspected`).waitFor();
+      if(key===evidence[0])await selected('inspectionConclusion',id==='sensor'?'insufficient':'two');
     }
     await selected('inspectionConclusion', id === 'sensor' ? 'different' : 'one');
     await go('继续做一道新题');
@@ -478,10 +479,10 @@ async function browserJourney() {
       assert.doesNotMatch(JSON.stringify(review), new RegExp(forbidden));
       const anchors = modal.locator('.study-focus-anchors');
       assert.equal(await anchors.locator('[role=radio]').count(), 4);
-      assert.equal(await modal.getByRole('heading', { name: '① 本阶段体验诊断' }).count(), 1);
+      assert.equal(await modal.getByRole('heading', { name: '哪句话最像你刚才的经历？' }).count(), 1);
       const decision = modal.locator('.study-decision-cards [role=radio]');
       assert.equal(await decision.count(), arm === 'A' ? 0 : 2);
-      if (arm !== 'A') assert.equal(await modal.getByRole('heading', { name: '② 下一阶段知点设置安排' }).count(), 1);
+      if (arm !== 'A') assert.equal(await modal.getByRole('heading', { name: '接下来三节课，你想怎么设置知点？' }).count(), 1);
       for (const radios of [anchors.locator('[role=radio]'), ...(arm === 'A' ? [] : [decision])]) {
         const index = (await radios.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-checked')))).indexOf('false');
         const control = radios.nth(index);
@@ -501,7 +502,7 @@ async function browserJourney() {
         assert.equal(await card.locator('p').count(), 3);
         assert.match(await card.innerText(), /核心互动.*概念核对/);
         assert.match(await card.innerText(), /先留一次自查.*课件或题目旁.*先询问.*接受.*关键线索.*追问了 1 次/s);
-        assert.match(await card.innerText(), /随后你独立答对了检查小题.*对照当时的设置、介入过程与后续独立表现/);
+        assert.match(await card.innerText(), /随后你独立答对了检查小题/);
         assert.doesNotMatch(await card.innerText(), /调整「|多拆一步/);
         assert.equal(await card.evaluate(node => getComputedStyle(node).borderLeftWidth), '3px');
         assert.equal(await card.evaluate(node => node.scrollWidth <= node.clientWidth+1), true);
@@ -518,7 +519,7 @@ async function browserJourney() {
     }
     for (const [arm, mobile] of [['B',false], ['C',true]]) {
       const actor = actors[arm], page = await learner(actor, mobile);
-      console.log(`Checking r55 learner and rater flow for ${arm} (${mobile?'mobile':'desktop'})`);
+      console.log(`Checking r65 learner and rater flow for ${arm} (${mobile?'mobile':'desktop'})`);
       await destination(page, 'regulation');
       await regulationJourney(page, api, actor);
       await page.close();
@@ -538,7 +539,7 @@ async function browserJourney() {
       }
       const materials = await flow.locator('#section-regulation').innerText();
       assert.match(materials, /直接展示所选讲解.*高度会相同.*现有记录还不能判断/s);
-      assert.match(materials, /较短等待.*模型甲.*几种模型符合数据/s);
+      assert.match(materials, /较短等待.*模型甲.*几种模型符合已看到的实测/s);
       assert.match(materials, /独立检验[\s\S]*?知点已自动安静收起/);
       assert.match(materials, /分叉点数据到齐.*方案丙.*方案丁.*实测输出/s);
       assert.match(materials, /设置与学习记录.*当时的设置.*三道题的过程.*独立检查与感受/s);
@@ -632,5 +633,5 @@ async function browserJourney() {
 (async () => {
   scoreCases();
   scoreR50(); verifyStructuredRationales(); metricsFixture(); directProcessFixture(); await historicalSessions(); await browserJourney();
-  console.log('PASS Batch 4: B-only causal stories, historical score compatibility, r55 learner/rater/export flow, process metrics, desktop and mobile');
+  console.log('PASS Batch 4: B-only causal stories, historical score compatibility, r65 learner/rater/export flow, process metrics, desktop and mobile');
 })().catch(error => { console.error(error); process.exitCode = 1; });

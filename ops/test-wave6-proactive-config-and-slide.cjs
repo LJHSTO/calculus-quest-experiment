@@ -132,13 +132,18 @@ async function checkStudy() {
       // Advance through the actual review heartbeat and then submit the decision.
       const sessionId='test-wave6-visible-session';store.reviewPulse(id,{stage:'final',sessionId,visible:true});
       for(let seconds=0;seconds<review.reviewWindow.minimumSeconds+5;seconds+=4){clock+=4000;store.reviewPulse(id,{stage:'final',sessionId,visible:true});}
-      store.completeReview(id,{stage:'final',focusAnchor:'mostly_independent',
-        ...(arm==='A'?{}:{decision:arm==='C'?'change':'keep',reason:'按刚才的练习情况决定。'})},cycles);
-      if(arm==='C'){const w=window();assert.equal(w.kind,'final_review_configuration');assert(w.allowed);prefs.save(id,{answers:answers('selective','adaptive'),expectedRevision:prefs.read(id).revision,configurationWindow:w});store.confirm(id,w,{});assert(!store.get(id).pendingConfiguration);}
-      if(arm==='B')assert.equal(store.readRecord(id,'final_review','final').decision,'keep');
+      assert.equal(review.reflection.decisionRequired,false);
+      if(arm!=='A')assert.deepEqual(review.configurationTrajectory.map(c=>c.windowKind),['initial_configuration','first_lesson_calibration','stage_review_configuration']);
+      if(arm==='C')assert.equal(review.configurationHistory,undefined);
+      const response={stage:'final',focusAnchor:'mostly_independent'};
+      assert.throws(()=>store.completeReview(id,{...response,decision:'change'},cycles),e=>e.status===400);
+      store.completeReview(id,response,cycles);
+      assert.equal(window().allowed,false);assert(!store.get(id).pendingConfiguration);
+      assert.equal(store.readRecord(id,'final_review','final').decisionStatus,'not_applicable');
     }
     const packet=store.exportData();
-    assert(packet.runs.some(r=>r.firstLessonCalibratedAt));assert(packet.tables.learner_preference_history.map(r=>JSON.parse(r.document)).some(r=>r.configurationWindow?.kind==='final_review_configuration'&&r.answers.D6.value==='adaptive'));
+    assert(packet.runs.some(r=>r.firstLessonCalibratedAt));
+    assert(!packet.tables.learner_preference_history.map(r=>JSON.parse(r.document)).some(r=>r.configurationWindow?.kind==='final_review_configuration'));
     assert.equal(require('../lib/assessments/regulation-transfer-r37').normalizeSubmission('pause_case',{configPlan:{D1:'selective',D6:'adaptive'}}).configPlan.D1,'selective');
   } finally {database.close();}
 }

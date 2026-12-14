@@ -25,3 +25,7 @@
   .item-body { padding-inline: 10px; }
   .item-body :is(td, th), .overview-table :is(td, th) { padding: 6px; overflow-wrap: anywhere; }
 }
+
+.practice-samples { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.practice-samples :is(td, th) { border: 1px solid #d8e1ef; padding: 6px; text-align: center; }
+.practice-samples th { background: #f0f3fc; }

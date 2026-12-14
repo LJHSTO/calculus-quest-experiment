@@ -1,32 +1,89 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {chromium}=require('playwright-core');
-const root=path.resolve(__dirname,'..'),chapter=require('../data/multi-scene-learning-route.json').chapters.find(c=>c.id==='V14-C1');
-async function main(){
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
- const results=[];
- try{
-  const page=await browser.newPage();await page.evaluate(()=>window.decoder=new AudioContext());
-  for(const m of chapter.modules){
-   const map=JSON.parse(fs.readFileSync(path.join(root,'resources',m.source.resourceRoot,'index.json'),'utf8'));
-   for(const p of m.knowledgePoints)for(const c of [{type:'slide',sceneOrder:p.slide.sceneOrder},...p.resourceCandidates]){
-    const scene=map.scenes.find(s=>s.order===c.sceneOrder),actions=(c.teachingActions||scene.actions).filter(a=>a.type==='speech');
-    assert.ok(actions.length,p.id+' '+c.type+' 缺少讲解');
-    for(const a of actions){
-     assert.ok(a.audioRef,p.id+' '+c.type+' '+a.id+' 只有字幕没有语音');
-     const file=path.join(root,'resources',c.audioRoot||m.source.resourceRoot,a.audioRef),bytes=fs.readFileSync(file);
-     const stats=await page.evaluate(async encoded=>{
-      const data=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));const buffer=await decoder.decodeAudioData(data.buffer);
-      let peak=0,sum=0,active=0,count=0;
-      for(let c=0;c<buffer.numberOfChannels;c++)for(const sample of buffer.getChannelData(c)){peak=Math.max(peak,Math.abs(sample));sum+=sample*sample;active+=Math.abs(sample)>.005;count++;}
-      return {duration:buffer.duration,peak,rms:Math.sqrt(sum/count),activeRatio:active/count,channels:buffer.numberOfChannels};
-     },bytes.toString('base64'));
-     const row={point:p.id,type:c.type,id:a.id,audioRef:a.audioRef,text:a.text,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),...stats};results.push(row);
-     assert.ok(stats.duration>1&&stats.peak>.02&&stats.rms>.001&&stats.activeRatio>.015,'静音或损坏：'+JSON.stringify(row));
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright-core');
+const {withStudyServer} = require('./r47-browser-fixture.cjs');
+const {catalog} = require('../lib/courseware/classroom-audio');
+const {lecturePage} = require('../lib/courseware/lecture-support');
+const route = require('../data/multi-scene-learning-route.json');
+const root = path.resolve(__dirname, '..');
+const {tracks, files} = catalog(root, route);
+
+async function checkAudio(page) {
+  const manifest = new Set(require('../lib/protocol-dependencies').collectThreeArmManifestFiles(root));
+  assert.equal(new Set(tracks.map(t=>t.point+':'+t.scene)).size, 36);
+  for (const file of files) assert(manifest.has(file), file);
+  assert(![...manifest].some(file=>file.includes('classroom-r63/')));
+  for (const track of tracks) {
+    assert(track.speech.length, track.point+' '+track.scene);
+    if (track.scene==='slide' || track.scene==='supplement') {
+      const lecture=lecturePage(track.point, track.scene==='slide'?1:2);
+      assert.deepEqual(lecture.narration,track.speech.map(action=>action.text));
     }
-   }
+    for (const action of track.speech) {
+      assert(action.text.trim());
+      assert.match(action.audioRef,track.scene==='supplement'?/^audio\/audio-\d+\.mp3$/:/^audio\/原音色讲解-[a-f0-9]+\.mp3$/);
+      assert.doesNotMatch(action.text,/通过前三关|观察输出是否趋向四|任务四会换成/);
+    }
   }
-  console.log('通过：30 个启用课件，'+results.length+' 段语音均存在、可解码且非静音');
- }finally{await browser.close();fs.writeFileSync(path.resolve(process.env.NARRATION_MEDIA_REPORT||path.join(root,'output/学生体验修复-20261102/全部语音解码核验.json')),JSON.stringify(results,null,2));}
+  const results = await page.evaluate(async tracks => {
+    const decoder = new AudioContext();
+    const rows = [];
+    try {
+      for (const {point,scene,audioRoot,speech} of tracks) {
+        for (const {id,audioRef,text} of speech) {
+          const file = `resources/${audioRoot}/${audioRef}`;
+          const response = await fetch(file);
+          if (!response.ok) throw Error(`${file} HTTP ${response.status}`);
+          const data = await response.arrayBuffer();
+          const hash = await crypto.subtle.digest('SHA-256',data);
+          const sha256 = Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+          const buffer = await decoder.decodeAudioData(data);
+          let peak=0, sum=0, active=0, count=0;
+          for(let c=0;c<buffer.numberOfChannels;c++) {
+            for(const sample of buffer.getChannelData(c)) {
+              peak=Math.max(peak,Math.abs(sample));
+              sum+=sample*sample;
+              if(Math.abs(sample)>.005) active++;
+              count++;
+            }
+          }
+          rows.push({point,scene,id,file,text,sha256,duration:buffer.duration,peak,rms:Math.sqrt(sum/count),activeRatio:active/count});
+        }
+      }
+      return rows;
+    } finally { await decoder.close(); }
+  },tracks);
+  for (const item of results) {
+    assert(item.duration>1 && item.peak>.02 && item.rms>.001 && item.activeRatio>.015,item.file);
+    const bytes=fs.readFileSync(path.join(root,item.file));
+    assert.equal(item.sha256,require('node:crypto').createHash('sha256').update(bytes).digest('hex'),item.file);
+  }
+  assert.equal(results.length,123);
+  const sample=results[0], bytes=fs.readFileSync(path.join(root,sample.file));
+  const url=new URL(sample.file,page.url()).href;
+  for(const [range,begin,end] of [['0-7',0,8],['-6',bytes.length-6,bytes.length],[`${bytes.length-9}-`,bytes.length-9,bytes.length]]){
+    const partial=await page.request.get(url,{headers:{Range:'bytes='+range}});
+    assert.equal(partial.status(),206);
+    assert.equal(partial.headers()['content-range'],`bytes ${begin}-${end-1}/${bytes.length}`);
+    assert.deepEqual(await partial.body(),bytes.subarray(begin,end));
+  }
+  const invalid=await page.request.get(url,{headers:{Range:`bytes=${bytes.length}-`}});
+  assert.equal(invalid.status(),416);
+  assert.equal(invalid.headers()['content-range'],`bytes */${bytes.length}`);
+  if (process.env.NARRATION_MEDIA_REPORT) fs.writeFileSync(process.env.NARRATION_MEDIA_REPORT,JSON.stringify(results,null,2));
+  console.log(`PASS ${tracks.length} scenes, ${results.length} original MP3s fetched, decoded, non-silent and matched to source files`);
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+
+if (require.main===module) {
+  withStudyServer('jump',async ({base})=>{
+    const browser=await chromium.launch({channel:'chrome'});
+    try {
+      const page=await browser.newPage();
+      await page.goto(base+'/');
+      await checkAudio(page);
+    } finally { await browser.close(); }
+  }).catch(error=>{console.error(error);process.exitCode=1;});
+}
+module.exports={checkAudio,tracks};

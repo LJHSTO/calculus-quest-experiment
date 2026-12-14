@@ -1584,7 +1584,7 @@ function agenticLinearUnitsForUnit(unitId = "") {
 }
 
 function requiredFormativeAfter(unitId) {
-  if (globalThis.LOCAL_REVIEW || !globalThis.StudyStages?.order.includes(unitId)) return null;
+  if (!globalThis.StudyStages?.order.includes(unitId)) return null;
   const id = unitId + '-formative';
   return (state.submittedQuizzes || []).includes(id) || (globalThis.StudyEntry ? agenticIsSkipped(id) : globalThis.CoreLearningActivity?.hasFormativeSkip(unitId)) ? null : agenticKnowledgeCheckUnit(id);
 }

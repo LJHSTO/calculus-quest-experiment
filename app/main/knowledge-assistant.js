@@ -941,13 +941,24 @@ const proactiveJustificationDrafts = new Map();
   }
   function placeFloatingCompanion() {
     if(!floatingCompanion||floatingCompanion.hidden||floatingDrag)return;
+    const controls = document.querySelector('#learn-view .core-alternate-controls');
+    const bar = controls?.getClientRects().length ? controls.getBoundingClientRect() : null;
+    // Use the spare end of the return bar instead of covering iframe controls.
+    const besideReturn = !freeCompanionPlacement && bar && bar.top >= 0 && bar.bottom <= innerHeight;
+    const activity=document.querySelector('#learn-view [data-original-core-task]');
+    const tabs=activity?.getClientRects().length&&!freeCompanionPlacement
+      ? document.querySelector('#learn-view .player-top .workspace-header-controls')?.getBoundingClientRect() : null;
+    const besideTabs=tabs?.width>0&&tabs.top>=0&&tabs.bottom<=innerHeight&&tabs.left-activity.getBoundingClientRect().left>420;
+    floatingCompanion.classList.toggle('is-beside-return',Boolean(besideReturn||besideTabs));
     const limits=floatingCompanionLimits();
     floatingCompanion.classList.toggle('is-viewport-constrained',!limits.fits);
     if(!limits.fits)return;
     const dock=freeCompanionPlacement?.dock;
-    const left=dock==='right'?limits.viewportRight-limits.buttonWidth
+    const left=besideTabs?tabs.left-limits.buttonWidth-12:dock==='right'?limits.viewportRight-limits.buttonWidth
       :Math.round(limits.left+(freeCompanionPlacement?.x??1)*(limits.right-limits.left));
-    const top=limits.top+(freeCompanionPlacement?.y??1)*(limits.bottom-limits.top);
+    const anchor=besideTabs?tabs:besideReturn?bar:null;
+    const top=anchor ? anchor.top+(anchor.height-limits.buttonHeight)/2
+      : limits.top+(freeCompanionPlacement?.y??1)*(limits.bottom-limits.top);
     if(dock)floatingCompanion.dataset.dockedEdge=dock;
     else delete floatingCompanion.dataset.dockedEdge;
     floatingCompanion.style.right='auto';
@@ -1418,6 +1429,19 @@ const proactiveJustificationDrafts = new Map();
     return !(meta.lecturePage && meta.chapterId === 'V14-C1' && offer?.sceneType === 'slide');
   }
 
+  function quizDiscussionStarted(meta, offer) {
+    if (!meta.isQuiz || !meta.quizSubmitted || offer?.followupConfirmationRequired
+      || !['formative_outcome','quiz_review'].includes(offer?.kind)) return false;
+    const policy = proactiveScopeState(meta);
+    if (policy?.checkContext?.unitId === meta.unitId &&
+      ['accepted_pending_response','awaiting_independent_attempt'].includes(policy.lifecycle?.phase)) return true;
+    if (preparingTaskQuestion?.unitId === meta.unitId) return true;
+    const submittedAt = Date.parse(state.quizAttempts?.[meta.unitId]?.submittedAt || '');
+    return messages.some(message => message.role === 'user' && !message.error
+      && message.contextRef?.unitId === meta.unitId
+      && (isAsking || !Number.isFinite(submittedAt) || Date.parse(message.createdAt) >= submittedAt));
+  }
+
   function applyProactiveStudy(data = {}, meta = courseMeta()) {
     const {directOffers,...studyState}=data;
     // A slow status refresh must not roll back a newer check or acceptance.
@@ -1468,7 +1492,8 @@ const proactiveJustificationDrafts = new Map();
     if(Array.isArray(directOffers)&&!data.agentAssistanceBlocked&&!quizAssistantLocked(meta,false)){
       const active=proactiveScopeState(meta)?.lifecycle;
       const recovered=directOffers.find(offer=>offer.unitId===meta.unitId&&offerMatchesLecturePage(offer,meta)
-        &&offer.serverIssued&&offer.decisionId&&offer.decisionId!==active?.activeDecisionId);
+        &&offer.serverIssued&&offer.decisionId&&offer.decisionId!==active?.activeDecisionId
+        &&!quizDiscussionStarted(meta,offer));
       const cycle=(proactiveStudy.supportCycles||[]).find(c=>c.scope===proactiveScopeKey(meta));
       if(recovered&&!global.SupportCycleUI?.active(cycle)){
         if(!proactiveDecision?.serverIssued||proactiveDecision.unitId!==meta.unitId){
@@ -2367,7 +2392,7 @@ const proactiveJustificationDrafts = new Map();
   }
 
   function proactiveOutcomeFigureNode(figure) {
-    if(/^assets\/assessment\/functions-limits-r(?:11|13|34|37)\//.test(figure?.src||'') && typeof renderAssessmentFigure==='function'){
+    if((figure?.practice||/^assets\/assessment\/functions-limits-r(?:11|13|34|37)\//.test(figure?.src||'')) && typeof renderAssessmentFigure==='function'){
       const host=document.createElement('div');host.innerHTML=renderAssessmentFigure(figure);return host.firstElementChild;
     }
     if (!figure || !/^resources\/assessment\/v14-c3-r3\/[^/\\]+-r3\.svg$/u.test(figure.src || "")) {
@@ -4004,6 +4029,10 @@ const proactiveJustificationDrafts = new Map();
     }
     if (proactiveCandidateId === candidate.id && (proactiveDecision || proactiveDecisionRequest)) return true;
     if (proactiveDecision?.serverIssued && proactiveDecision.unitId===meta.unitId) return true;
+    if (quizDiscussionStarted(meta,candidate)) {
+      proactiveCoach.resolve('not-shown',Date.now());
+      return false;
+    }
     if(proactiveDecisionRequest?.dispatched){
       // The server may already have issued an offer for the preceding submission.
       // Let its receipt arrive before evaluating the next signal from the same scene.
@@ -4110,6 +4139,12 @@ const proactiveJustificationDrafts = new Map();
       }
       if (!proactiveCandidateStillCurrent(candidate, meta, options)) return false;
       const decision = payload.decision || {};
+      // A manual question may have been sent while the initial invitation was in flight.
+      if (decision.intervene && !decision.followupConfirmationRequired && quizDiscussionStarted(meta,candidate)) {
+        proactiveCoach.resolve('not-shown',Date.now());
+        proactiveCandidateId = '';
+        return false;
+      }
       if (!decision.intervene || decision.action === "stay_silent") {
         // Another submission can reach the server while the first offer is in flight.
         // Keep its existing receipt and panel when the newer decision is silent.

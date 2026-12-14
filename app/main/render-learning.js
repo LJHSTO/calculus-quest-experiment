@@ -667,16 +667,7 @@ function renderCoach(scene, chapterId, unitId) {
   `;
 }
 
-function classroomTrack(unit,sceneOrder){
-  const point=unit?.scene?.content?.knowledgePoint;
-  const order=Number(sceneOrder||point?.slide?.sceneOrder);
-  const scene=order===Number(point?.slide?.sceneOrder)?'slide':
-    point?.resourceCandidates?.find(item=>Number(item.sceneOrder)===order)?.type;
-  return window.ClassroomNarration?.actions(unit?.id,scene);
-}
-
 function knowledgeAudioRoot(unit,sceneOrder=null) {
-  if(sceneOrder&&classroomTrack(unit,sceneOrder))return window.ClassroomNarration.audioRoot;
   const candidate=sceneOrder&&(unit?.resourceCandidates||unit?.scene?.content?.knowledgePoint?.resourceCandidates||[]).find(r=>Number(r.sceneOrder)===Number(sceneOrder));
   if(candidate?.audioRoot)return candidate.audioRoot;
   const root = unit?.scene?.content?.module?.source?.resourceRoot
@@ -686,27 +677,23 @@ function knowledgeAudioRoot(unit,sceneOrder=null) {
 }
 
 function knowledgeAudioActions(unit, sceneOrder = null) {
-  const track=classroomTrack(unit,sceneOrder);
-  if(track)return track;
   const root = knowledgeAudioRoot(unit);
   const order = Number(sceneOrder || unit?.scene?.content?.knowledgePoint?.slide?.sceneOrder || 0);
-  const resource = (unit?.resourceCandidates || unit?.scene?.content?.knowledgePoint?.resourceCandidates || [])
-    .find(item => Number(item.sceneOrder) === order && Array.isArray(item.teachingActions));
-  // A replacement activity must carry its own instruction track; the imported
-  // audio map still belongs to the original activity at this scene number.
-  if (resource) return resource.teachingActions;
   if (!order) {
     return (unit?.scene?.actions || []).filter((action) => action.audioRef);
   }
+  const resource = (unit?.resourceCandidates || unit?.scene?.content?.knowledgePoint?.resourceCandidates || [])
+    .find(item => Number(item.sceneOrder) === order);
   const cached = root && audioMaps.get(root);
   const scene = cached?.scenes?.find((item) => Number(item.order) === order);
-  return scene?.actions || [];
+  return window.ClassroomNarration.actions(unit.id, resource, scene?.actions);
 }
 
 function loadKnowledgeAudioMap(unit) {
   const root = knowledgeAudioRoot(unit);
   if (!root) return Promise.resolve(null);
-  if (audioMaps.has(root)) return Promise.resolve(audioMaps.get(root));
+  if (audioMaps.has(root) && !audioMaps.get(root).error) return Promise.resolve(audioMaps.get(root));
+  audioMaps.delete(root);
   const cached = audioMapPromises.get(root);
   if (cached) return cached;
   const promise = fetchJson(`/api/course/openmaic-audio-map?root=${root}`, "语音包加载失败")

@@ -4548,6 +4548,10 @@ body > .knowledge-outcomes-layer .knowledge-outcome-active h4 {font-size:17px;li
   transition:transform .2s ease-out,opacity .18s ease;
 }
 
+.zhidi-floating-companion.is-beside-return {
+  --zhidi-pet-height:44px;--zhidi-pet-avatar-width:40px;--zhidi-pet-avatar-height:42px;
+  flex-direction:row;
+}
 .zhidi-floating-companion .zhidi-pet-avatar {width:var(--zhidi-pet-avatar-width);height:var(--zhidi-pet-avatar-height);filter:drop-shadow(0 3px 5px #33285430);}
 .zhidi-floating-companion .zhidi-floating-label {
   white-space:nowrap;pointer-events:none;line-height:14px;padding:0 5px;border-radius:7px;

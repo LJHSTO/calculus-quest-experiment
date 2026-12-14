@@ -4,10 +4,15 @@
   if (root) root.CoreAdvancedChallengeContent = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const version = 'extension-challenges-v2';
+  const version = 'extension-challenges-v3';
   const number = (id, label, min = -100, max = 100) => ({id, label, type:'number', min, max});
   const choice = (id, label, options) => ({id, label, type:'choice', options});
   const condition = (id, label, test, cue) => ({id, label, test, cue});
+  const transformedRules = {
+    b:{label:'y = −2(x + 3) − 1',slope:-2,intercept:-7},
+    c:{label:'y = 2(x − 3) + 1',slope:2,intercept:-5},
+    a:{label:'y = −2(x − 3) − 1',slope:-2,intercept:5}
+  };
   const display = value => String(value).replace('-', '−');
   // Remove the binary subtraction residue from ordinary decimal heights.
   const rise = a => Number((a.y3 - a.y0).toPrecision(15));
@@ -38,9 +43,12 @@
       }
     },
     'GH-01-K02': {
-      title:'追踪变换后的空心点与实心点',
-      prompt:'图像按 y=2x+1 作图，在 x=−2 处挖去原来的点，并规定 f(−2)=2。将整张图沿横轴翻转，再右移 3 格。填出两个标记的新位置，并选择附近的规则。',
-      fields:[number('x','两个标记的新横坐标'),number('hole','新空心圈高度'),number('point','新实心点高度'),choice('rule','附近的新规则',[['b','y=−2(x+3)−1'],['c','y=2(x−3)+1'],['a','y=−2(x−3)−1']])],
+      title:'翻转再平移，空心圈和实心点去了哪里？',
+      prompt:'原图中，直线 y = 2x + 1 在 x = −2 处留空，另设 f(−2) = 2。把整张图先沿横轴翻转，再向右平移 3 个单位。填出两个标记的新位置，并选出变换后的直线规则。',
+      graph:'transform',
+      original:{x:-2,hole:-3,point:2,rule:{label:'y = 2x + 1',slope:2,intercept:1}},
+      rules:transformedRules,
+      fields:[number('x','两个标记的新横坐标'),number('hole','新空心圈的高度'),number('point','新实心点的高度'),choice('rule','变换后的直线规则',Object.entries(transformedRules).map(([id,rule])=>[id,rule.label]))],
       conditions:[
         condition('shift','右移后的横坐标',a=>a.x===1,'从原来的横坐标开始，向右数移动的格数。'),
         condition('hole','翻转后的空心圈高度',a=>a.hole===3,'先用原直线算出挖去的点有多高，再沿横轴翻转。'),
@@ -48,7 +56,7 @@
         condition('rule','变换后的附近规则',a=>a.rule==='a','从新位置向左找原来的输入，再把原来的输出变号。')
       ],
       keyFact:'两个标记都移到 x=1。空心圈在 3，实心点在 −2。',
-      feedback:'翻转使两个高度各自变号，右移使两个横坐标都增加 3。附近的新规则为 −f(x−3)。',
+      feedback:'沿横轴翻转后，两个高度都变号。再右移 3 个单位，空心圈落在 (1, 3)，实心点落在 (1, −2)。除 x = 1 外，新规则是 y = −2(x − 3) − 1。',
       answer:'空心圈 (1,3)，实心点 (1,−2)，附近按 y=−2(x−3)−1。',
       invitation:'如果一张图先翻转、再向右平移，原来的点会到哪里？',
       hints:{L2:'把横坐标和纵坐标的变化分开。', L3:'先追踪翻转怎样改变点的纵坐标，再追踪向右移动怎样改变横坐标。最后用新点核对规则。', L5:'例如，点 (4, 2) 沿横轴翻转后变成 (4, −2)。再向右移动两格时，只有横坐标变化。'}
@@ -71,48 +79,56 @@
       hints:{L2:'先考虑哪些点必须在横轴上方，哪些点必须在下方。', L3:'先选一个负的起点，再根据总高度差定终点，最后补出中间两个点。', L5:'例如，起点高 −2、终点高 4，总高度差是 4 − (−2) = 6。中间怎样走，由各段的条件决定。'}
     },
     'GH-02-K01': {
-      title:'显示器重新校准',
-      keyFact:'附近两侧分别从 8.6 和 9.4 靠近 9，校准后的点值为 −5。',
-      prompt:'原设备在 x=2 附近的输出趋向 5，恰好 x=2 时读数为 −2。新设备将每个输出 y 转换为 2y−1。判断新设备的附近趋势和这一刻的真实读数。',
-      table:[['位置','左侧接近','恰好在点上','右侧接近'],['原读数','4.8','−2','5.2']],
-      fields:[number('limit','附近趋势'),number('point','这一刻的读数')],
+      title:'从两次记录反推校准规则',
+      keyFact:'标定得到 m = 2、b = −1。附近趋向 9，点值为 −5。',
+      prompt:'新设备按 z = m × y + b 把原读数 y 换成新读数 z。根据表中两次标定求 m 和 b。原设备在 x 接近 2 时读数趋近 5，恰好 x = 2 时读数为 −2。分别求新设备的趋势和点值。',
+      table:[['标定','原读数 y','新读数 z'],['第一次','1','1'],['第二次','3','5']],
+      fields:[number('scale','倍数 m'),number('offset','偏移量 b'),number('limit','校准后的附近趋势'),number('point','校准后的点值')],
       conditions:[
-        condition('trend','校准后的附近趋势',a=>a.limit===9,'把附近读数所趋近的数代入校准公式。'),
-        condition('point','校准后的实际读数',a=>a.point===-5,'单独取 x = 2 时仪器的读数，乘 2 后再减 1。')
+        condition('scale','两次标定的变化量相符',a=>a.scale===2,'分别算出新、旧读数的差，再比较两个差的倍数。'),
+        condition('offset','代回第一次标定能得到原结果',a=>a.scale+a.offset===1,'把第一行的 y 和 z 代回你填的式子。'),
+        condition('trend','校准后的附近趋势',a=>a.limit===9,'用两行记录核对校准公式，再代入附近读数所趋近的数。'),
+        condition('point','校准后的点值',a=>a.point===-5,'用校准公式单独换算恰好 x = 2 时的读数，注意负号。')
       ],
-      feedback:'附近的输出分别转换为 8.6 和 9.4，继续靠近 9。点上的 −2 单独转换为 −5。',
-      answer:'趋向 9，点值为 −5。',
-      invitation:'换个显示器校准规则，附近的趋势和这一刻的读数会怎么变？',
-      hints:{L2:'把目标点上的值与附近的趋势分开处理。', L3:'先把校准规则用在附近输出所靠近的数上，再用它计算目标点本身的读数。', L5:'例如，校准规则是 3y + 2，原读数趋向 4 时，新读数就会趋向 14。目标点的读数可以另外代入。'}
+      feedback:'原读数增加 2，新读数增加 4，所以 m = 2。代入第一行得到 b = −1。用 z = 2y − 1 分别换算，附近趋近 9，点值为 −5。',
+      answer:'m = 2，b = −1，附近趋近 9，点值为 −5。',
+      invitation:'只知道两次标定的记录，你能还原设备规则，再判断它在目标位置和附近的读数吗？',
+      hints:{L2:'比较两行记录中两列读数各变化了多少。',L3:'先用变化量求倍数，再代回任一行求偏移量。最后区分附近趋势和目标点的读数。',L5:'例如，原读数从 2 变成 3，新读数从 8 变成 11，倍数是 (11 − 8) ÷ (3 − 2)。再用第一组数找偏移量。'}
     },
     'GH-02-K02': {
-      title:'两侧读数的平均会怎样',
-      keyFact:'对称取样的平均趋向 3，原信号的左、右极限分别是 2 和 4。',
-      prompt:'原信号在同一个目标位置的左侧趋向 2、右侧趋向 4。新设备每次在左右对称位置各取一个读数，再求平均。距离不断缩小时，平均读数趋向多少？这能说明原信号的双侧极限存在吗？',
-      fields:[number('mean','平均读数的趋势'),choice('exists','原信号的双侧极限',[['yes','存在，两次读数的平均有固定趋势'],['no','不存在，两侧原读数趋向不同的数']])],
+      title:'相同的平均读数，能推出相同的极限吗？',
+      graph:'sides',figure:{practice:'sides',left:2,right:4},
+      keyFact:'平均趋向 3，只有乙的左右极限相等。',
+      prompt:'甲、乙两台设备都在目标位置左右两侧等距取样，再算两个读数的平均值。图中是甲的读数变化。乙的左侧读数趋近 3，右侧读数趋近某个有限数。取样位置越来越靠近目标时，两台设备的平均读数趋近同一个数。反推乙的右侧趋势，再判断两个原信号的双侧极限。',
+      fields:[number('mean','两台设备的平均读数都趋近多少'),number('right','乙的右侧趋近多少'),
+        choice('exists','哪个原信号有双侧有限极限？',[['a','只有甲'],['b','只有乙'],['both','甲和乙都有'],['neither','甲和乙都没有']]),
+        choice('basis','判断所用的依据',[['mean','比较甲、乙平均值的趋势'],['pair','分别比较每个信号自身的左右趋势'],['left','比较两个信号的左侧趋势'],['point','核对目标位置的实际取值']])],
       conditions:[
-        condition('mean','平均读数的趋势',a=>a.mean===3,'把左右读数分别趋近的两个数相加，再除以 2。'),
-        condition('exists','原信号的双侧极限判断',a=>a.exists==='no','回到取平均之前，比较原信号从两侧各自趋近的数。')
+        condition('mean','从甲求平均读数的趋势',a=>a.mean===3,'先把图中的两个趋近值作为一对读数求平均。'),
+        condition('right','乙的两侧读数符合平均条件',a=>a.right===3,'用两倍的共同平均值减去乙已知的一侧。'),
+        condition('exists','两个原信号的双侧极限判断',a=>a.exists==='b','分别写下甲、乙各自的两个单侧极限。'),
+        condition('basis','判断依据与双侧极限的定义相符',a=>a.basis==='pair','想一想一个信号有双侧有限极限需要满足什么条件。')
       ],
-      feedback:'新设备平均的是两个不同位置的值，平均值趋向 3。原信号自身的左右极限仍分别为 2 和 4。',
-      answer:'平均趋向 3；原信号双侧极限不存在。',
-      invitation:'如果把左右两个读数取平均，能据此判断原信号的双侧极限吗？',
-      hints:{L2:'分清平均后的信号和原来的信号。', L3:'先求左右两侧趋向值的平均，再回到原信号，检查它的两侧是否趋向同一个数。', L5:'例如，两个读数分别趋向 6 和 10。平均读数趋向 8，但原来的两侧读数仍趋向不同的数。'}
+      feedback:'甲的平均趋近 (2 + 4) ÷ 2 = 3，但两侧不同。乙右侧趋近 2 × 3 − 3 = 3，与左侧一致。只有乙的双侧极限存在。',
+      answer:'平均趋近 3，乙右侧趋近 3。逐个比较左右趋势，只有乙存在双侧有限极限。',
+      invitation:'两台设备给出相同的平均趋势，你能还原缺失的读数并判断各自的极限吗？',
+      hints:{L2:'先从信息完整的设备入手。',L3:'先求甲的平均趋势，再把乙缺少的一侧设为未知数。最后分别核对两个原信号。',L5:'例如，两个读数的平均趋近 8，已知一侧趋近 6，可以用 2 × 8 − 6 求另一侧。'}
     },
     'GH-02-K03': {
-      title:'从单点修复到规则修复',
-      keyFact:'调整后左侧、右侧与点值都需要等于 3。',
-      prompt:'一个信号左侧趋向 3、右侧趋向 5，目标点实测值为 1。现在你可以给右侧所有读数统一加一个数，也可以替换目标点的值。怎样让三项一致？',
-      fields:[number('offset','右侧统一加上的数',-8,8),number('point','替换后的目标点值',-8,8)],
-      graph:'repair', initial:{offset:'0',point:'1'},
+      title:'用一个旋钮同时修复两侧',
+      keyFact:'t = 2 时两侧都趋近 3，输入 p = 5 后显示值与两侧一致。',
+      prompt:'原信号左侧趋近 1，右侧趋近 7。旋钮调到 t 后，左侧所有读数加 t，右侧所有读数减去 2t。目标点单独输入 p，仪器实际显示 p − t。怎样设置才能让信号连续？请同时写出接合后的高度。',
+      fields:[number('offset','旋钮 t（−3 到 3）',-3,3),number('point','目标点输入 p（−5 到 8）',-5,8),number('height','接合后的高度',-8,14)],
+      graph:'repair',initial:{offset:'0',point:'1'},
       conditions:[
-        condition('offset','调整后两侧趋近同一高度',a=>a.offset===-2,'把所填的调整量加到右侧原来的趋势上，和固定的左侧比较。'),
-        condition('point','目标点与左侧高度一致',a=>a.point===3,'目标点填的是调整后的实际高度。对照左侧固定的高度。')
+        condition('offset','两侧调整后趋近相同高度',a=>a.offset===2,'用同一个 t 分别写出左、右两侧调整后的趋近值，再令它们相等。'),
+        condition('point','目标点显示值与接合高度一致',a=>a.point-a.offset===a.height,'区分输入的 p 和实际显示的数，再核对接合高度。'),
+        condition('height','接合高度与两侧趋势一致',a=>a.height===3,'把旋钮值代回两侧的规则，核对你填写的接合高度。')
       ],
-      feedback:'左侧保持 3。让右侧的 5 加上 −2 后也趋向 3，再让目标点取值 3，三项就一致了。',
-      answer:'右侧加 −2，点值改为 3。',
-      invitation:'如果连一侧的规则也能改，你能补上原来只改点值补不上的断口吗？',
-      hints:{L2:'把左侧的趋势当成固定的参照。', L3:'先找一个数，让右侧趋向值加上它后与左侧一致，再决定目标点应该取什么值。', L5:'例如，要让原本趋向 7 的读数改为趋向 6，可以把这一侧每个读数都减 1。'}
+      feedback:'令 1 + t = 7 − 2t，得到 t = 2，两侧都趋近 3。要让 p − 2 = 3，应输入 p = 5。',
+      answer:'旋钮 t = 2，输入 p = 5，接合高度为 3。',
+      invitation:'一个旋钮同时改变两段曲线和点值，你能把三处调到同一高度吗？',
+      hints:{L2:'先找出哪些量由同一个旋钮控制。',L3:'先列出左右趋近值相等的条件，求出旋钮值。再用实际显示规则反推目标点的输入。',L5:'例如，某设备实际显示 p − 1，要显示 6，输入就要比 6 多 1。把输入和显示分开看。'}
     }
   };
   for (const task of Object.values(tasks)) {
@@ -133,9 +149,16 @@
     if (!Number.isFinite(numeric) || numeric < field.min || numeric > field.max) return null;
     return numeric;
   }
-  function grade(point, raw) {
-    const task=tasks[point];
+  // Preserve the original scoring keys for exported v2 attempts.
+  const previousTasks={
+    'GH-02-K01':{fields:[number('limit'),number('point')],correct:a=>a.limit===9&&a.point===-5},
+    'GH-02-K02':{fields:[number('mean'),choice('exists','',[['yes'],['no']])],correct:a=>a.mean===3&&a.exists==='no'},
+    'GH-02-K03':{fields:[number('offset','',-8,8),number('point','',-8,8)],correct:a=>a.offset===-2&&a.point===3}
+  };
+  function grade(point, raw, edition=version) {
     if(!Object.hasOwn(tasks,point)||!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+    if(edition!==version&&edition!=='extension-challenges-v2')return null;
+    const task=edition===version?tasks[point]:previousTasks[point]||tasks[point];
     const answer={};
     for(const field of task.fields){
       const value=raw[field.id];

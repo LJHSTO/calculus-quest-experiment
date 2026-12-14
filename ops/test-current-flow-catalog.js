@@ -39,7 +39,7 @@ for(const id of ['baseline-survey','final-survey','followup-survey','midpoint-su
 }
 assert(section('final-survey').filter(q=>/^agent_fit_/.test(q.id)).every(q=>q.allowNotApplicable&&q.reviewGroup==='A B C'));
 assert.equal(catalog.timeline[0].id,'prepare');assert.match(catalog.timeline[0].when,/注册\/登录/);
-assert.match(catalog.timeline.find(s=>s.id==='midpoint').procedures.join(' '),/A、C组分别查看小测记录、帮助使用次数和当前六项设置/);
+assert.match(catalog.timeline.find(s=>s.id==='midpoint').procedures.join(' '),/A、C 组分别查看小测记录、帮助使用次数和设置。B、C 组均可对照第 1 课前后/);
 const html=fs.readFileSync(path.join(root,'flow-test.html'),'utf8');
 for(const id of ['review-access','review-nav','content','sign-form','sign-status','review-history','refresh-history','signature-list'])assert(html.includes(`id="${id}"`),id);
 for(const p of catalog.courseware)for(const c of p.resources)assert(fs.existsSync(path.join(root,'resources',c.root,c.file)),c.file);

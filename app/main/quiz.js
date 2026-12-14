@@ -3,6 +3,10 @@ function assessmentFigureUrl(figure) {
   return /^[a-f0-9]{64}$/.test(figure.sha256 || '') ? figure.src + '?v=' + figure.sha256 : figure.src;
 }
 function renderAssessmentFigure(figure = {}) {
+  if (figure?.practice) {
+    const chart=window.PracticeGraphs.practice(figure);
+    return chart ? `<figure class="assessment-figure practice-chart">${chart.outerHTML}</figure>` : '';
+  }
   if (!figure || !/^assets\/assessment\/functions-limits-(?:r(?:11|13)\/[a-z0-9-]+\.svg|r(?:34|37)\/[a-z0-9-]+\.(?:png|svg))$/.test(String(figure.src || ''))) return '';
   const width = Math.max(100, Math.min(1600, Number(figure.width) || 640));
   const height = Math.max(80, Math.min(1200, Number(figure.height) || 360));
