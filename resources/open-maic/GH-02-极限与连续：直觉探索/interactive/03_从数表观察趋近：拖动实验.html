@@ -1881,6 +1881,9 @@ function rememberInitialPrediction() {
   state.initialPrediction=value;
   emitPrediction('prediction_made',{stage:'before_table_observations',initial_estimate:value,observation_count:0});
 }
+document.getElementById('prediction-input').addEventListener('input',()=>{
+  if(!trendSubmitted&&!state.predictionChecked&&!window.__cqRestoringProgress)showPrediction(false);
+});
 function showPrediction(checked, feedback='') {
   document.getElementById('prediction-input').disabled=checked;
   document.querySelector('#prediction-panel button[type="submit"]').disabled=checked;

@@ -135,6 +135,27 @@ function nativeEvents() {
   assert.equal(graph([failedLine,below,above,justify]).completed,true);
   const exampleAnswers=[{r:-2,s:3,k:'1',value:'-5'},{x:1,hole:3,point:-2,rule:'a'},{y0:-3,y1:-1,y2:2,y3:2},{limit:9,point:-5},{mean:3,exists:'no'},{offset:-2,point:3}];
   stages.order.forEach((id,i)=>assert.equal(challenge.grade(id,exampleAnswers[i]).correct,true,id));
+  const checkRoute=(y0,y1,y2,y3)=>challenge.grade('GH-01-K03',{y0,y1,y2,y3});
+  let solutions=0;
+  for(let y0=-8;y0<=8;y0++)for(let y1=-8;y1<=8;y1++){
+    for(let y2=-8;y2<=8;y2++)for(let y3=-8;y3<=8;y3++){
+      const expected=y0<y1&&y1<0&&y2>0&&y2===y3&&Math.abs(y0)+y3===5;
+      assert.equal(checkRoute(y0,y1,y2,y3).correct,expected);
+      if(expected)solutions++;
+    }
+  }
+  assert.equal(solutions,6);
+  assert.equal(checkRoute('−4.2',-3,'.8','0.80').correct,true);
+  assert.equal(checkRoute(-4.2,-3,.8,.80001).correct,false);
+  assert.equal(checkRoute(-4.2,-3,.80001,.80001).correct,false);
+  for(const invalid of [null,false,'',[],['-4'],'0x4',NaN,Infinity,9])assert.equal(checkRoute(invalid,-3,1,1),null);
+  for(const k of [-3,-2,-1,0,1,2,3]){
+    for(const [r,s] of [[-2,3],[3,-2]]){
+      const value=1+k*(-r)*(-s);
+      assert.equal(challenge.grade('GH-01-K01',{r,s,k,value}).correct,k!==0);
+      assert.equal(challenge.grade('GH-01-K01',{r,s,k,value:value+1}).correct,false);
+    }
+  }
 }
 
 async function formativeNavigation() {

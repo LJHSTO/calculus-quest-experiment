@@ -773,6 +773,20 @@
       return false;
     }
     const workspace=global.LearningWorkspace;
+    if(current.stageId==='extension'&&current.unitType==='knowledge'&&!target&&(!stageId||stageId==='extension')){
+      const challenge=document.querySelector(`[data-core-advanced-challenge="${CSS.escape(current.unitId)}"]`);
+      if(challenge){
+        foldPanel(current);
+        workspace?.showTask?.({hideAssistant:true});
+        requestAnimationFrame(()=>{
+          if(!challenge.isConnected)return;
+          const field=challenge.querySelector('input:enabled,select:enabled')||challenge;
+          field.scrollIntoView({block:'center',behavior:'instant'});
+          field.focus({preventScroll:true});
+        });
+        return true;
+      }
+    }
     // A review action from a submitted quiz means "return to the lesson
     // behind this question", not "scroll to the same quiz card". Reuse the
     // persisted quiz-resource target so the student's answer remains intact.

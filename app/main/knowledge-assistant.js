@@ -2842,7 +2842,7 @@ const proactiveJustificationDrafts = new Map();
       // succeed on the server but leave the learner looking at the old actions.
       pending.refreshPromise ||= pending.promise.then(()=>{
         if(token!==state.authToken||generation!==exposureGeneration)return proactiveStudy;
-        return loadProactiveStudy(meta,{...options,force:true});
+        return loadProactiveStudy(courseMeta(),{...options,force:true});
       });
       return pending.refreshPromise;
     }
@@ -2852,10 +2852,11 @@ const proactiveJustificationDrafts = new Map();
 
     const requestId = ++proactiveStudyRequestId;
     const reviewRevision = deferredReviewRevision;
-    const quizContext = meta.quizSubmitted ? `&unitId=${encodeURIComponent(meta.unitId)}` : '';
+    const unitContext = meta.unitId && (meta.quizSubmitted || meta.unitType === 'knowledge')
+      ? `&unitId=${encodeURIComponent(meta.unitId)}` : '';
     try {
       const response = await fetch(
-        `api/learning/proactive/state?chapterId=${encodeURIComponent(meta.chapterId)}${quizContext}`,
+        `api/learning/proactive/state?chapterId=${encodeURIComponent(meta.chapterId)}${unitContext}`,
         {
           headers: { Authorization: `Bearer ${state.authToken}` }
         }
@@ -5149,6 +5150,7 @@ const proactiveJustificationDrafts = new Map();
     const body = document.createElement("p");
     setQuestionMathContent(body, feedback.text||'');
     article.append(heading, body);
+    if(feedback.scoringCorrection)article.append(document.createTextNode('已按图中 P、Q 的坐标重新核对这次作答。'));
     article.setAttribute('role','status');
     const details=document.createElement('dl');details.className='support-check-details';
     for(const [label,value] of [['题目',feedback.prompt],['你的选择',feedback.responseLabel],['正确答案',feedback.correctLabel],['理由',feedback.explanation]]) {
@@ -7191,6 +7193,13 @@ const proactiveJustificationDrafts = new Map();
     };
 
     try {
+      if (meta.stageId === 'extension') {
+        // The server derives the open challenge from the snapshot and grades
+        // the latest submitted values from the event stream.
+        const [recorded, synced] = await Promise.all([analyticsFlushUntilSettled(6000), syncLearningSnapshot('extension_question')]);
+        if (!requestIsCurrent()) return;
+        if (!recorded || synced === false) throw new Error('挑战记录还在同步，请稍后重新发送问题。');
+      }
       const response = await fetch("api/learning/assistant/ask", {
         method: "POST",
         headers: {
@@ -7333,7 +7342,8 @@ const proactiveJustificationDrafts = new Map();
     loadProactiveStudy(meta, {
       force: participantChanged
         || quizStateChanged
-        || (unitChanged && (!proactiveStudy.assignment || meta.quizSubmitted))
+        || (unitChanged && (!proactiveStudy.assignment || meta.quizSubmitted || meta.unitType==='knowledge'))
+        || (sceneChanged && meta.learningSurface==='interactive' && meta.taskReady)
         || proactiveStudyKey !== `${nextParticipantId}|${meta.chapterId}`
     }).catch(() => {});
     syncProactiveUnit(meta, { force: unitChanged || participantChanged || supportChanged });

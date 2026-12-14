@@ -154,7 +154,7 @@ function renderBottomNextButton() {
   if(originalCore&&originalScene&&knowledgeAction&&!['independent_check','lecture_next','enter_interaction','loading','review_formative'].includes(knowledgeAction.kind)){
     const status=document.createElement('span');status.className='original-core-status';status.dataset.originalCoreStatus='';status.dataset.originalCoreUnit=unit.id;status.setAttribute('role','status');status.textContent=originalScene.completion;
     wrapper.append(status);
-    if(knowledgeAction.kind==='complete'&&!knowledgeAction.offerId&&window.CoreLearningActivity?.result(unit)?.correct
+    if(knowledgeAction.kind==='complete'&&!knowledgeAction.offerId&&!originalCore.querySelector('[data-core-advanced-challenge]')&&window.CoreLearningActivity?.result(unit)?.correct
       &&window.CoreAdvancedChallengeContent?.tasks[unit.id]){
       const extension=document.createElement('button');
       extension.type='button';extension.className='button soft bottom-nav-btn';extension.textContent='选做延伸挑战';

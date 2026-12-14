@@ -99,6 +99,17 @@ async function main(){
  assert.deepEqual(packet.courseEvidence.lessons,{'GH-01-K01':one.visibility});
  assert.equal(packet.courseEvidence.generation,1);
  assert.equal(packet.tables.learner_support_cycles.length,7);
+ const checkReceipt={checkId:'GH-01-K02-probe-r13-v1-support-r37-r52',response:'0',isCorrect:false,
+   instrumentVersion:'functions-limits-checks-r52-20261208',itemSnapshot:{options:[{value:'0',label:'只有 P 在图上'}]}};
+ const addReceipt=(eventType,data)=>put('events','used',1,JSON.stringify({eventType,unitId:'GH-01-K02',data}));
+ addReceipt('proactive_verification_submitted',checkReceipt);
+ const cycleCheck={...checkReceipt,checkId:'GH-01-K02-probe-r13-v2-support-r37-r52',correct:false,status:'incorrect'};
+ put('learner_support_cycles','used','cycle-check',1,'GH-01-K02',JSON.stringify({checkResult:cycleCheck}));
+ addReceipt('support_cycle_check_result',{cycleId:'cycle-check',result:cycleCheck});
+ const reviewed=query('formal','used').dashboard.followups.checks;
+ assert.deepEqual(reviewed,{total:2,submitted:2,correct:2,incorrect:0,skipped:0,corrected:2});
+ const stored=db.prepare("SELECT payload FROM events WHERE user_id='used' AND json_extract(payload,'$.data.checkId')=?").get(checkReceipt.checkId);
+ assert.deepEqual(JSON.parse(stored.payload).data,checkReceipt);
  // Real provider identity, local guards, mock, fallback, cancellation and
  // unknown historical data are separate outcome categories. Duplicate and
  // previous-generation receipts must not increase the current count.

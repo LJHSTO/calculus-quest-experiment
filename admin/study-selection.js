@@ -305,6 +305,7 @@
       fChecks.append(element('h5','帮助后独立检查（独立事件分支）'));
       bar(fChecks,'提交检查',chk.submitted,maxF,`${chk.submitted} 次（答对 ${chk.correct} / 答错 ${chk.incorrect}）`);
       fChecks.append(element('p',`明确暂不检查 ${chk.skipped} 次 · 总记录 ${chk.total} 次`,'study-stat-note'));
+      if(chk.corrected)fChecks.append(element('p',`其中 ${chk.corrected} 次读图题已按 P、Q 的坐标更正判分。`,'study-stat-note'));
       const fChallenges=element('div',undefined,'study-branch-block');
       fChallenges.append(element('h5','延伸挑战（自主拓展分支，非连续漏斗）'));
       bar(fChallenges,'打开 / 提交挑战',chg.submitted,maxF,`打开 ${chg.opened} · 提交 ${chg.submitted} · 正确 ${chg.correct}`,true);

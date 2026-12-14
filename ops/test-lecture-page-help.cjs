@@ -65,7 +65,7 @@ async function visit(page,base,api,authority) {
   const answers = Object.fromEntries(Object.entries(preferences.defaults()).map(([key,value]) => [
     key,{ ...value,reason:'try',value:key==='D5'?authority:key==='D4'?'sidebar':value.value }
   ]));
-  await api('learning/learner-preferences',{...session,body:{answers,expectedRevision:prior.record.revision}});
+  await api('learning/learner-preferences',{...session,body:{answers,priorities:['independent_space'],expectedRevision:prior.record.revision}});
   await page.evaluate(()=>KnowledgeAssistant.reloadLearnerPolicy());
   await page.evaluate(()=>analyticsFlushUntilSettled());
   return session;

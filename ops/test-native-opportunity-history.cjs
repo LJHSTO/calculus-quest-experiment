@@ -150,7 +150,10 @@ function decide(kind, opp, p = profile(), extra = {}, policyState = {}, scope = 
     assert.equal(decide('mastery_enrichment',completed,profile({cautious:true}),{}, {},scope).displayAllowed,true,scope);
   }
   assert.equal(actual['GH-01-K02'].completed,true);
-  assert.match(actual['GH-01-K03'].observed.studentReason,/负输出只说明折线在横轴下方/);
+  assert.equal(actual['GH-01-K03'].observed.studentReason,'比较两端的纵坐标，右端更高就是上升，右端更低就是下降');
+  const reason=classroom.observedOriginal('GH-01-K01',{task:'reason',round:0,values:['more_samples']},core.originalVersion);
+  assert.equal(reason.studentReason,'新输入的输出不同，说明其中一条规则算错了。');
+  assert.equal(reason.misconception,'different_rules_as_error');
   assert.deepEqual(actual['GH-02-K01'].observed.rightNear,samples[3]);
   assert.equal(actual['GH-02-K01'].observed.studentPointChangeJudgment,'趋近值保持不变');
   assert.equal(actual['GH-02-K02'].observed.comparisons.length,6);

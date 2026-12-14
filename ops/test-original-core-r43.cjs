@@ -319,7 +319,12 @@ const extensionAnswers={
         await fill('#height-answer',1);await click('#height-task button[type=submit]');
         await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.correct===true);
       }else if(point==='GH-01-K03'){
+        await frame.locator('#input-controls input').first().fill('');
+        await click('button[onclick="checkConstruction()"]');
+        assert.match(await frame.locator('#feedback').innerText(),/−9 到 9/);
+        assert.equal(await page.evaluate(()=>CoreLearningActivity.originalResult(getUnit())?.records.length||0),0);
         for(let i=0;i<3;i++)await frame.locator('#input-controls input').nth(i).fill(String([-8,-9,-1][i]));
+        assert.equal(await frame.locator('#feedback').isVisible(),false);
         await page.screenshot({path:path.join(output,'K03-high-values.png')});
         await click('button[onclick="checkConstruction()"]');
         try{await page.waitForFunction(()=>CoreLearningActivity.originalResult(getUnit())?.records.length===1);}
@@ -424,14 +429,24 @@ const extensionAnswers={
       if(process.env.CORE_TEST_EXTENSIONS==='true'){
         assert(await page.evaluate(()=>CoreAdvancedChallenge.open(getUnit(),{source:'synthetic_audit'})));
         const extension=page.locator('[data-core-advanced-challenge]');
-        for(const [field,value] of Object.entries(extensionAnswers[point])){
-          const input=extension.locator(`[name="${field}"]`);
-          if(await input.evaluate(node=>node.tagName)==='SELECT')await input.selectOption(String(value));
-          else await input.fill(String(value));
+        assert.equal(await page.locator('#learning-action-dock').getByText('选做延伸挑战',{exact:true}).count(),0);
+        const fillChallenge=async answer=>{
+          for(const [field,value] of Object.entries(answer)){
+            const input=extension.locator(`[name="${field}"]`);
+            if(await input.evaluate(node=>node.tagName)==='SELECT')await input.selectOption(String(value));
+            else await input.fill(String(value));
+          }
+        };
+        const correct=extensionAnswers[point];
+        const [firstField,firstValue]=Object.entries(correct)[0];
+        const route=point==='GH-01-K03';
+        const wrong=route?{y0:-6,y1:-3,y2:3,y3:3}:{...correct,[firstField]:firstValue+1};
+        await fillChallenge(wrong);
+        if(route){
+          await extension.locator('[name=y0]').fill('');
+          assert.equal(await extension.locator('svg circle').count(),3);
+          await extension.locator('[name=y0]').fill('-6.0');
         }
-        const [firstField,firstValue]=Object.entries(extensionAnswers[point])[0];
-        const firstInput=extension.locator(`[name="${firstField}"]`);
-        await firstInput.fill(String(Number(firstValue)+1));
         const submit=extension.getByRole('button',{name:'核验我的挑战',exact:true});
         await submit.click();
         const feedback=extension.getByRole('status');
@@ -439,7 +454,19 @@ const extensionAnswers={
         assert.match(await feedback.innerText(),/修改后/);
         const solution=require('../app/shared/core-advanced-challenge').tasks[point].answer;
         assert(!(await feedback.innerText()).includes(solution));
-        await firstInput.fill(String(firstValue));await submit.click();
+        if(route){
+          assert.match(await feedback.innerText(),/3 − \(−6\) = 9/);
+          assert.equal(await extension.locator('[data-passed=true]').count(),3);
+          assert.equal(await extension.locator('[data-passed=false]').getAttribute('data-condition'),'total_rise');
+          await page.screenshot({path:path.join(output,'route-diagnosis.png')});
+          await extension.locator('.core-advanced-close').click();
+          assert(await page.evaluate(()=>CoreLearningActivity.openExtension(getUnit())));
+          assert.match(await feedback.innerText(),/3 − \(−6\) = 9/);
+          await submit.click();
+        }
+        await fillChallenge(correct);
+        assert.equal(await feedback.isVisible(),false);
+        await submit.click();
         assert.equal(await feedback.getAttribute('data-correct'),'true');
         await extension.getByRole('button',{name:'查看核心互动',exact:true}).click();
         await extension.getByRole('button',{name:'收起挑战',exact:true}).click();
@@ -456,12 +483,22 @@ const extensionAnswers={
         const checked=pointEvents.filter(event=>event.eventType==='core_extension_submitted');
         assert.deepEqual(checked.map(event=>event.data.is_correct).sort(),[false,true]);
         assert(checked.every(event=>event.data.measured_outcome===false&&event.data.attempt_id&&event.generation>0));
+        for(const event of checked){
+          assert.equal(Object.values(event.data.conditions).every(Boolean),event.data.is_correct);
+          assert.deepEqual(event.data.response,event.data.is_correct?correct:wrong);
+        }
+        if(route){
+          const retry=pointEvents.find(event=>event.eventType==='core_extension_rechecked');
+          assert.equal(retry.data.attempt_id,checked.find(event=>!event.data.is_correct).data.attempt_id);
+        }
         for(const type of ['opened','core_reference_changed','closed']){
           assert(pointEvents.some(event=>event.eventType==='core_extension_'+type),type);
         }
         for(const record of summary.records){
           const row=pointEvents.find(event=>event.eventId===record.entry.eventId);
           assert(row?.id&&row.generation>0&&row.sceneType===scene.sceneType&&row.data.resource_id,point+' verified core receipt');
+          if(row.data.parameters.task==='construction')assert.equal(row.data.parameters.values.length,3);
+          if(scene.sceneType==='game')assert.equal(require('../lib/assisted-game-evidence').grade(row.data,point),record.value.correct);
         }
         if(point==='GH-01-K03'){
           const decisions=tables.proactive_decisions.filter(row=>row.unit_id===point&&row.candidate_kind==='task_difficulty');

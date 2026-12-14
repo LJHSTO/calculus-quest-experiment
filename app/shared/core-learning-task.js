@@ -256,7 +256,9 @@
       if(v2&&p.task==='reason'&&p.round===2&&p.values?.length===1&&['A','B','C'].includes(p.values[0])){
         value.correct=p.values[0]==='B';value.completionStage='reason:2';return value;
       }
-      if(p.task!=='construction'||!numbers(p.values,4)||![0,1,3].includes(p.round)||p.values.some(x=>Math.abs(x)>9))return null;
+      // Older three-point submissions had a fourth, unused canvas slot.
+      const validHeights=numbers(p.values,4)||v2&&p.round<2&&numbers(p.values,3);
+      if(p.task!=='construction'||!validHeights||![0,1,3].includes(p.round)||p.values.some(x=>Math.abs(x)>9))return null;
       const v=p.values;
       value.correct=p.round===0?v.slice(0,3).every(x=>x<0)&&v[1]>v[0]:
         p.round===1?v.slice(0,3).every(x=>x>0)&&v[1]<v[0]:v.every(x=>x>0)&&v[2]===v[1]&&v[3]<v[2];

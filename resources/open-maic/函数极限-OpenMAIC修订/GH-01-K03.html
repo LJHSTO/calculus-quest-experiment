@@ -609,8 +609,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     window.updatePoint = function(idx, val) {
-        points[idx] = parseFloat(val) || 0;
-        if(!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback)editedConstruction=true;
+        points[idx] = val==='' || Math.abs(Number(val))>9 ? null : Number(val);
+        if(!window.__cqRestoringProgress&&!window.__cqAuthoredPlayback){
+            editedConstruction=true;
+            const feedback=document.getElementById('feedback');
+            feedback.style.display='none';
+            feedback.replaceChildren();
+            const mirror=document.getElementById('cq-visible-feedback');
+            if(mirror)mirror.hidden=true;
+        }
         draw();
     };
 
@@ -643,8 +650,13 @@ document.addEventListener('DOMContentLoaded', function() {
             ctx.beginPath();ctx.moveTo(left,py(0));ctx.lineTo(right+8,py(0));ctx.moveTo(left,top-5);ctx.lineTo(left,bottom);ctx.stroke();
             ctx.textAlign='left';ctx.fillText('x',right+9,py(0));ctx.fillText('y',left+5,top-5);
             ctx.strokeStyle=varColor('--primary');ctx.lineWidth=3;ctx.beginPath();
-            points.slice(0,n).forEach((value,i)=>i===0?ctx.moveTo(px(i*2),py(value)):ctx.lineTo(px(i*2),py(value)));ctx.stroke();
-            ctx.fillStyle=varColor('--primary');points.slice(0,n).forEach((value,i)=>{ctx.beginPath();ctx.arc(px(i*2),py(value),5,0,Math.PI*2);ctx.fill();});
+            points.slice(0,n).forEach((value,i)=>{
+                if(!Number.isFinite(value))return;
+                if(Number.isFinite(points[i-1]))ctx.lineTo(px(i*2),py(value));
+                else ctx.moveTo(px(i*2),py(value));
+            });
+            ctx.stroke();
+            ctx.fillStyle=varColor('--primary');points.slice(0,n).forEach((value,i)=>{if(!Number.isFinite(value))return;ctx.beginPath();ctx.arc(px(i*2),py(value),5,0,Math.PI*2);ctx.fill();});
             return;
         }
 
@@ -685,15 +697,19 @@ document.addEventListener('DOMContentLoaded', function() {
         if(currentLevel===2 || !gameActive) return;
         const feedback = document.getElementById('feedback');
         feedback.style.display = 'block';
-        if(deeperCore&&(!editedConstruction||[...document.querySelectorAll('#input-controls input')].some(input=>!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>9))){
-            feedback.textContent=editedConstruction?'请把端点的高度都填成 −9 到 9 之间的数，再提交。':'先调整至少一个端点的高度，再提交。';feedback.className='feedback';return;
+        const inputs=[...document.querySelectorAll('#input-controls input')];
+        const invalid=inputs.find(input=>!Number.isFinite(input.valueAsNumber)||Math.abs(input.valueAsNumber)>9);
+        if(invalid||deeperCore&&!editedConstruction){
+            feedback.textContent=invalid?'请把端点的高度都填成 −9 到 9 之间的数，再提交。':'先调整至少一个端点的高度，再提交。';
+            feedback.className='feedback';invalid?.focus();return;
         }
+        inputs.forEach((input,i)=>points[i]=input.valueAsNumber);
         
         const observation=NativeTaskObservation.describe('GH-01-K03',{task:'construction', round:currentLevel,values:points});
         const success=!observation;
         const errorMsg=observation?.feedback||'';
         CQ.start(roundTitle(currentLevel));
-        CQ.attempt(success,"构造折线",{task:"construction",round:currentLevel,values:points.slice()});
+        CQ.attempt(success,"构造折线",{task:"construction",round:currentLevel,values:deeperCore?points.slice(0,inputs.length):points.slice()});
         if (success) {
             gameActive=false;
             CQ.complete();
@@ -749,8 +765,8 @@ document.addEventListener('DOMContentLoaded', function() {
         initLevel(level);
         document.getElementById('start-screen').classList.toggle('hidden',s.started===true);
         if(level!==s.currentLevel)return;
-        points=Array.from({length:4},(_,i)=>Number.isFinite(s.points?.[i])&&Math.abs(s.points[i])<=9?s.points[i]:0);
-        [...document.querySelectorAll('#input-controls input')].forEach((n,i)=>n.value=String(points[i]));
+        points=Array.from({length:4},(_,i)=>Number.isFinite(s.points?.[i])&&Math.abs(s.points[i])<=9?s.points[i]:i<config.levels[level].points?null:0);
+        [...document.querySelectorAll('#input-controls input')].forEach((n,i)=>n.value=points[i]??'');
         hintUsed=s.hintUsed===true;
         gameActive=s.gameActive===true;
         editedConstruction=s.editedConstruction===true||points.some(v=>v!==0);

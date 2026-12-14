@@ -19,6 +19,23 @@ function height(index,height) {
 }
 
 async function main(){
+  const challenge=require('../app/shared/core-advanced-challenge');
+  const responseIssue=require('../lib/courseware/interactive-response-check').responseIssue;
+  for(const [point,task] of Object.entries(challenge.tasks)){
+    const active=interactiveTaskState(point,core.originalScenes[point].sceneType,[],{extension:true});
+    for(const solution of [task.answer,task.keyFact])assert.equal(responseIssue(solution,active),'stage_answer',solution);
+    for(const condition of task.conditions)assert.equal(responseIssue(condition.cue,active),'',condition.cue);
+  }
+  const route='GH-01-K03';
+  const attempt={eventType:'core_extension_submitted',data:{source:'optional_extension',scope:route,
+    extension_version:challenge.version,response:{y0:-6,y1:-3,y2:3,y3:3},is_correct:true}};
+  const current=interactiveTaskState(route,'game',[attempt],{extension:true});
+  assert.equal(current.isUnfinishedInteractiveTask,true);
+  assert.deepEqual(current.observed.needsRecheck,['终点比起点高 5']);
+  assert.match(stages.guidance(current,{question:'我哪里错了？'}).message,/3 − \(−6\) = 9/);
+  assert.equal(responseIssue('比如可以取 −4、−3、1、1。',current),'stage_answer');
+  const corrected={...attempt,data:{...attempt.data,response:{y0:-4,y1:-3,y2:1,y3:1},is_correct:false}};
+  assert.equal(interactiveTaskState(route,'game',[attempt,corrected],{extension:true}).isUnfinishedInteractiveTask,false);
   let count=0;
   for(const [scope,required] of Object.entries(core.requiredOriginalStages)){
     const sceneType=core.originalScenes[scope].sceneType;
@@ -54,7 +71,6 @@ async function main(){
   const sideTask={scope:'GH-02-K02',sceneType:'simulation',stageId:'class:same',isUnfinishedInteractiveTask:true,observed:{distance:.05}};
   const sideMove=stages.text(stages.guidance(sideTask,{level:'L2'}));
   assert.match(sideMove,/调整观察参数.*离目标点 a 的靠近距离.*0\.10 和 0\.05.*启动/);
-  const responseIssue=require('../lib/courseware/interactive-response-check').responseIssue;
   assert.equal(responseIssue('把靠近距离调到 0.05。',sideTask),'missing_side_control');
   assert.equal(responseIssue('打开调整观察参数，把距离调到 0.01 后点启动。',sideTask),'unavailable_side_distance');
   assert.equal(responseIssue(sideMove,sideTask),'');

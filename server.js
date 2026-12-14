@@ -231,7 +231,8 @@ function learnerModelAudit(audit){
 }
 function publicSupportCycles(user,generation,{deliver=true}={}){
   const rows=deliver?supportCycles.forDelivery(user,generation):supportCycles.state(user,generation),protectedCheck=rows.some(c=>c.status==="awaiting_check");
-  return rows.map(({pendingContent,...c})=>({...c,content:protectedCheck?null:c.content&&{...c.content,audit:learnerModelAudit(c.content.audit)},
+  return rows.map(({pendingContent,...c})=>({...c,checkResult:require('./lib/assessments/functions-limits-checks-r52').reviewGrade(c.checkResult),
+    content:protectedCheck?null:c.content&&{...c.content,audit:learnerModelAudit(c.content.audit)},
     ...(!protectedCheck&&['offered','engaged'].includes(c.status)&&c.rounds>1?supportCycles.earlierTurns(user,c):{}),
     assistanceActions:!protectedCheck&&c.need?.need!=='enrichment'&&['offered','engaged'].includes(c.status)?require('./lib/agent-assistance-actions').list(c.scope,c.stageId):[],
     toolActions:protectedCheck?[]:c.toolActions||[]}));
@@ -376,7 +377,7 @@ function verificationAdapter(chapter,user){
       const core=require('./app/shared/core-learning-task');
       const attempt=db.coreLearningTaskSubmissionRows(user,scope).map(e=>core.verifyOriginalEvent(scope,e.data,e.eventType))
         .findLast(a=>a?.completionStage===context.stageId);
-      const observed=attempt&&require('./resources/open-maic/主动探索证据/native-task-observation').describe(scope,attempt.observed);
+      const observed=attempt&&classroomTasks.observedOriginal(scope,attempt.observed,attempt.sceneVersion);
       return studyChecksR52.nextVerificationCheck(scope,level,last,seen,'',{...context,results,correct:attempt?.correct,
         misconception:attempt?.correct===false?observed?.misconception:null});
     }
@@ -3555,9 +3556,12 @@ function publicProactivePolicyState(row = {}, options = {}) {
       || (!issuedCheckId ? adapter?.publicVerificationCheck?.(scopeKeyForCheck,checkLevel) : null)
     : null;
   const boundOrder=lifecycleState.activeVerificationOptionOrder;
-  if(verificationCheck?.options?.length&&boundOrder?.length===verificationCheck.options.length){
+  if(verificationCheck?.options?.length&&boundOrder?.length===verificationCheck.options.length&&new Set(boundOrder).size===boundOrder.length){
     const options=boundOrder.map(value=>verificationCheck.options.find(option=>option.value===value));
     if(options.every(Boolean))verificationCheck={...verificationCheck,options,presentedOptionOrder:boundOrder};
+  }
+  if(verificationCheck&&!verificationCheck.presentedOptionOrder){
+    verificationCheck=optionOrder.project(row.user_id ? threeArmStudy.get(row.user_id) : null,verificationCheck);
   }
   const decision = contextActive && row.user_id
     ? db.getProactiveDecisionForUser(row.user_id,lifecycleState.activeDecisionId) : null;
@@ -3598,7 +3602,7 @@ function publicProactivePolicyState(row = {}, options = {}) {
       successEvidenceCount: lifecycleState.successEvidenceCount,
       frictionEvidenceCount: lifecycleState.frictionEvidenceCount
     },
-    verificationCheck:optionOrder.project(row.user_id ? threeArmStudy.get(row.user_id) : null,verificationCheck), checkContext,
+    verificationCheck, checkContext,
     updatedAt: row.updated_at || ""
   };
 }

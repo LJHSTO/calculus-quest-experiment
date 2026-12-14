@@ -22,7 +22,7 @@
         }
         if (p.values[0]===0) return null;
         if (second) return p.values[0]===1 ? observation('reconstructed_rule','你选的项能保留旧记录。新输入处还要与另一条已有规则比较。','把新增项与原规则相加，把新式子和丁的式子并排看。') : observation('old_sample_changed','这项在一个旧输入处仍有非零的值。','把两个旧输入分别代入你选的新增项条件，圈出会变成零的因子。');
-        return p.values[0]===1 ? observation('same_rules','你选的理由要在每个输入处都成立。新的一行能支持它吗？','把你记录的新输入那一行和两行旧记录放在一起，逐行比较。') : observation('finite_sample_proof','你选的理由谈到了所有输入，表里只有已经试过的几行。','指出哪一句只谈表里的记录，哪一句还涉及表外的输入。');
+        return p.values[0]===1 ? observation('same_rules','你选的理由要在每个输入处都成立。新的一行能支持它吗？','把你记录的新输入那一行和两行旧记录放在一起，逐行比较。') : observation('different_rules_as_error','两栏的计算都已核对。再想想，使用两条不同规则计算时，结果一定要相同吗？','把新输入的两次计算和各自的公式一一对照，再比较结果。');
       }
       case 'GH-01-K02': {
         const i=p.case_index??0;

@@ -22,7 +22,10 @@ const fixed=attempt(0,'pass');fixed.parameters.links=[[0],[0],[1]];
 assert.equal(evidence.grade(fixed,points[0]),true);
 assert.equal(evidence.collect([...rows,{id:'pass',created_at:new Date(now).toISOString(),payload:{eventType:'courseware_challenge_result',data:fixed}}],points[0],now).failures.length,0,'修正成功后旧失败不继续触发');
 coach.consume({eventType:'unit_enter',unitId:points[0],unitType:'knowledge',sceneType:'game'},now-2000);
-assert.equal(coach.consume({eventType:'courseware_challenge_result',unitId:points[0],data:attempt(0,'a')},now-1000),null);
+// The browser reports a candidate on a first mistake. The server verifies
+// the evidence and applies the learner's configured timing before display.
+assert.equal(coach.consume({eventType:'courseware_challenge_result',unitId:points[0],data:attempt(0,'a')},now-1000).kind,'task_difficulty');
+coach.resolve('ignore',now-999);
 assert.equal(coach.consume({eventType:'courseware_challenge_result',unitId:points[0],data:attempt(0,'b')},now).kind,'task_difficulty');
 const config=policy.configFromEnv({PROACTIVE_POLICY_MODE:'active',PROACTIVE_EXPERIMENT_CHAPTER_ID:'V14-C1',PROACTIVE_EXPERIMENT_ID:'synthetic-practice',PROACTIVE_ASSIGNMENT_SALT:'test-only',PROACTIVE_EXPERIMENT_ARMS:'treatment',PROACTIVE_DISPLAY_ARMS:'treatment'});
 const input={config,assignment:{condition:'treatment'},context:{chapterId:'V14-C1',unitId:points[0],knowledgePointId:points[0],sceneType:'game',isQuiz:false},signal:{kind:'task_difficulty'},evidence:{families:['process','task'],familyStrength:{process:1,task:.8},assistedTaskFailures:2,naturalBoundary:true},budget:{remaining:10},now};
@@ -50,7 +53,8 @@ assert.deepEqual(evidence.collect([wrong,revised],firstPoint,now,'mindMap').fail
 const gameCoach=require('../app/main/proactive-learning').createProactiveCoach();
 gameCoach.consume({eventType:'unit_enter',unitId:firstPoint,unitType:'knowledge',sceneType:'game'},now-1000);
 const preview = row => gameCoach.consume({...row.payload,unitId:firstPoint,data:{...row.payload.data,is_correct:false}},Date.parse(row.created_at));
-assert.equal(preview(wrong),null);
+assert.equal(preview(wrong).kind,'task_difficulty');
+gameCoach.resolve('ignore',Date.parse(wrong.created_at));
 assert.equal(preview(repeat),null);
 assert.equal(preview(revised).kind,'task_difficulty');
 const posted=[];

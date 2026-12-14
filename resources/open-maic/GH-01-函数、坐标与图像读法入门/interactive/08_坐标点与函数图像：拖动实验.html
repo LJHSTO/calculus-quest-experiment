@@ -1221,7 +1221,8 @@ function reportHeight(method, value, matched, verification={}) {
 }
 function updateHeightFeedback(text) {
   const next=coordinateCase<2?'请继续下一组。':'本节三组均已核对，可以进入检测。';
-  document.getElementById('height-feedback').textContent=deeperCoordinateCore&&heightAttempted?text+' '+next:text;
+  const message=text.replace(/(?: (?:请继续下一组。|本节三组均已核对，可以进入检测。))+$/u,'');
+  document.getElementById('height-feedback').textContent=deeperCoordinateCore&&heightAttempted?message+' '+next:message;
 }
 function finishCore(dot) {
   dot.my=dot.correctMy;dot.locked=true;state.lockedCount=1;state.ended=true;state.running=false;
@@ -1231,6 +1232,9 @@ function finishCore(dot) {
   updateProgress();updateStateDisplay();draw();
 }
 document.getElementById('height-task').addEventListener('focusin',()=>CQCoursewareOptions.enter('height:'+coordinateCase));
+document.getElementById('height-task').addEventListener('input',()=>{
+  if(!heightAttempted&&!window.__cqRestoringProgress)updateHeightFeedback('');
+});
 document.getElementById('height-answer').addEventListener('input',event=>{
   if(!coordinateCore||state.ended||!state.dots.length||window.__cqRestoringProgress)return;
   const y=event.target.valueAsNumber;

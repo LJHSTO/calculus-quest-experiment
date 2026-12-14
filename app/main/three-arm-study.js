@@ -535,6 +535,7 @@
       const status={correct:'答对',incorrect:'答错，可以继续巩固',skipped:'已选择暂不检查，不记为答错'}[r.check]||'未记录结果';
       const check=el('p',(typeof getUnit==='function'?getUnit(r.scope)?.label||'本知识点':'本知识点')+' · ');
       check.append(reviewVerdict(r.check==='correct',status));
+      if(r.scoringCorrection)check.append('（已按图中坐标重新核对）');
       item.append(el('h4',`独立检查记录 ${index+1}`),check,el('p',reviewTime(r.checkAt)));checkList.append(item);
     }
     const assessments=section('知识点检测作答记录',(data.results||[]).length),questionNumbers=new Map();
@@ -789,6 +790,7 @@
       const verdict=el('div');verdict.className='help-journey-verdict';verdict.dataset.result=round.check||'none';
       const labels={correct:'独立检查答对了',incorrect:'独立检查还没有答对',skipped:'这次选择暂不检查',none:'这次没有独立检查记录'};
       verdict.append(reviewVerdict(round.check==='correct',labels[round.check]||labels.none,'strong'));
+      if(round.scoringCorrection)verdict.append('（已按图中坐标重新核对）');
       result.append(verdict);
       const later=global.ReviewEvidence.nextFormative(round,data,point?.first||[]);
       if(later)result.append(el('p','随后提交的知识点检测 · '+(later.correct===true?'答对':later.correct===false?'答错':'待评分')));

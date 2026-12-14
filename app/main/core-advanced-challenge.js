@@ -33,23 +33,41 @@
   }
   function drawGraph(host,task,answer){
     if(!task.graph)return;
-    const value=(id,fallback=0)=>Number.isFinite(Number(answer[id]))&&answer[id]!==''?Math.max(-8,Math.min(8,Number(answer[id]))):fallback;
-    const chart=svg('svg',{viewBox:'0 0 380 184',role:'img','aria-label':task.graph==='route'?'当前折线路线':'改变右侧与点值后的图像'});
-    const x=i=>24+i*110,y=task.graph==='repair'?v=>119-v*7:v=>90-v*9;
+    const values=task.fields.map(field=>content.numericValue(field,answer[field.id]));
+    const text=value=>value===null?'待填写':String(value).replace('-','−');
+    const route=task.graph==='route';
+    const chart=svg('svg',{viewBox:'0 0 400 196',role:'img'});
+    const x=i=>55+i*104,y=route?v=>98-v*9:v=>124-v*7;
     const line=(x1,y1,x2,y2,stroke,width=1,dash='')=>chart.append(svg('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash}));
-    for(let v=-8;v<=(task.graph==='repair'?14:8);v+=2)line(17,y(v),362,y(v),'#e3e7ef');
-    line(18,y(0),362,y(0),'#708096',1.5);
-    if(task.graph==='route'){
-      const points=[value('y0'),value('y1'),value('y2'),value('y3')];
-      chart.append(svg('polyline',{points:points.map((v,i)=>`${x(i)},${y(v)}`).join(' '),fill:'none',stroke:'#6552c7','stroke-width':3}));
-      points.forEach((v,i)=>chart.append(svg('circle',{cx:x(i),cy:y(v),r:5,fill:'#6552c7'})));
+    function label(px,py,value,color,anchor='middle'){
+      const node=svg('text',{x:px,y:py,'text-anchor':anchor,fill:color,'font-size':12});
+      node.textContent=value;
+      chart.append(node);
+    }
+    for(let v=-8;v<=(route?8:14);v+=2){
+      line(30,y(v),386,y(v),v===0?'#65778e':'#e0e6ef',v===0?1.5:1);
+      label(24,y(v)+4,text(v),'#52657d','end');
+    }
+    if(route){
+      chart.setAttribute('aria-label','从起点到终点的高度依次为 '+values.map(text).join('、'));
+      values.forEach((value,i)=>{
+        if(value!==null&&i>0&&values[i-1]!==null)line(x(i-1),y(values[i-1]),x(i),y(value),'#6552c7',3);
+      });
+      values.forEach((value,i)=>{
+        if(value===null)return;
+        chart.append(svg('circle',{cx:x(i),cy:y(value),r:5,fill:'#6552c7',stroke:'white','stroke-width':1.5}));
+        if(text(value).length<=8)label(x(i),y(value)+(value<0?17:-10),text(value),'#42328f');
+      });
     }else{
-      const left=3,right=5+value('offset'),point=value('point',1),at=190;
-      const py=v=>y(v);
-      line(30,py(left-2),at,py(left),'#3278b0',3);
-      line(at,py(right),350,py(right+2),'#188b7e',3);
-      for(const [v,color] of [[left,'#3278b0'],[right,'#188b7e']])chart.append(svg('circle',{cx:at,cy:py(v),r:6,fill:'white',stroke:color,'stroke-width':2}));
-      chart.append(svg('circle',{cx:at,cy:py(point),r:5,fill:'#6552c7'}));
+      const [offset,point]=values;
+      const left=3,right=offset===null?null:Number((5+offset).toPrecision(15)),at=208;
+      chart.setAttribute('aria-label',`左侧趋近 ${left}，右侧趋近 ${text(right)}，点值 ${text(point)}`);
+      line(40,y(left-2),at,y(left),'#3278b0',3);
+      if(right!==null)line(at,y(right),376,y(right+2),'#188b7e',3);
+      for(const [v,color] of [[left,'#3278b0'],[right,'#188b7e']]){
+        if(v!==null)chart.append(svg('circle',{cx:at,cy:y(v),r:5,fill:'white',stroke:color,'stroke-width':2}));
+      }
+      if(point!==null)chart.append(svg('circle',{cx:at,cy:y(point),r:5,fill:'#6552c7'}));
     }
     host.replaceChildren(chart);
   }
@@ -72,11 +90,44 @@
     const syncOriginal=()=>{const show=host.classList.contains('advanced-show-original');original.textContent=show?'收起核心互动':'查看核心互动';original.setAttribute('aria-expanded',String(show));};
     original.onclick=()=>{const shown=host.classList.toggle('advanced-show-original');syncOriginal();root.LessonPlayback?.stop();root.LearningWorkspace?.syncPlayback?.();trackChallenge(unit,draft,'core_reference_changed',{shown});};
     section.addEventListener('cq:challenge-shown',syncOriginal);
-    const close=el('button','收起挑战','core-advanced-close');close.type='button';close.onclick=()=>{draft.open=false;persist(unit,draft);section.remove();host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');trackChallenge(unit,draft,'closed');root.LearningWorkspace?.syncPlayback?.();root.KnowledgeAssistant?.refreshSupportSurface?.();};actions.append(original,close);title.append(actions);
+    const close=el('button','收起挑战','core-advanced-close');
+    close.type='button';
+    close.onclick=()=>{
+      draft.open=false;
+      persist(unit,draft);
+      section.remove();
+      host.classList.remove('has-advanced-challenge','advanced-show-original','has-mastery-challenge');
+      trackChallenge(unit,draft,'closed');
+      root.LearningWorkspace?.syncPlayback?.();
+      root.KnowledgeAssistant?.refreshSupportSurface?.();
+      root.renderBottomNextButton?.();
+    };
+    actions.append(original,close);title.append(actions);
     section.append(title);
-    section.append(el('p',task.prompt));
+    section.append(el('p',task.instruction||task.prompt));
     if(task.table){const table=el('table');task.table.forEach((row,i)=>{const tr=el('tr');row.forEach(value=>tr.append(el(i?'td':'th',value)));table.append(tr);});section.append(table);}
-    const graph=el('div',null,'core-advanced-graph');if(task.graph){drawGraph(graph,task,draft.answer);section.append(graph);}
+    const graph=el('div',null,'core-advanced-graph');
+    const requirements=el('ul',null,'core-advanced-conditions');
+    requirements.setAttribute('aria-label','挑战条件');
+    function showConditions(checks){
+      requirements.hidden=!checks&&task.graph!=='route';
+      requirements.replaceChildren();
+      for(const check of checks||task.conditions){
+        const row=el('li');
+        row.dataset.condition=check.id;
+        if(checks)row.dataset.passed=String(check.passed);
+        const mark=el('span',checks?(check.passed?'✓ 已满足':'需调整'):'', 'core-advanced-mark');
+        row.append(mark,el('span',check.label));
+        requirements.append(row);
+      }
+    }
+    showConditions();
+    if(task.graph){
+      drawGraph(graph,task,draft.answer);
+      const preview=el('div',null,'core-advanced-preview');
+      preview.append(graph,requirements);
+      section.append(preview);
+    }
     const form=el('form',null,'core-advanced-fields');
     for(const field of task.fields){
       const label=el('label',field.label);let input;
@@ -86,36 +137,58 @@
         for(const [value,text] of options){const option=el('option',text);option.value=value;input.append(option);}
       }else{input=el('input');input.type='number';input.min=String(field.min);input.max=String(field.max);input.step='any';input.inputMode='decimal';}
       input.name=field.id;input.required=true;input.value=String(draft.answer[field.id]??'');
-      input.addEventListener('input',()=>{draft.answer[field.id]=input.value;drawGraph(graph,task,draft.answer);persist(unit,draft);});
       label.append(input);form.append(label);
     }
     const result=el('p',null,'core-advanced-result');result.setAttribute('role','status');
     const last=draft.attempts.at(-1);
-    function showResult(attempt){
-      const explanation=attempt.correct?task.feedback:mastery?'逐项对照题目条件，检查你的构造。':task.retry?.(attempt.answer)||task.hints.L2;
-      const next=attempt.correct?'可以收起挑战，继续本节学习。':'修改后，点「核验我的挑战」再试。';
-      result.textContent=[attempt.correct?'挑战完成。':'这次结果还需调整。',explanation,next].join(' ');
+    function showResult(attempt,checks){
+      showConditions(checks);
+      const failed=checks.filter(check=>!check.passed);
+      const calculation=checks.find(check=>check.calculation)?.calculation;
+      const messages=[];
+      if(attempt.correct)messages.push('挑战完成。',task.feedback);
+      else{
+        messages.push(`已满足 ${checks.length-failed.length} / ${checks.length} 项。`, `请核对${failed.map(check=>`「${check.label}」`).join('、')}。`);
+        if(calculation)messages.push(`本次净升高为 ${calculation}。`);
+        if(!mastery&&!failed[0].calculation)messages.push(failed[0].cue);
+        messages.push('修改后再核验。');
+      }
+      result.textContent=messages.join(' ');
       result.dataset.correct=String(attempt.correct);
     }
-    if(last&&task.fields.every(field=>String(last.answer[field.id])===String(draft.answer[field.id])))showResult(last);
-    form.addEventListener('input',()=>{result.textContent='';delete result.dataset.correct;});
+    const restored=last&&content.grade(unit.id,draft.answer);
+    if(restored&&JSON.stringify(restored.answer)===last.signature)showResult(restored,content.checks(unit.id,restored.answer));
+    form.addEventListener('input',event=>{
+      draft.answer[event.target.name]=event.target.value;
+      drawGraph(graph,task,draft.answer);
+      result.textContent='';delete result.dataset.correct;
+      showConditions();
+      persist(unit,draft);
+    });
     const submit=el('button','核验我的挑战','core-advanced-submit');submit.type='submit';
+    if(!task.graph)form.append(requirements);
     form.append(submit,result);
     form.onsubmit=event=>{
       event.preventDefault();if(unit.id!==currentUnitId||!form.reportValidity())return;
-      const verified=content.grade(unit.id,draft.answer);if(!verified)return;
+      draft.answer=Object.fromEntries(new FormData(form));
+      const verified=content.grade(unit.id,draft.answer);
+      if(!verified){result.textContent='请逐项填写有效的数字或选择选项。';return;}
+      const checks=content.checks(unit.id,verified.answer);
       const signature=JSON.stringify(verified.answer);
       if(draft.attempts.at(-1)?.signature!==signature){
         const attempt={attemptId:root.crypto.randomUUID(),at:new Date().toISOString(),signature,...verified};
         draft.attempts.push(attempt);draft.attempts=draft.attempts.slice(-20);persist(unit,draft);
-        trackChallenge(unit,draft,'submitted',{attempt_id:attempt.attemptId,response:verified.answer,is_correct:verified.correct},'original-extension:'+attempt.attemptId);
+        const conditions=Object.fromEntries(checks.map(check=>[check.id,check.passed]));
+        trackChallenge(unit,draft,'submitted',{attempt_id:attempt.attemptId,response:verified.answer,is_correct:verified.correct,conditions},'original-extension:'+attempt.attemptId);
       }else{
         trackChallenge(unit,draft,'rechecked',{attempt_id:draft.attempts.at(-1).attemptId});
       }
-      showResult(verified);
+      showResult(verified,checks);
+      result.scrollIntoView({block:'nearest',behavior:'instant'});
     };
     section.append(form);
     const help=host.querySelector('.task-support-panel');if(help)host.insertBefore(section,help);else host.append(section);
+    root.renderBottomNextButton?.();
     if(focus){host.scrollTop=0;section.scrollIntoView({block:'nearest',behavior:'instant'});section.focus({preventScroll:true});}
     return true;
   }

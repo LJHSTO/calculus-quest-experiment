@@ -196,3 +196,57 @@ for (const [stage, keys] of [['retention', ['B', 'A', 'C', 'B', 'D', 'A']], ['tr
   assert.equal(outcome.grade(stage, Object.fromEntries(items.map(item => [item.id, '__unknown__']))).score, 0);
 }
 console.log('r50：96 道独立检查逐项验证答案、解析、历史题 ID 和冻结图表；9 道延迟题验证答案、分数和历史版本。');
+
+// Compare the student-facing text against the solutions checked above.
+// Relabelling a distractor can invalidate a key even if its ID still exists.
+const liveChecks = require('../lib/assessments/functions-limits-checks-r52');
+const liveAdapter = require('../lib/proactive-policy/adapters/functions-limits-r52');
+const revisedSolutions = {
+  common: {
+    8: '不能，两式在 x = 2 的值一直不同', 15: 'P、Q 都不在图上', 37: '不能，两侧的趋近值不同',
+    45: '只改点值无法让两侧相接', 48: '可以，改为两侧的趋近值 13'
+  },
+  specific: {
+    9: '两式在非零输入处相同，只有 g 在零处有值', 11: '从 −1 开始，取所有实数但去掉 2',
+    19: '连结 (0, 0)、(0.5, 2)、(1, 1)、(2, 4)', 33: '改点值无效，两侧仍趋近不同的值',
+    38: '两侧都无界减小，双侧有限极限不存在', 45: '只填一个点值无法让两侧接上'
+  }
+};
+for (const kind of ['common', 'specific']) {
+  for (const [index, item] of liveChecks[kind].entries()) {
+    const old = r50Checks[kind][index];
+    const oldLabel = old.options.find(option => option.value === old.answer).label;
+    let expected = revisedSolutions[kind][index + 1] ?? oldLabel;
+    if (item.figure) {
+      assert.deepEqual(item.figure, old.figure);
+      assert.deepEqual(item.table, old.table);
+      if (item.subSkill === 'point_membership') {
+        assert.match(solveFrozen(item), /^只有P在图像上/);
+        expected = '只有 P 在图上';
+      }
+      if (item.subSkill === 'side_value_separation') {
+        expected = solveFrozen(item).replace(/两侧分别趋近(\d+)和(\d+)/, '左右仍分别趋近 $1 和 $2');
+      }
+    }
+    if (kind === 'common' && index === 36) assert.match(item.prompt, /只改 f\(1\).*双侧有限极限存在/);
+    const publicItem = liveAdapter.publicVerificationCheck(item.knowledgePointId, 'L2', item.id);
+    const grades = publicItem.options.map(option => gradeWith(liveAdapter, item, option.value));
+    assert.deepEqual(grades.filter(result => result.correct).map(result => result.responseLabel.replace(/^b = /, '')), [expected], item.id);
+    assert(grades.every(result => result.explanation === item.analysis && result.correctLabel === grades.find(g => g.correct).responseLabel));
+  }
+}
+console.log('通过当前 96 道独立检查的逐选项判分、图表复算与解析核对。');
+for (const i of [9, 10, 11, 16]) {
+  const item=liveChecks.common[i-1];
+  for(const option of item.options){
+    const old=Object.freeze({checkId:item.id, response:option.value, responseLabel:option.label,
+      correct:option.label==='P、Q 都在图上', instrumentVersion:'functions-limits-checks-r52-20261208'});
+    const revised=liveChecks.reviewGrade(old);
+    assert.equal(revised.correct,option.label==='只有 P 在图上');
+    assert.equal(revised.scoringCorrection.originalCorrect,old.correct);
+    assert.equal(revised.correctLabel,'只有 P 在图上');
+    assert.strictEqual(liveChecks.reviewGrade(revised),revised);
+    const skipped={...old,response:null,status:'skipped'};
+    assert.strictEqual(liveChecks.reviewGrade(skipped),skipped);
+  }
+}

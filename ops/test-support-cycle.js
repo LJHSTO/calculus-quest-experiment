@@ -17,7 +17,10 @@ async function main(){
  for(const scope of Object.keys(goals.CURRICULUM))for(const primaryGoal of Object.keys(goals.GOALS))for(const strategy of goals.GOALS[primaryGoal].strategies)for(const dose of ['brief','guided']){
    const plan=goals.selectPlan(goals.validateNeed(input),{...defaults,supportGoal:primaryGoal,supportStrategy:strategy,supportDose:dose});
    assert.equal(plan.knowledgeScaffoldLevel,null);assert.equal(plan.primaryGoal,primaryGoal);
-   const p=goals.promptFor({scope,need:input,plan});assert.ok(p.user.includes(goals.CURRICULUM[scope].fact));
+   const context=JSON.parse(goals.promptFor({scope,need:input,plan}).user);
+   assert.equal(context.lesson.label,goals.CURRICULUM[scope].label);
+   assert.equal(context.currentLesson.page,1);
+   assert.ok(context.currentLesson.objects.length>0);
    const out=await goals.generateSupport({scope,need:input,plan},{live:false});assert.equal(out.audit.fallback,true);assert.ok(out.message.length>20);combinations++;
  }
  for(const text of ['invalid json',JSON.stringify({message:'<b>这是一段不得注入的文本内容</b>',nextStep:'继续'}),JSON.stringify({message:'你一定能完成这道题，不要停止现在的学习。',nextStep:'继续'})]){

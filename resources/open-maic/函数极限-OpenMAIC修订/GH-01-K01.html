@@ -737,13 +737,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    function clearComparisonFeedback(){
+        document.getElementById('feedback').style.display='none';
+        const mirror=document.getElementById('cq-visible-feedback');
+        if(mirror)mirror.hidden=true;
+    }
+    document.getElementById('input-section').addEventListener('input',clearComparisonFeedback);
     function selectInput(val, btn) {
         if(selectedInput!==val){
             outputErrors=0;syncCalculationHelp();
             CQCoursewareOptions.enter('outputs:'+currentLevelIdx);
-            document.getElementById('feedback').style.display='none';
-            const mirror=document.getElementById('cq-visible-feedback');
-            if(mirror)mirror.hidden=true;
+            clearComparisonFeedback();
         }
         selectedInput = val;
         document.querySelectorAll('.input-btn').forEach(b => b.classList.remove('selected'));

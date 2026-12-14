@@ -1454,6 +1454,13 @@ sideNext.onclick=()=>{
   const start=document.getElementById('mainBtn');
   start.scrollIntoView({block:'nearest'});start.focus({preventScroll:true});
 };
+sideForm.addEventListener('change',()=>{
+  if(!deeperSideCore||window.__cqRestoringProgress)return;
+  sideVerdict=null;
+  sideResult.textContent='';
+  syncSideCaseProgress();
+  updateReadingPanel();
+});
 sideForm.addEventListener('submit',event=>{
   event.preventDefault();
   if(!deeperSideCore||!state.ended||!latestSideObservation||!['same','different','unbounded'].includes(sideInput.value)||window.__cqRestoringProgress||window.__cqAuthoredPlayback)return;
@@ -2187,7 +2194,6 @@ CQSimulationState.install('GH-02-K02',{
   sideVerdict=typeof s.sideVerdict==='boolean'?s.sideVerdict:null;
   submittedSideCases.clear();for(const mode of Array.isArray(s.sideSubmitted)?s.sideSubmitted:[])if([0,1,2,3].includes(mode))submittedSideCases.add(mode);
   if(sideVerdict===true&&latestSideObservation)submittedSideCases.add(state.functionType);
-  if(sideVerdict===false)submittedSideCases.delete(state.functionType);
   syncSideCaseProgress();
   document.getElementById('core-side-result').textContent=String(s.sideResult||'').slice(0,300);
   document.getElementById('messageBanner').className='message-banner';syncSideChallenge();updateReadingPanel();
